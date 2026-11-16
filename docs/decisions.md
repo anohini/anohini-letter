@@ -54,6 +54,39 @@ settled; raise a question with the owner before changing any of them.
   Security rules allow caption creation only by the household's kiosk
   (`kioskUid`), so a family phone cannot fake a caption "from home".
   Family members can still read and delete captions.
+- **Caption send policy** (owner request 2026-11-16; values chosen by Claude,
+  configurable). A caption is uploaded only when it says something new:
+  - Minimum send interval: 10 minutes. No motion capture is attempted while
+    the last sent caption is younger than that (the 5-minute inference
+    throttle still applies on top).
+  - AI change check: after captioning, the kiosk asks the model (text only,
+    same hybrid mode as captioning) whether the new caption describes a
+    meaningfully different situation from the last sent one. "Same" is not
+    uploaded (it still shows on the kiosk). If the check fails, the caption
+    is sent (fail-open, so the family never silently loses a real event).
+  - Hourly heartbeat: if nothing was sent for 60 minutes, the kiosk captions
+    a frame even without motion and always sends it.
+- **More than one family phone** (owner request 2026-11-16): the kiosk has a
+  discreet menu button with "Pair another phone", which shows a fresh
+  pairing code even after a family member has joined.
+- **Family photos are stored in Firestore, not Cloud Storage** (decided
+  2026-11-16 by Claude, to stay on the free Spark plan; new Storage buckets
+  need Blaze). The family app downscales each photo to about 1280 px, re-encodes
+  it as JPEG under 700 KB (this also strips EXIF such as location), and
+  writes it as a Blob in `households/{id}/photos`. Only family members add
+  photos; the kiosk shows them as the idle photo frame. Manual photo picking
+  comes first; on-device auto-selection is a later step.
+- **Late wake-up notice is a rule on the kiosk, not an AI judgment**
+  (decided 2026-11-16 by Claude): if no motion has been seen since 04:00 by
+  09:00 local time (configurable), the kiosk writes one notice for that day
+  ("No movement has been noticed at home yet this morning."). Shown in the
+  family app only; push notifications are out of scope for now. This keeps
+  notices factual and never medical.
+- **Weekly digest is written in the cloud from text only** (decided
+  2026-11-16 by Claude): the family app sends the past 7 days of caption text
+  to Gemini through Firebase AI Logic (cloud only) and stores the result in
+  `households/{id}/digests/{week}`. This is the cloud half of the hybrid
+  story: on-device for images, cloud for long context.
 
 ## Family side
 
