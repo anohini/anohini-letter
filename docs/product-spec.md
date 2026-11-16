@@ -1,0 +1,110 @@
+# Anohini Letter - Product Specification
+
+Status: hackathon build for Google #BuildHybridAI 2026.
+Submission deadline: Dec 1, 2026, 07:00 JST. Demo device: Pixel 10 Pro.
+Tagline: "Home care in words, not video."
+
+## 1. Concept
+
+Monitoring cameras fail socially, not technically: the watched person does not
+want to be watched, and the family does not want to watch. Anohini Letter
+removes the image from monitoring entirely. A docked home terminal describes
+the room in one sentence at a time using AI, discards the image, and sends
+only the sentence. The family reads the day at home as a timeline of short
+captions - letters from home. In return, the family app selects photos and
+sends them to the terminal's photo frame - letters back.
+
+Anohini Letter is the monitoring-focused product in the Anohini series.
+The full-featured product (including conversation) is Anohini Life;
+"Life" stands for accompanying a person's whole life, which is broader
+than this product's scope.
+
+## 2. Users
+
+- The watched person: an older adult living alone. Zero operation required.
+- The family: adult children living elsewhere. They read, they are notified
+  only on anomalies, and they send photos back.
+- Third parties in frame (visitors, home helpers) are protected by the same
+  design: no image of them ever becomes a feed.
+
+## 3. Home terminal (apps/kiosk)
+
+- Docked in the living room, app in front, Lock Task (screen pinning) only.
+  No Device Owner provisioning, so the same build runs on stock devices.
+- Idle screen is a photo frame: family photos as a slideshow, never a black
+  screen. Clock, weather, and a one-line family message overlay the photo.
+  In the morning, one older photo is featured ("photo of the day"), an entry
+  point for reminiscence.
+- Motion detection is non-AI camera analysis. AI inference runs only at
+  motion events, at most once per 5 minutes.
+- A small gold dot lights at the moment a caption is written. The camera
+  never hides what it is doing.
+- Caption wording never asserts: "seems to be ..." phrasing. No medical or
+  safety determinations, ever.
+
+## 4. Family app (apps/family)
+
+- Timeline of today's captions as text.
+- Anomaly notices only: late wake-up (MVP: this one type), unusual night
+  activity, not returned home.
+- Weekly digest "This week's rhythm", generated in the cloud.
+- Q&A over caption history ("Did she go out today?").
+- Photo auto-selection and upload (see section 6).
+
+## 5. Hybrid inference architecture (Firebase AI Logic)
+
+| Processing | Where | Why |
+| --- | --- | --- |
+| Motion detection | Device (non-AI) | Always-on must not depend on AI quotas |
+| Frame to caption | Hybrid, `PREFER_ON_DEVICE` by default | Capable devices caption locally; budget devices fall back to cloud automatically. Privacy-first mode: `ONLY_ON_DEVICE` |
+| Caption storage | Cloud (Firestore) | Text only, lightweight |
+| Timeline reasoning, anomaly detection, digest, Q&A | Cloud (Gemini) | Needs length and context |
+| Photo selection (family phone) | Family device (on-device ML / gen AI) | Thousands of photos are filtered locally; only selections are uploaded |
+
+Rules:
+- An image is discarded immediately after captioning, on whichever side
+  processed it. Images are never stored.
+- Every caption carries its processing route (`inferenceSource`), and the
+  family app displays it (gold badge = on-device, silver = cloud).
+- App Check is enabled (required by Firebase AI Logic); debug tokens are
+  acceptable for the hackathon.
+- On-device inference is foreground-only on Android. The docked,
+  always-in-front form factor is the answer to that constraint.
+
+## 6. Photo selection (family app)
+
+- The family member grants photo library access on their own phone.
+  (Google Photos albums cannot be read by third-party apps since the
+  March 2025 API change; selection runs over the device library instead.)
+- First scan: photos from the last month. Later scans are incremental:
+  only media added since the last scan timestamp.
+- On-device scoring: prefer photos with faces; exclude screenshots,
+  documents, and blurry shots; rank by smile, recency, and diversity.
+- Only selected photos are uploaded (Firebase Storage) for the home frame.
+- The family can always exclude specific photos; human control wins over AI.
+
+## 7. Privacy design
+
+- Raw images and audio never become a feed and are never stored.
+- Standard mode may process in the cloud on devices without on-device AI;
+  the route is disclosed per caption. Privacy-first mode never lets an
+  image leave the device (supported devices only).
+- Retention period on the family side is configurable.
+
+## 8. MVP scope (by Dec 1)
+
+1. Kiosk app: motion detection -> caption (Firebase AI Logic) -> Firestore.
+2. Family app: timeline + one anomaly type (late wake-up) + photo selection.
+3. Weekly digest generation (cloud).
+4. Submission assets: public repository with an open-source license,
+   English description, demo video under 3 minutes (YouTube, English
+   subtitles), test access for judges.
+
+iOS is out of MVP scope; it joins later via Compose Multiplatform sharing
+the design system and core modules (multi-platform is a Grand Prize plus).
+
+## 9. Existing work and what is new
+
+Anohini Letter builds on the Anohini series (Sense / Life concepts).
+The hybrid-inference implementation, both apps, and the design system in
+this repository are new work built during the submission period.

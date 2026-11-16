@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "anohini-letter"
-include(":apps:kiosk", ":apps:family", ":shared:designsystem", ":shared:core")
+include(":apps:kiosk", ":apps:family", ":apps:verify", ":shared:designsystem", ":shared:core")
