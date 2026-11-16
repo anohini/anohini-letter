@@ -24,10 +24,18 @@ Built for Google #BuildHybridAI 2026 with Firebase AI Logic hybrid inference.
 | `shared/designsystem` | Anohini brand tokens (from anohini-docs BRAND.md) on Material 3, plus shared components: letter cards, caption rows, processing-source badges. Two type scales: family and kiosk (large). |
 | `shared/core` | Domain models: captions, anomaly notices, weekly digests, frame photos. |
 
-## Design
+## Documentation
 
-See [docs/design-system.md](docs/design-system.md). Brand assets in `branding/`
-are copied from `anohini-docs/images/logo/assets/` (logo "The Space Between Sun and Moon").
+- [Product specification](docs/product-spec.md)
+- [Hackathon facts and rules](docs/hackathon.md)
+- [Decision log](docs/decisions.md)
+- [Minimal verification (current gate)](docs/verification.md)
+- [Schedule](docs/schedule.md)
+- [Firebase setup](docs/firebase-setup.md)
+- [Design system](docs/design-system.md)
+
+Brand assets in `branding/` are copied from `anohini-docs/images/logo/assets/`
+(logo "The Space Between Sun and Moon").
 
 ## Hybrid inference design
 
