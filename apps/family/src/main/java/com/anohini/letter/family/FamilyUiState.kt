@@ -1,0 +1,61 @@
+package com.anohini.letter.family
+
+import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.family.household.RemoteErrorKind
+import com.anohini.letter.family.household.normalizePairingCode
+import com.anohini.letter.family.household.sanitizePairingCodeInput
+import com.anohini.letter.family.session.PairingFailure
+import com.anohini.letter.family.session.StartDestination
+import com.anohini.letter.family.session.pairingMessage
+import com.anohini.letter.family.session.timelineErrorMessage
+
+/** The one screen the family app shows at a time. */
+sealed interface FamilyUiState {
+
+    /** Signing in and checking the stored household. */
+    data object Starting : FamilyUiState
+
+    data class StartupFailed(val message: String) : FamilyUiState
+
+    data class Pairing(
+        /** Digits only, at most 6. */
+        val codeInput: String = "",
+        val isWorking: Boolean = false,
+        val message: String? = null
+    ) : FamilyUiState {
+        val canSubmit: Boolean
+            get() = !isWorking && normalizePairingCode(codeInput) != null
+    }
+
+    data class Timeline(
+        val householdId: String,
+        /** Newest first. */
+        val captions: List<CaptionEntry> = emptyList(),
+        val isLoading: Boolean = true,
+        val errorMessage: String? = null
+    ) : FamilyUiState {
+        val isEmpty: Boolean
+            get() = !isLoading && captions.isEmpty()
+    }
+}
+
+fun StartDestination.toUiState(): FamilyUiState = when (this) {
+    StartDestination.Pairing -> FamilyUiState.Pairing()
+    is StartDestination.Timeline -> FamilyUiState.Timeline(householdId)
+}
+
+fun FamilyUiState.Pairing.withInput(raw: String): FamilyUiState.Pairing =
+    copy(codeInput = sanitizePairingCodeInput(raw), message = null)
+
+fun FamilyUiState.Pairing.submitting(): FamilyUiState.Pairing =
+    copy(isWorking = true, message = null)
+
+fun FamilyUiState.Pairing.failed(reason: PairingFailure): FamilyUiState.Pairing =
+    copy(isWorking = false, message = pairingMessage(reason))
+
+fun FamilyUiState.Timeline.withCaptions(captions: List<CaptionEntry>): FamilyUiState.Timeline =
+    copy(captions = captions, isLoading = false, errorMessage = null)
+
+/** Keeps the captions already shown; the listener is retried. */
+fun FamilyUiState.Timeline.withError(kind: RemoteErrorKind): FamilyUiState.Timeline =
+    copy(isLoading = false, errorMessage = timelineErrorMessage(kind))

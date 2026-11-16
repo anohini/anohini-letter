@@ -1,96 +1,78 @@
 package com.anohini.letter.family
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
-import com.anohini.letter.designsystem.CaptionRow
-import com.anohini.letter.designsystem.LetterCard
-import com.anohini.letter.designsystem.ProcessingSource
+import com.anohini.letter.family.household.FirebaseFamilyAuth
+import com.anohini.letter.family.household.FirestorePairingRepository
+import com.anohini.letter.family.household.PrefsFamilyHouseholdStore
+import com.anohini.letter.family.session.PairingFlow
+import com.anohini.letter.family.session.StartupFlow
+import com.anohini.letter.family.timeline.FirestoreCaptionFeed
+import com.anohini.letter.family.ui.PairingScreen
+import com.anohini.letter.family.ui.StartingScreen
+import com.anohini.letter.family.ui.StartupFailedScreen
+import com.anohini.letter.family.ui.TimelineScreen
+
+private const val TAG = "FamilyMainActivity"
 
 /**
  * Family app.
  *
- * Reads the day at home as a timeline of captions (letters from home), shows
- * anomaly notices, the weekly digest, and runs on-device photo selection:
- * first scan covers the last month of the family member's own library;
- * later scans are incremental (only media added since the last scan).
- * Selected photos are uploaded for the home photo frame - photos are the
- * family's letters back.
+ * Pairs with the home terminal using its 6-digit code (anonymous sign-in), then
+ * reads the day at home as a live timeline of captions (letters from home), each
+ * with its processing-route badge.
  *
- * TODO(hackathon): Firestore timeline, FCM notices, MediaStore incremental scan,
- * ML Kit face/label pre-filter, Storage upload, digest view.
+ * TODO(hackathon): FCM notices, MediaStore incremental scan, ML Kit face/label
+ * pre-filter, Storage upload for the photo frame, digest view.
  */
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: FamilyViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val auth = FirebaseFamilyAuth()
+                val repository = FirestorePairingRepository()
+                val store = PrefsFamilyHouseholdStore(applicationContext)
+                FamilyViewModel(
+                    startup = StartupFlow(auth, repository, store),
+                    pairing = PairingFlow(auth, repository, store),
+                    feed = FirestoreCaptionFeed(),
+                    onFailure = { message, error -> Log.w(TAG, message, error) }
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             AnohiniTheme {
-                FamilyHomeScreen()
+                FamilyRoute(viewModel)
             }
         }
     }
 }
 
 @Composable
-private fun FamilyHomeScreen() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AnohiniColors.WarmIvory)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "Anohini Letter",
-            style = MaterialTheme.typography.headlineLarge,
-            color = AnohiniColors.DeepIndigo
+private fun FamilyRoute(viewModel: FamilyViewModel) {
+    val state by viewModel.state.collectAsState()
+    when (val current = state) {
+        FamilyUiState.Starting -> StartingScreen()
+        is FamilyUiState.StartupFailed -> StartupFailedScreen(current.message, onRetry = viewModel::retryStartup)
+        is FamilyUiState.Pairing -> PairingScreen(
+            state = current,
+            onCodeChanged = viewModel::onCodeChanged,
+            onPair = viewModel::onPairClicked
         )
-        Text(
-            text = "Today at home",
-            style = MaterialTheme.typography.titleLarge,
-            color = AnohiniColors.InkMuted
-        )
-        CaptionRow(
-            timeLabel = "07:05",
-            text = "Woke up and did morning exercises in the living room.",
-            source = ProcessingSource.ON_DEVICE
-        )
-        CaptionRow(
-            timeLabel = "12:10",
-            text = "Having lunch at the table.",
-            source = ProcessingSource.ON_DEVICE
-        )
-        CaptionRow(
-            timeLabel = "15:40",
-            text = "Watering plants on the balcony.",
-            source = ProcessingSource.IN_CLOUD
-        )
-        LetterCard {
-            Text(
-                text = "Photos for home",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Text(
-                text = "12 photos selected on this phone and sent to the frame. " +
-                    "Next check looks only at photos added since the last scan.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AnohiniColors.InkMuted
-            )
-        }
+        is FamilyUiState.Timeline -> TimelineScreen(current)
     }
 }

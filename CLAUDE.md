@@ -58,6 +58,7 @@ adb logcat | grep -i -E 'firebase|aicore'      # inspect inference / App Check o
 
 ```
 ./gradlew :apps:kiosk:testDebugUnitTest        # kiosk unit tests (JVM)
+./gradlew :apps:family:testDebugUnitTest       # family unit tests (JVM)
 ./gradlew :apps:kiosk:testDebugUnitTest --tests 'com.anohini.letter.kiosk.SomeTest'
 ```
 
@@ -96,8 +97,12 @@ On-device inference only works on real supported hardware in the foreground
   also offline); see the Result section of `docs/verification.md`.
 - `apps/kiosk`: camera -> non-AI motion detection -> hybrid caption ->
   on-screen caption with source badge works on the device (gold / ON_DEVICE).
-  Captions are in memory only. Debug builds: tap the screen to caption now.
-- `apps/family`: placeholder screens only.
-- Next: caption upload to Firestore, then the family timeline
-  (`docs/schedule.md` order). Motion thresholds in `MotionConfig` are
+  Anonymous sign-in, household + 6-digit pairing code, and caption upload
+  (text only) to Firestore. Debug builds: tap the screen to caption now.
+- `apps/family`: pairing (anonymous sign-in, enter the kiosk's 6-digit code,
+  join as a family member) and a live caption timeline (grouped by day,
+  source badge per caption) are implemented and unit-tested, but **not yet
+  tested on the device** against live Firestore.
+- Next: verify family pairing + timeline on the device, then continue in
+  `docs/schedule.md` order. Motion thresholds in `MotionConfig` are
   untuned first guesses.
