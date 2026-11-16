@@ -15,9 +15,18 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Spec: AI inference runs at most once per 5 minutes.
+        buildConfigField("long", "CAPTION_INTERVAL_MILLIS", "300000L")
+    }
+    buildTypes {
+        debug {
+            // Faster iteration on the real device; release keeps the spec interval.
+            buildConfigField("long", "CAPTION_INTERVAL_MILLIS", "60000L")
+        }
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -33,9 +42,18 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.lifecycle.viewmodel.ktx)
+    // Camera frames for non-AI motion detection (ImageAnalysis only, no preview).
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    // ListenableFuture.await() for ProcessCameraProvider (CameraX 1.4 has no suspend getter).
+    implementation(libs.kotlinx.coroutines.guava)
     // Hybrid inference: on-device captioning with cloud fallback (Firebase AI Logic).
     implementation(libs.firebase.ai)
     implementation(libs.firebase.ai.ondevice)
+
+    testImplementation(libs.junit)
 }
 
 kotlin {

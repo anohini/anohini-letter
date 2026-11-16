@@ -1,98 +1,120 @@
 package com.anohini.letter.kiosk
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
-import com.anohini.letter.designsystem.CaptionRow
-import com.anohini.letter.designsystem.ProcessingSource
+import com.anohini.letter.kiosk.caption.CaptionEngineConfig
+import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
+import com.anohini.letter.kiosk.motion.KioskCamera
+import com.anohini.letter.kiosk.motion.MotionAnalyzer
+import com.anohini.letter.kiosk.ui.CameraAccess
+import com.anohini.letter.kiosk.ui.KioskHomeScreen
 
 /**
  * Home terminal (kiosk).
  *
  * Idle state is a photo frame: family photos fill the screen, with the clock and
  * a one-line family message overlaid. A black screen is never shown.
- * Motion (non-AI) triggers captioning; the caption model runs on-device first
- * (Firebase AI Logic, PREFER_ON_DEVICE) and the raw frame is discarded.
+ * Motion (non-AI, front camera) triggers captioning; the caption model runs
+ * on-device first (Firebase AI Logic, PREFER_ON_DEVICE) and the raw frame is discarded.
  *
  * Kiosk form: Lock Task only (startLockTask). No Device Owner provisioning,
  * so the same build runs on any stock device for judging.
  *
- * TODO(hackathon): camera pipeline, motion detection, caption generation,
- * Firestore upload, photo frame slideshow from synced FramePhotos.
+ * TODO(hackathon): Firestore upload, photo frame slideshow from synced FramePhotos.
  */
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: KioskViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                KioskViewModel(
+                    engine = FirebaseCaptionEngine(CaptionEngineConfig(privacyFirst = false)),
+                    captionIntervalMillis = BuildConfig.CAPTION_INTERVAL_MILLIS
+                )
+            }
+        }
+    }
+
+    private val camera by lazy { KioskCamera(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             AnohiniTheme(kiosk = true) {
-                KioskHomeScreen()
+                KioskRoute(
+                    viewModel = viewModel,
+                    hasCameraPermission = ::hasCameraPermission,
+                    startCamera = ::startCamera
+                )
             }
         }
         // Pin the app for unattended use. Exits with the system pinning gesture + PIN.
         startLockTask()
     }
+
+    override fun onDestroy() {
+        camera.shutdown()
+        super.onDestroy()
+    }
+
+    private fun hasCameraPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun startCamera() {
+        val analyzer = MotionAnalyzer(
+            gate = viewModel.gate,
+            onFrame = viewModel::onFrameCaptured
+        )
+        camera.start(owner = this, analyzer = analyzer, onError = viewModel::onCameraError)
+    }
 }
 
 @Composable
-private fun KioskHomeScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AnohiniColors.DeepIndigo)
-    ) {
-        // Photo frame layer: family photos will render here (placeholder gradient for now).
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AnohiniColors.WarmIvory)
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(0.0f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column {
-                    Text(
-                        text = "10:24",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = AnohiniColors.DeepIndigo
-                    )
-                    Text(
-                        text = "Monday, November 16 - Sunny, 18C",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = AnohiniColors.InkMuted
-                    )
-                }
-            }
-            // Latest caption, as the home itself would show it was written.
-            CaptionRow(
-                timeLabel = "07:05",
-                text = "Woke up and did morning exercises in the living room.",
-                source = ProcessingSource.ON_DEVICE
-            )
+private fun KioskRoute(
+    viewModel: KioskViewModel,
+    hasCameraPermission: () -> Boolean,
+    startCamera: () -> Unit
+) {
+    var cameraAccess by remember {
+        mutableStateOf(if (hasCameraPermission()) CameraAccess.GRANTED else CameraAccess.PENDING)
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        cameraAccess = if (granted) CameraAccess.GRANTED else CameraAccess.DENIED
+    }
+    LaunchedEffect(Unit) {
+        if (cameraAccess == CameraAccess.PENDING) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
+    LaunchedEffect(cameraAccess) {
+        if (cameraAccess == CameraAccess.GRANTED) startCamera()
+    }
+    val state by viewModel.state.collectAsState()
+    KioskHomeScreen(
+        state = state,
+        cameraAccess = cameraAccess,
+        onDebugTap = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null
+    )
 }

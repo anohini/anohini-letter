@@ -1,0 +1,69 @@
+package com.anohini.letter.kiosk
+
+import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.core.CaptionSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KioskUiStateTest {
+
+    private fun entry(n: Int) = CaptionEntry(
+        id = "id-$n",
+        capturedAtMillis = n.toLong(),
+        text = "Someone seems to be busy ($n).",
+        source = CaptionSource.ON_DEVICE
+    )
+
+    @Test
+    fun `initial state is empty and idle`() {
+        val state = KioskUiState()
+        assertTrue(state.captions.isEmpty())
+        assertFalse(state.isCaptioning)
+        assertNull(state.lastError)
+        assertNull(state.latest)
+    }
+
+    @Test
+    fun `starting a caption sets the flag without touching captions`() {
+        val state = KioskUiState(captions = listOf(entry(1))).captioningStarted()
+        assertTrue(state.isCaptioning)
+        assertEquals(listOf(entry(1)), state.captions)
+    }
+
+    @Test
+    fun `new caption goes first, clears the flag and the error`() {
+        val state = KioskUiState(captions = listOf(entry(1)), isCaptioning = true, lastError = "boom")
+            .withCaption(entry(2))
+        assertEquals(listOf(entry(2), entry(1)), state.captions)
+        assertEquals(entry(2), state.latest)
+        assertFalse(state.isCaptioning)
+        assertNull(state.lastError)
+    }
+
+    @Test
+    fun `caption list is capped`() {
+        val state = (1..25).fold(KioskUiState()) { acc, n -> acc.withCaption(entry(n), maxCaptions = 20) }
+        assertEquals(20, state.captions.size)
+        assertEquals(entry(25), state.captions.first())
+        assertEquals(entry(6), state.captions.last())
+    }
+
+    @Test
+    fun `error clears the flag and keeps captions`() {
+        val state = KioskUiState(captions = listOf(entry(1)), isCaptioning = true).withError("BUSY")
+        assertFalse(state.isCaptioning)
+        assertEquals("BUSY", state.lastError)
+        assertEquals(listOf(entry(1)), state.captions)
+    }
+
+    @Test
+    fun `reducers do not mutate the original state`() {
+        val original = KioskUiState()
+        original.withCaption(entry(1))
+        original.captioningStarted()
+        assertEquals(KioskUiState(), original)
+    }
+}
