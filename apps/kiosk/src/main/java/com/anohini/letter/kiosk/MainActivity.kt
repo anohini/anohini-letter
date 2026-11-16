@@ -88,7 +88,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         // Pin the app for unattended use. Exits with the system pinning gesture + PIN.
-        startLockTask()
+        // Debug builds skip pinning so the device stays usable while testing.
+        if (!BuildConfig.DEBUG) startLockTask()
     }
 
     override fun onDestroy() {
