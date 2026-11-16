@@ -1,0 +1,122 @@
+rules_version = '2';
+
+// Anohini Letter - Firestore security rules.
+//
+// Data model:
+//   households/{householdId}                     { kioskUid, createdAt }
+//   households/{householdId}/members/{uid}       { role: "kiosk" | "family", joinedAt, code? }
+//   households/{householdId}/captions/{id}       { text, source, capturedAt, createdAt }
+//   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
+//
+// Every request must be signed in (Firebase Anonymous Auth is enough).
+// Anything not explicitly allowed below is denied.
+//
+// Pairing codes: a 6-digit code is brute-forceable in principle (1,000,000
+// values). This is mitigated by the 10-minute expiry (15 minutes hard cap
+// here), get-only access (no listing), and by the kiosk deleting its code
+// once a family member has joined. Accepted for the hackathon.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function householdPath(householdId) {
+      return /databases/$(database)/documents/households/$(householdId);
+    }
+
+    function isMember(householdId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    // Uses getAfter so the kiosk can create the household and its own member
+    // doc in one batch; for a sequential write it is the same as get().
+    function isKioskOf(householdId) {
+      return signedIn()
+        && existsAfter(householdPath(householdId))
+        && getAfter(householdPath(householdId)).data.kioskUid == request.auth.uid;
+    }
+
+    match /households/{householdId} {
+      allow get: if isMember(householdId);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['kioskUid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['kioskUid', 'createdAt'])
+        && request.resource.data.kioskUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      // No list, update, or delete.
+
+      match /members/{uid} {
+        allow read: if isMember(householdId);
+
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.joinedAt == request.time
+          && (kioskJoins(householdId) || familyJoins(householdId));
+
+        // A member may leave; nobody may edit or remove someone else.
+        allow delete: if signedIn() && uid == request.auth.uid;
+
+        function kioskJoins(householdId) {
+          return request.resource.data.keys().hasOnly(['role', 'joinedAt'])
+            && request.resource.data.role == 'kiosk'
+            && isKioskOf(householdId);
+        }
+
+        // The family proves knowledge of a live code issued for this household.
+        function familyJoins(householdId) {
+          let code = request.resource.data.code;
+          let codePath = /databases/$(database)/documents/pairingCodes/$(code);
+          return request.resource.data.keys().hasOnly(['role', 'joinedAt', 'code'])
+            && request.resource.data.role == 'family'
+            && code is string
+            && code.matches('^[0-9]{6}$')
+            && exists(codePath)
+            && get(codePath).data.householdId == householdId
+            && get(codePath).data.expiresAt > request.time;
+        }
+      }
+
+      match /captions/{captionId} {
+        allow get, list: if isMember(householdId);
+        allow create: if isMember(householdId) && validCaption(request.resource.data);
+        // Delete is for a future retention job; captions are never edited.
+        allow delete: if isMember(householdId);
+
+        // Text only: exact keys, so no image data or URL can ever be attached.
+        function validCaption(data) {
+          return data.keys().hasOnly(['text', 'source', 'capturedAt', 'createdAt'])
+            && data.keys().hasAll(['text', 'source', 'capturedAt', 'createdAt'])
+            && data.text is string
+            && data.text.size() >= 1
+            && data.text.size() <= 280
+            && data.source in ['ON_DEVICE', 'IN_CLOUD']
+            && data.capturedAt is timestamp
+            && data.createdAt == request.time;
+        }
+      }
+    }
+
+    match /pairingCodes/{code} {
+      // Looking up a household by its code needs a single-document read.
+      allow get: if signedIn();
+      // list is not allowed: codes cannot be enumerated.
+
+      allow create: if signedIn()
+        && code.matches('^[0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['householdId', 'createdBy', 'expiresAt'])
+        && request.resource.data.keys().hasAll(['householdId', 'createdBy', 'expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.householdId is string
+        && isKioskOf(request.resource.data.householdId)
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(15, 'm');
+
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+      // No update: an existing code (collision) cannot be overwritten.
+    }
+  }
+}

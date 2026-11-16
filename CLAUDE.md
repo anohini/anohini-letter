@@ -56,9 +56,22 @@ adb shell am start -n com.anohini.letter.verify/.MainActivity
 adb logcat | grep -i -E 'firebase|aicore'      # inspect inference / App Check output
 ```
 
-There are no test or lint configurations yet. When adding tests, use the standard
-Android layout (`src/test`, `src/androidTest`) and run a single test with
-`./gradlew :apps:kiosk:testDebugUnitTest --tests 'com.anohini.letter.kiosk.SomeTest'`.
+```
+./gradlew :apps:kiosk:testDebugUnitTest        # kiosk unit tests (JVM)
+./gradlew :apps:kiosk:testDebugUnitTest --tests 'com.anohini.letter.kiosk.SomeTest'
+```
+
+Firestore security rules live in `firebase/firestore.rules` with emulator tests in
+`firebase/test/` (`node:test` + `@firebase/rules-unit-testing`). The emulator
+needs Java 21 on `PATH`:
+
+```
+export PATH="$JAVA_HOME/bin:$PATH"             # JAVA_HOME as above
+(cd firebase && npm install && npm run test:rules)
+```
+
+Rules are deployed by the owner only (`npx firebase-tools deploy --only
+firestore:rules` from `firebase/`); see `docs/firebase-setup.md`.
 
 On-device inference only works on real supported hardware in the foreground
 (see the triage table in `docs/verification.md`); emulators cannot verify it.

@@ -24,6 +24,7 @@ import com.anohini.letter.designsystem.CaptionRow
 import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.designsystem.ProcessingSource
 import com.anohini.letter.kiosk.KioskUiState
+import com.anohini.letter.kiosk.debugStatus
 import java.time.Instant
 import java.time.ZoneId
 
@@ -31,7 +32,8 @@ enum class CameraAccess { PENDING, GRANTED, DENIED }
 
 /**
  * Photo frame home screen: clock, the latest caption with its processing-route
- * badge, and a gold dot while a caption is being written.
+ * badge, a gold dot while a caption is being written, and the pairing code until
+ * a family phone has joined.
  *
  * [onDebugTap] is non-null only in debug builds.
  */
@@ -66,8 +68,9 @@ fun KioskHomeScreen(
         ) {
             ClockHeader(isCaptioning = state.isCaptioning)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.household.visiblePairingCode?.let { PairingCodeCard(code = it) }
                 CaptionArea(latest = state.latest, cameraAccess = cameraAccess)
-                if (onDebugTap != null) DebugStatus(lastError = state.lastError)
+                if (onDebugTap != null) DebugStatus(text = state.debugStatus())
             }
         }
     }
@@ -140,9 +143,9 @@ private fun CalmNote(text: String) {
 }
 
 @Composable
-private fun DebugStatus(lastError: String?) {
+private fun DebugStatus(text: String) {
     Text(
-        text = lastError?.let { "Debug: last error - $it" } ?: "Debug: tap to caption the next frame",
+        text = text,
         style = MaterialTheme.typography.labelMedium,
         color = AnohiniColors.InkMuted
     )

@@ -3,6 +3,7 @@ package com.anohini.letter.kiosk
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,10 +23,17 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
 import com.anohini.letter.kiosk.caption.CaptionEngineConfig
 import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
+import com.anohini.letter.kiosk.household.FirebaseKioskAuth
+import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
+import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
+import com.anohini.letter.kiosk.household.HouseholdSession
+import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.ui.CameraAccess
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
+
+private const val TAG = "KioskMainActivity"
 
 /**
  * Home terminal (kiosk).
@@ -38,7 +46,10 @@ import com.anohini.letter.kiosk.ui.KioskHomeScreen
  * Kiosk form: Lock Task only (startLockTask). No Device Owner provisioning,
  * so the same build runs on any stock device for judging.
  *
- * TODO(hackathon): Firestore upload, photo frame slideshow from synced FramePhotos.
+ * Household: anonymous sign-in, a 6-digit pairing code on screen until a family
+ * member joins, and caption text uploaded to Firestore (never images).
+ *
+ * TODO(hackathon): photo frame slideshow from synced FramePhotos.
  */
 class MainActivity : ComponentActivity() {
 
@@ -47,7 +58,16 @@ class MainActivity : ComponentActivity() {
             initializer {
                 KioskViewModel(
                     engine = FirebaseCaptionEngine(CaptionEngineConfig(privacyFirst = false)),
-                    captionIntervalMillis = BuildConfig.CAPTION_INTERVAL_MILLIS
+                    captionIntervalMillis = BuildConfig.CAPTION_INTERVAL_MILLIS,
+                    household = HouseholdSession(
+                        auth = FirebaseKioskAuth(),
+                        repository = FirestoreHouseholdRepository(
+                            onDeleteFailed = { Log.w(TAG, "Pairing code delete failed", it) }
+                        ),
+                        store = PrefsHouseholdIdStore(applicationContext),
+                        onFailure = { message, error -> Log.w(TAG, message, error) }
+                    ),
+                    uploader = FirestoreCaptionUploader()
                 )
             }
         }

@@ -11,3 +11,8 @@ captures/
 # The hackathon debug google-services.json may be committed only if the team agrees.
 google-services.json
 .kotlin/
+
+# Firebase rules tests (firebase/)
+firebase/node_modules/
+*-debug.log
+firebase/.firebase/

@@ -7,6 +7,8 @@ activityCompose = "1.9.3"
 lifecycle = "2.8.7"
 firebaseAi = "18.2.0"
 firebaseAiOndevice = "16.0.0-beta08"
+# Firebase BoM 35.2.0 maps firebase-ai to 18.2.0, the same as our explicit pin (checked 2026-11-16).
+firebaseBom = "35.2.0"
 camerax = "1.4.2"
 junit = "4.13.2"
 # Matches the kotlinx-coroutines version resolved transitively (ML Kit genai-common via firebase-ai-ondevice).
@@ -24,6 +26,13 @@ camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.r
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version.ref = "coroutines" }
+# Task.await() for Firebase Auth / Firestore calls.
+kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+# Firestore and Auth versions come from the BoM. firebase-ai keeps its explicit pin.
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-ai = { group = "com.google.firebase", name = "firebase-ai", version.ref = "firebaseAi" }
 # NOTE: firebase-ai-ondevice is not part of the Firebase BoM (as of 2026-11); pin it explicitly.
 # firebase-ai >= 18.x is required for OnDeviceModelOption (STABLE / PREVIEW / PREVIEW_FAST).

@@ -45,15 +45,60 @@ Register all three Android package names in the same project:
    once, copy the debug token from Logcat, and add it under App Check ->
    Apps -> Manage debug tokens.
 
-## 5. Create Firestore (for the MVP, after verification)
+## 5. Firestore and Anonymous Auth (done)
 
-1. Build -> Firestore Database -> Create database (production mode).
-2. Access is via the apps only; security rules are added with the MVP code.
+- Firestore `(default)` database exists in `asia-northeast1`, production mode.
+- Authentication -> Sign-in method -> **Anonymous** is enabled. Both apps
+  sign in anonymously; the kiosk shows a 6-digit pairing code and the family
+  app enters it to join the household (see `docs/decisions.md`).
+
+Data model (enforced by `firebase/firestore.rules`):
+
+| Path | Fields |
+| --- | --- |
+| `households/{householdId}` | `kioskUid`, `createdAt` |
+| `households/{householdId}/members/{uid}` | `role` (`kiosk` / `family`), `joinedAt`, `code` (family only) |
+| `households/{householdId}/captions/{captionId}` | `text` (1-280 chars), `source` (`ON_DEVICE` / `IN_CLOUD`), `capturedAt`, `createdAt` (server time). Text only. |
+| `pairingCodes/{code}` | `householdId`, `createdBy`, `expiresAt` (10 minutes) |
+
+## 6. Deploy security rules
+
+Production mode denies everything until the rules are deployed; until then the
+kiosk still captions on screen, but its debug line shows sync errors.
+The Firebase CLI is a devDependency in `firebase/`, so no global install is needed.
+
+```
+cd firebase
+npm install
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules
+```
+
+`firebase/.firebaserc` points the deploy at project `aikata-f0cf5`.
+
+## 7. Test security rules (emulator)
+
+The tests run against the Firestore emulator with a `demo-` project ID, so they
+never touch the real project. The emulator needs Java 21 on `PATH`:
+
+```
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+cd firebase
+npm install
+npm run test:rules
+```
+
+The emulator listens on `127.0.0.1:8282` (see `firebase/firebase.json`;
+8080 is often taken by other tools).
 
 ## Verification checklist
 
-- [ ] Project created
-- [ ] Three package names registered
-- [ ] google-services.json placed in `apps/kiosk/` and `apps/family/`
-- [ ] AI Logic enabled (Gemini Developer API)
+- [x] Project created
+- [x] Three package names registered
+- [x] google-services.json placed in `apps/kiosk/`, `apps/family/`, and `apps/verify/`
+- [x] AI Logic enabled (Gemini Developer API)
 - [ ] App Check registered (debug token added after first run)
+- [x] Firestore created (asia-northeast1, production mode)
+- [x] Anonymous Auth enabled
+- [ ] Security rules deployed (`firebase/firestore.rules`)

@@ -2,6 +2,8 @@ package com.anohini.letter.kiosk
 
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
+import com.anohini.letter.kiosk.household.HouseholdState
+import com.anohini.letter.kiosk.household.PairingCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -65,5 +67,46 @@ class KioskUiStateTest {
         original.withCaption(entry(1))
         original.captioningStarted()
         assertEquals(KioskUiState(), original)
+    }
+
+    @Test
+    fun `household updates replace the household part only`() {
+        val household = HouseholdState(householdId = "h1", pairingCode = PairingCode("123456", 1L))
+        val state = KioskUiState(captions = listOf(entry(1)), lastError = "boom").withHousehold(household)
+        assertEquals(household, state.household)
+        assertEquals(listOf(entry(1)), state.captions)
+        assertEquals("boom", state.lastError)
+    }
+
+    @Test
+    fun `upload failure is recorded and a later success clears it`() {
+        val failed = KioskUiState().withUploadFailed("PERMISSION_DENIED")
+        assertEquals("PERMISSION_DENIED", failed.uploadError)
+        assertNull(failed.withUploadSucceeded().uploadError)
+    }
+
+    @Test
+    fun `an upload failure does not touch the caption error or captions`() {
+        val state = KioskUiState(captions = listOf(entry(1)), lastError = "boom").withUploadFailed("x")
+        assertEquals("boom", state.lastError)
+        assertEquals(listOf(entry(1)), state.captions)
+    }
+
+    @Test
+    fun `debug status shows the tap hint when all is well`() {
+        assertEquals("Debug: tap to caption the next frame", KioskUiState().debugStatus())
+    }
+
+    @Test
+    fun `debug status lists caption, sync and upload problems`() {
+        val state = KioskUiState(
+            lastError = "BUSY",
+            household = HouseholdState(lastError = "offline"),
+            uploadError = "denied"
+        )
+        assertEquals(
+            "Debug: last error - BUSY | sync - offline | upload failed - denied",
+            state.debugStatus()
+        )
     }
 }

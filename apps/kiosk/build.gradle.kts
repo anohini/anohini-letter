@@ -52,8 +52,14 @@ dependencies {
     // Hybrid inference: on-device captioning with cloud fallback (Firebase AI Logic).
     implementation(libs.firebase.ai)
     implementation(libs.firebase.ai.ondevice)
+    // Household pairing and caption upload (text only). Versions from the Firebase BoM.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.auth)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 kotlin {
