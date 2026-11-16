@@ -23,9 +23,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
@@ -38,4 +35,10 @@ dependencies {
     implementation(libs.lifecycle.runtime.ktx)
     // Used for the optional cloud re-check of photo candidates and digest Q&A.
     implementation(libs.firebase.ai)
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }

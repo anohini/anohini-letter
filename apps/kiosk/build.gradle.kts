@@ -23,9 +23,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
@@ -39,4 +36,10 @@ dependencies {
     // Hybrid inference: on-device captioning with cloud fallback (Firebase AI Logic).
     implementation(libs.firebase.ai)
     implementation(libs.firebase.ai.ondevice)
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }

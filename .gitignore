@@ -3,10 +3,11 @@
 /local.properties
 /.idea/
 /build/
-*/build/
+build/
 captures/
 .externalNativeBuild/
 .cxx/
 # Never commit production API keys or secrets.
 # The hackathon debug google-services.json may be committed only if the team agrees.
 google-services.json
+.kotlin/

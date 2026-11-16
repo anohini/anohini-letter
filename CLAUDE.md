@@ -1,4 +1,6 @@
-# CLAUDE.md - Handover for Claude Code
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 This repository is developed primarily by Claude Code on the owner's Mac.
 This file is the entry point. Read the docs below before writing code.
@@ -30,6 +32,36 @@ the family reads a text timeline and sends photos back to the home frame.
 | `shared/designsystem` | Material 3 theme on Anohini brand tokens + shared components |
 | `shared/core` | Domain models shared by both apps |
 | `branding/` | Logo assets copied from the anohini-docs repo (source of truth for brand) |
+
+Module wiring: `kiosk` and `family` depend on both `shared/*` modules; `verify` is
+standalone (no shared modules). Every app applies the `google-services` plugin, so an
+app module will not build without its local `google-services.json`. All modules:
+Kotlin + Jetpack Compose, compileSdk/targetSdk 35, minSdk 26, JVM 17.
+
+## Commands
+
+Gradle wrapper 8.11.1 is committed. The system `java` is JDK 20, which is not
+supported; run Gradle with Android Studio's bundled JDK 21:
+`export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`.
+`local.properties` (`sdk.dir=~/Library/Android/sdk`) is git-ignored and local only.
+
+On-device APIs (`InferenceMode`, `OnDeviceConfig`, `OnDeviceModelOption`) live in
+package `com.google.firebase.ai` (not `.type`) and require
+`@OptIn(PublicPreviewAPI::class)`.
+
+```
+./gradlew :apps:kiosk:assembleDebug            # build one app (also :apps:family, :apps:verify)
+./gradlew :apps:verify:installDebug            # install on the connected device (Pixel 10 Pro)
+adb shell am start -n com.anohini.letter.verify/.MainActivity
+adb logcat | grep -i -E 'firebase|aicore'      # inspect inference / App Check output
+```
+
+There are no test or lint configurations yet. When adding tests, use the standard
+Android layout (`src/test`, `src/androidTest`) and run a single test with
+`./gradlew :apps:kiosk:testDebugUnitTest --tests 'com.anohini.letter.kiosk.SomeTest'`.
+
+On-device inference only works on real supported hardware in the foreground
+(see the triage table in `docs/verification.md`); emulators cannot verify it.
 
 ## Working rules
 

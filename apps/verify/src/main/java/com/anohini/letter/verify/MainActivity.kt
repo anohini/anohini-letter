@@ -25,11 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.Firebase
+import com.google.firebase.ai.InferenceMode
+import com.google.firebase.ai.OnDeviceConfig
+import com.google.firebase.ai.OnDeviceModelOption
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.InferenceMode
-import com.google.firebase.ai.type.OnDeviceConfig
-import com.google.firebase.ai.type.OnDeviceModelOption
+import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.content
 import kotlinx.coroutines.launch
 
@@ -59,6 +60,7 @@ private const val PROMPT =
         "Do not assert: phrase it as what the person seems to be doing. " +
         "Do not guess names or ages."
 
+@OptIn(PublicPreviewAPI::class)
 @Composable
 private fun VerifyScreen() {
     val context = LocalContext.current

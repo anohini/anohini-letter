@@ -1,11 +1,12 @@
 [versions]
 agp = "8.7.3"
-kotlin = "2.0.21"
+# Kotlin >= 2.3 is required: firebase-ai-ondevice pulls ML Kit GenAI built against kotlin-stdlib 2.4.
+kotlin = "2.4.0"
 composeBom = "2024.10.01"
 activityCompose = "1.9.3"
 lifecycle = "2.8.7"
-firebaseAi = "17.11.0"
-firebaseAiOndevice = "16.0.0-beta03"
+firebaseAi = "18.2.0"
+firebaseAiOndevice = "16.0.0-beta08"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -15,6 +16,7 @@ activity-compose = { group = "androidx.activity", name = "activity-compose", ver
 lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 firebase-ai = { group = "com.google.firebase", name = "firebase-ai", version.ref = "firebaseAi" }
 # NOTE: firebase-ai-ondevice is not part of the Firebase BoM (as of 2026-11); pin it explicitly.
+# firebase-ai >= 18.x is required for OnDeviceModelOption (STABLE / PREVIEW / PREVIEW_FAST).
 firebase-ai-ondevice = { group = "com.google.firebase", name = "firebase-ai-ondevice", version.ref = "firebaseAiOndevice" }
 
 [plugins]
