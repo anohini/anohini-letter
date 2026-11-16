@@ -33,6 +33,8 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.content
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Minimal verification app for Anohini Letter.
@@ -55,6 +57,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val CLOUD_MODEL = "gemini-2.5-flash" // required to build the model; unused under ONLY_ON_DEVICE
+private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+
 private const val PROMPT =
     "Describe this indoor scene in one short sentence for a family care timeline. " +
         "Do not assert: phrase it as what the person seems to be doing. " +
@@ -83,6 +87,8 @@ private fun VerifyScreen() {
                     BitmapFactory.decodeStream(it)
                 } ?: error("Could not read the image.")
 
+                val startedAt = System.nanoTime()
+
                 val model = Firebase.ai(backend = GenerativeBackend.googleAI())
                     .generativeModel(
                         modelName = CLOUD_MODEL,
@@ -97,8 +103,11 @@ private fun VerifyScreen() {
                         text(PROMPT)
                     }
                 )
+                val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
                 status = buildString {
                     append("[").append(label).append("]\n")
+                    append("at ").append(LocalTime.now().format(TIME_FORMAT))
+                    append(" | ").append(elapsedMs).append(" ms\n")
                     append("inferenceSource: ").append(response.inferenceSource).append("\n")
                     append(response.text ?: "(no text)")
                 }

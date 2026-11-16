@@ -67,6 +67,27 @@ Redesign around cloud captioning with the same privacy story told honestly
 disclosed). This weakens judging criterion 1 and 4 materially, so it is a
 last resort, and the decision belongs to the owner.
 
+## Result (2026-11-16): PASSED
+
+Device: Pixel 10 Pro, Android 17, AICore 26.10.29 (experimental channel).
+SDK: firebase-ai 18.2.0, firebase-ai-ondevice 16.0.0-beta08. Test image: an
+indoor photo of a person holding a medal (not committed).
+
+| Run | Network | inferenceSource | Latency | Caption |
+| --- | --- | --- | --- | --- |
+| PREVIEW | online | ON_DEVICE | not recorded | "A young person is smiling while holding up a medal indoors." |
+| STABLE | online | ON_DEVICE | not recorded | "A person is smiling and holding a medal indoors." |
+| PREVIEW | airplane mode, Wi-Fi and cellular off | ON_DEVICE | 6548 ms | "A young person is smiling while holding up a medal indoors." |
+
+- Criteria 1 and 2 are met: PREVIEW captions fully on-device, including offline.
+- Criterion 3 (STABLE latency comparison) is partial: wording is nearly the
+  same; latency was not recorded for STABLE.
+- Note for the product prompt: PREVIEW said "young person", which is a soft age
+  guess despite the "do not guess ages" instruction. Tighten the wording when
+  porting the prompt to `apps/kiosk`.
+- The SDK does not report the model version, so submission materials may say
+  "PREVIEW returns an on-device response", not a specific Nano version.
+
 ## After passing
 
 Port the caption call from `apps/verify` into `apps/kiosk`
