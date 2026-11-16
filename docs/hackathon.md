@@ -4,6 +4,21 @@ Verified from the official Devpost page and Official Rules on 2026-11-14.
 Re-check https://firebasehybridaihackathon.devpost.com/ before submitting;
 organizer interpretation is final.
 
+## Registration (required, do this first)
+
+Entry is via Devpost and is free:
+
+1. Create a Devpost account (or sign in).
+2. Open https://firebasehybridaihackathon.devpost.com/ and join the hackathon.
+3. Create the project submission (title, team, description) - it can be
+   created early and edited freely until the deadline. Only the final
+   submitted state at Nov 30, 2:00 PM PT is judged.
+
+Registering early is recommended: it reserves the project page and makes
+the final week a matter of filling in assets, not account logistics.
+The optional Google Account Quota (for billing-required models) runs in
+sprints and is separate; Anohini Letter does not need it.
+
 ## Basics
 
 - Organizer: Google. Administrator: Devpost.
