@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ANOHINI logo kit v1.0. Outlined artwork for independent use. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 195 96" width="195" height="96" role="img" aria-labelledby="title">
+  <title id="title">ANOHINI「日月の間」シンボル／金銀</title>
+  <g fill="#3E3C52">
+    <g fill="#C4C5C7">
+      <path fill-rule="evenodd" d="M0 0h96v96H0z M80 48a32 32 0 1 0-64 0a32 32 0 1 0 64 0z" />
+    </g>
+    <g fill="#D2A64C" transform="translate(99 0)">
+      <path fill-rule="evenodd" d="M0 0h96v96H0z M80 48a32 32 0 1 0-64 0a32 32 0 1 0 64 0z" />
+    </g>
+  </g>
+</svg>
