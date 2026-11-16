@@ -17,11 +17,17 @@ android {
         versionName = "0.1.0"
         // Spec: AI inference runs at most once per 5 minutes.
         buildConfigField("long", "CAPTION_INTERVAL_MILLIS", "300000L")
+        // Send policy (docs/decisions.md): no motion capture while the last sent caption
+        // is younger than 10 minutes; a heartbeat caption after 60 minutes without a send.
+        buildConfigField("long", "MIN_SEND_INTERVAL_MILLIS", "600000L")
+        buildConfigField("long", "HEARTBEAT_INTERVAL_MILLIS", "3600000L")
     }
     buildTypes {
         debug {
             // Faster iteration on the real device; release keeps the spec interval.
             buildConfigField("long", "CAPTION_INTERVAL_MILLIS", "60000L")
+            buildConfigField("long", "MIN_SEND_INTERVAL_MILLIS", "60000L")
+            buildConfigField("long", "HEARTBEAT_INTERVAL_MILLIS", "300000L")
         }
     }
     buildFeatures {

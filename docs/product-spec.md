@@ -80,7 +80,8 @@ Rules:
   only media added since the last scan timestamp.
 - On-device scoring: prefer photos with faces; exclude screenshots,
   documents, and blurry shots; rank by smile, recency, and diversity.
-- Only selected photos are uploaded (Firebase Storage) for the home frame.
+- Only selected photos are uploaded for the home frame (downscaled JPEG stored in
+  Firestore, see `docs/decisions.md`).
 - The family can always exclude specific photos; human control wins over AI.
 
 ## 7. Privacy design

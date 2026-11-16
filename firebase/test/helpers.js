@@ -1,7 +1,7 @@
 // Shared setup for the Firestore rules tests (run inside `firebase emulators:exec`).
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
+import { Bytes, Timestamp, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 
 export const PROJECT_ID = 'demo-anohini-letter';
 export const HID = 'household-1';
@@ -57,6 +57,51 @@ export function validCaption(overrides = {}) {
     source: 'ON_DEVICE',
     capturedAt: Timestamp.now(),
     createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+/** Same limit as the rules and MAX_PHOTO_BYTES in the family app (700 KB). */
+export const MAX_PHOTO_BYTES = 700 * 1024;
+
+export function jpegBytes(size = 1024) {
+  const data = new Uint8Array(size);
+  data[0] = 0xff;
+  data[1] = 0xd8;
+  return Bytes.fromUint8Array(data);
+}
+
+export function validPhoto(uid = FAMILY, overrides = {}) {
+  return {
+    jpeg: jpegBytes(),
+    width: 1280,
+    height: 960,
+    addedAt: serverTimestamp(),
+    addedBy: uid,
+    ...overrides,
+  };
+}
+
+export function validNotice(overrides = {}) {
+  return {
+    kind: 'LATE_WAKE_UP',
+    message: 'No movement has been noticed at home yet this morning.',
+    detectedAt: Timestamp.now(),
+    createdAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+export const WEEK_ID = '2026-W47';
+
+export function validDigest(uid = FAMILY, overrides = {}) {
+  return {
+    summary: 'The home seems to have been active most mornings this week.',
+    weekStart: Timestamp.now(),
+    captionCount: 12,
+    source: 'IN_CLOUD',
+    createdAt: serverTimestamp(),
+    createdBy: uid,
     ...overrides,
   };
 }

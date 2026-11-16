@@ -1,41 +1,60 @@
 package com.anohini.letter.kiosk
 
 import android.graphics.Bitmap
-import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.anohini.letter.kiosk.caption.CaptionEngine
 import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.kiosk.caption.CaptionEngine
 import com.anohini.letter.kiosk.caption.toEntry
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
+import com.anohini.letter.kiosk.motion.MotionActivity
+import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
+import com.anohini.letter.kiosk.photos.HomePhoto
+import com.anohini.letter.kiosk.photos.PhotoSource
+import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
-import com.anohini.letter.kiosk.pipeline.InferenceThrottle
+import com.anohini.letter.kiosk.pipeline.CaptureReason
+import com.anohini.letter.kiosk.pipeline.SendPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 private const val TAG = "KioskViewModel"
 
+/** Wait before re-attaching the photo listener after an error (e.g. offline at start). */
+private const val PHOTO_RETRY_DELAY_MILLIS = 30_000L
+
 /**
- * Caption pipeline state holder: frame -> caption -> on-screen timeline -> Firestore.
+ * Caption pipeline state holder: frame -> caption -> on-screen timeline -> send
+ * decision -> Firestore. Also runs the household's photo frame listener and the
+ * late wake-up rule once the household is ready.
  *
- * [household] and [uploader] are optional and run beside captioning: if sign-in or
- * Firestore is unavailable, captions still appear on screen.
+ * [household] and everything that needs Firestore are optional and run beside
+ * captioning: if sign-in or Firestore is unavailable, captions still appear on screen.
  */
 class KioskViewModel(
     private val engine: CaptionEngine,
-    captionIntervalMillis: Long,
+    val gate: CaptureGate,
+    private val sendPolicy: SendPolicy,
+    private val changeCheck: CaptionChangeCheck,
+    val motionActivity: MotionActivity,
     private val household: HouseholdSession? = null,
     private val uploader: CaptionUploader? = null,
+    private val photoSource: PhotoSource? = null,
+    private val lateWakeUp: LateWakeUpMonitor? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -43,8 +62,9 @@ class KioskViewModel(
     private val _state = MutableStateFlow(KioskUiState())
     val state: StateFlow<KioskUiState> = _state.asStateFlow()
 
-    /** Shared with the camera analyzer: one caption in flight, at most one attempt per interval. */
-    val gate = CaptureGate(InferenceThrottle(captionIntervalMillis, SystemClock::elapsedRealtime))
+    /** Family photos for the idle photo frame, newest first. Never camera frames. */
+    private val _photos = MutableStateFlow<List<HomePhoto>>(emptyList())
+    val photos: StateFlow<List<HomePhoto>> = _photos.asStateFlow()
 
     init {
         household?.let { session ->
@@ -52,12 +72,22 @@ class KioskViewModel(
             viewModelScope.launch {
                 session.state.collect { householdState -> _state.update { it.withHousehold(householdState) } }
             }
+            launchPerHousehold(session) { householdId -> listenToPhotos(householdId) }
+            lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
     }
 
-    /** Debug only: caption the next camera frame, bypassing the throttle. */
+    /** Debug only: caption the next camera frame, bypassing the send policy and throttle. */
     fun requestImmediateCapture() {
         gate.requestForced()
+    }
+
+    fun pairAnotherPhone() {
+        household?.requestExtraPairing()
+    }
+
+    fun dismissExtraPairing() {
+        household?.dismissExtraPairing()
     }
 
     fun onCameraError(error: Exception) {
@@ -68,27 +98,45 @@ class KioskViewModel(
     /**
      * Called on the analysis thread after [gate] admitted a frame.
      * Takes ownership of [frame]: it is recycled as soon as captioning ends.
+     * The gate stays in flight until the send decision is made.
      */
-    fun onFrameCaptured(frame: Bitmap) {
+    fun onFrameCaptured(frame: Bitmap, reason: CaptureReason) {
         val capturedAtMillis = wallClock()
         _state.update { it.captioningStarted() }
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val entry = engine.caption(frame).toEntry(newId(), capturedAtMillis)
+                val entry = captionAndDiscard(frame, capturedAtMillis)
                 _state.update { it.withCaption(entry) }
-                upload(entry)
+                decideAndSend(reason, entry)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Caption failed", e)
+                Log.w(TAG, "Caption failed ($reason)", e)
                 _state.update { it.withError(describe(e)) }
             } finally {
-                // Image discarded after captioning: the frame is freed here and was never
-                // written to disk or kept anywhere. Only the sentence survives.
-                frame.recycle()
                 gate.finish()
             }
         }
+    }
+
+    private suspend fun captionAndDiscard(frame: Bitmap, capturedAtMillis: Long): CaptionEntry =
+        try {
+            engine.caption(frame).toEntry(newId(), capturedAtMillis)
+        } finally {
+            // Image discarded after captioning: the frame is freed here and was never
+            // written to disk or kept anywhere. Only the sentence survives.
+            frame.recycle()
+        }
+
+    /** SAME captions stay on the kiosk screen but are not uploaded. */
+    private suspend fun decideAndSend(reason: CaptureReason, entry: CaptionEntry) {
+        val outcome = changeCheck.decide(reason, sendPolicy.lastSentText(), entry.text)
+        Log.i(TAG, "Caption $reason -> $outcome")
+        if (outcome.send) {
+            sendPolicy.recordSent(entry.text)
+            upload(entry)
+        }
+        _state.update { it.withSendOutcome(reason, outcome) }
     }
 
     /**
@@ -110,6 +158,24 @@ class KioskViewModel(
                 _state.update { it.withUploadFailed(describe(e)) }
             }
         }
+    }
+
+    /** Runs [block] for the current household, restarting it if the household ever changes. */
+    private fun launchPerHousehold(session: HouseholdSession, block: suspend (String) -> Unit) {
+        viewModelScope.launch {
+            session.state.mapNotNull { it.householdId }.distinctUntilChanged().collectLatest { block(it) }
+        }
+    }
+
+    private suspend fun listenToPhotos(householdId: String) {
+        val source = photoSource ?: return
+        source.photos(householdId)
+            .retryWhen { cause, _ ->
+                Log.w(TAG, "Photo listener failed; retrying", cause)
+                delay(PHOTO_RETRY_DELAY_MILLIS)
+                true
+            }
+            .collect { _photos.value = it }
     }
 
     private fun describe(error: Exception): String =

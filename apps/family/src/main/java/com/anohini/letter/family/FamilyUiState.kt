@@ -1,6 +1,8 @@
 package com.anohini.letter.family
 
+import com.anohini.letter.core.AnomalyNotice
 import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.normalizePairingCode
 import com.anohini.letter.family.household.sanitizePairingCodeInput
@@ -32,7 +34,13 @@ sealed interface FamilyUiState {
         /** Newest first. */
         val captions: List<CaptionEntry> = emptyList(),
         val isLoading: Boolean = true,
-        val errorMessage: String? = null
+        val errorMessage: String? = null,
+        /** Newest first, as kept live; the screen shows those from the last 24 hours. */
+        val notices: List<AnomalyNotice> = emptyList(),
+        val digest: DigestCardState = DigestCardState.Loading,
+        val photoSend: PhotoSendState = PhotoSendState(),
+        /** Recently sent photos, newest first. */
+        val sentPhotos: List<SentPhoto> = emptyList()
     ) : FamilyUiState {
         val isEmpty: Boolean
             get() = !isLoading && captions.isEmpty()

@@ -6,6 +6,9 @@ rules_version = '2';
 //   households/{householdId}                     { kioskUid, createdAt }
 //   households/{householdId}/members/{uid}       { role: "kiosk" | "family", joinedAt, code? }
 //   households/{householdId}/captions/{id}       { text, source, capturedAt, createdAt }
+//   households/{householdId}/photos/{id}         { jpeg, width, height, addedAt, addedBy }
+//   households/{householdId}/notices/{id}        { kind, message, detectedAt, createdAt }
+//   households/{householdId}/digests/{weekId}    { summary, weekStart, captionCount, source, createdAt, createdBy }
 //   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
 //
 // Every request must be signed in (Firebase Anonymous Auth is enough).
@@ -37,6 +40,20 @@ service cloud.firestore {
       return signedIn()
         && existsAfter(householdPath(householdId))
         && getAfter(householdPath(householdId)).data.kioskUid == request.auth.uid;
+    }
+
+    // A family member (not the kiosk) of the household.
+    function isFamilyOf(householdId) {
+      let memberPath = /databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid);
+      return signedIn()
+        && exists(memberPath)
+        && get(memberPath).data.role == 'family';
+    }
+
+    // The household's own kiosk, already a member (for content it writes).
+    function isHouseholdKiosk(householdId) {
+      return isMember(householdId)
+        && get(householdPath(householdId)).data.kioskUid == request.auth.uid;
     }
 
     match /households/{householdId} {
@@ -83,8 +100,7 @@ service cloud.firestore {
         allow get, list: if isMember(householdId);
         // Only the household's own kiosk writes captions: a family phone must
         // not be able to fake a note "from home".
-        allow create: if isMember(householdId)
-          && get(householdPath(householdId)).data.kioskUid == request.auth.uid
+        allow create: if isHouseholdKiosk(householdId)
           && validCaption(request.resource.data);
         // Delete is for a future retention job; captions are never edited.
         allow delete: if isMember(householdId);
@@ -99,6 +115,79 @@ service cloud.firestore {
             && data.source in ['ON_DEVICE', 'IN_CLOUD']
             && data.capturedAt is timestamp
             && data.createdAt == request.time;
+        }
+      }
+
+      // Family photos for the home photo frame, stored inline as a JPEG Blob
+      // (Spark plan: no Cloud Storage). The family app re-encodes each photo
+      // (<= 1280 px, EXIF stripped) before writing it.
+      match /photos/{photoId} {
+        allow get, list: if isMember(householdId);
+        allow create: if isFamilyOf(householdId)
+          && validPhoto(request.resource.data);
+        // The family can take a photo back; photos are never edited.
+        allow delete: if isFamilyOf(householdId);
+
+        // 700 KB = 716800 bytes, matching MAX_PHOTO_BYTES in the family app.
+        function validPhoto(data) {
+          return data.keys().hasOnly(['jpeg', 'width', 'height', 'addedAt', 'addedBy'])
+            && data.keys().hasAll(['jpeg', 'width', 'height', 'addedAt', 'addedBy'])
+            && data.jpeg is bytes
+            && data.jpeg.size() >= 1
+            && data.jpeg.size() <= 716800
+            && data.width is int
+            && data.width >= 1
+            && data.width <= 4096
+            && data.height is int
+            && data.height >= 1
+            && data.height <= 4096
+            && data.addedAt == request.time
+            && data.addedBy == request.auth.uid;
+        }
+      }
+
+      // Rule-based notices (late wake-up), written only by the household's kiosk.
+      match /notices/{noticeId} {
+        allow get, list: if isMember(householdId);
+        // Creating over an existing ID is an update, which is denied: the kiosk
+        // can use a per-day ID so a day never gets two notices.
+        allow create: if isHouseholdKiosk(householdId)
+          && validNotice(request.resource.data);
+        allow delete: if isMember(householdId);
+
+        function validNotice(data) {
+          return data.keys().hasOnly(['kind', 'message', 'detectedAt', 'createdAt'])
+            && data.keys().hasAll(['kind', 'message', 'detectedAt', 'createdAt'])
+            && data.kind == 'LATE_WAKE_UP'
+            && data.message is string
+            && data.message.size() >= 1
+            && data.message.size() <= 280
+            && data.detectedAt is timestamp
+            && data.createdAt == request.time;
+        }
+      }
+
+      // Weekly digest, written in the cloud from caption text by a family phone.
+      // One per ISO week ("2026-W47"); to regenerate, delete it and write again.
+      match /digests/{weekId} {
+        allow get, list: if isMember(householdId);
+        allow create: if isFamilyOf(householdId)
+          && weekId.matches('^[0-9]{4}-W[0-9]{2}$')
+          && validDigest(request.resource.data);
+        allow delete: if isFamilyOf(householdId);
+
+        function validDigest(data) {
+          return data.keys().hasOnly(['summary', 'weekStart', 'captionCount', 'source', 'createdAt', 'createdBy'])
+            && data.keys().hasAll(['summary', 'weekStart', 'captionCount', 'source', 'createdAt', 'createdBy'])
+            && data.summary is string
+            && data.summary.size() >= 1
+            && data.summary.size() <= 2000
+            && data.weekStart is timestamp
+            && data.captionCount is int
+            && data.captionCount >= 0
+            && data.source == 'IN_CLOUD'
+            && data.createdAt == request.time
+            && data.createdBy == request.auth.uid;
         }
       }
     }

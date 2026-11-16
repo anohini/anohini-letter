@@ -18,6 +18,7 @@ import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.CaptionRow
 import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.family.FamilyUiState
+import com.anohini.letter.family.notices.recentNotices
 import com.anohini.letter.family.timeline.DaySection
 import com.anohini.letter.family.timeline.groupByDay
 import com.anohini.letter.family.timeline.timeLabel
@@ -27,14 +28,25 @@ import java.time.ZoneId
 const val EMPTY_TIMELINE_TEXT = "No notes yet. The first note of the day will appear here."
 const val BADGE_LEGEND_TEXT = "Gold: written on the home terminal. Silver: written in the cloud."
 
+/** What the timeline screen can ask the ViewModel to do. */
+class TimelineCallbacks(
+    val onPhotosPicked: (List<String>) -> Unit,
+    val onDeletePhoto: (String) -> Unit,
+    val onWriteDigest: () -> Unit,
+    val onRetryDigest: () -> Unit
+)
+
 @Composable
 fun TimelineScreen(
     state: FamilyUiState.Timeline,
+    callbacks: TimelineCallbacks,
     nowMillis: () -> Long = System::currentTimeMillis
 ) {
     val zone = remember { ZoneId.systemDefault() }
     // Recomputed whenever the captions change; "Today" follows the latest update.
     val sections = remember(state.captions) { groupByDay(state.captions, nowMillis(), zone) }
+    val noticeNow = remember(state.notices) { nowMillis() }
+    val notices = remember(state.notices, noticeNow) { recentNotices(state.notices, noticeNow) }
     PaperBackground {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -43,6 +55,13 @@ fun TimelineScreen(
         ) {
             item(key = "header") { TimelineHeader() }
             state.errorMessage?.let { message -> item(key = "error") { CalmNotice(message) } }
+            items(notices, key = { "notice-${it.id}" }) { NoticeCard(it, noticeNow, zone) }
+            item(key = "digest") {
+                DigestCard(state.digest, onWrite = callbacks.onWriteDigest, onRetry = callbacks.onRetryDigest)
+            }
+            item(key = "photos") {
+                PhotoSection(state.photoSend, state.sentPhotos, callbacks.onPhotosPicked, callbacks.onDeletePhoto)
+            }
             when {
                 state.isLoading -> item(key = "loading") { MutedText("Loading notes...") }
                 state.isEmpty -> item(key = "empty") { CalmNotice(EMPTY_TIMELINE_TEXT) }

@@ -95,14 +95,14 @@ On-device inference only works on real supported hardware in the foreground
 
 - On-device verification PASSED on the Pixel 10 Pro (PREVIEW + ONLY_ON_DEVICE,
   also offline); see the Result section of `docs/verification.md`.
-- `apps/kiosk`: camera -> non-AI motion detection -> hybrid caption ->
-  on-screen caption with source badge works on the device (gold / ON_DEVICE).
-  Anonymous sign-in, household + 6-digit pairing code, and caption upload
-  (text only) to Firestore. Debug builds: tap the screen to caption now.
-- `apps/family`: pairing (anonymous sign-in, enter the kiosk's 6-digit code,
-  join as a family member) and a live caption timeline (grouped by day,
-  source badge per caption) are implemented and unit-tested, but **not yet
-  tested on the device** against live Firestore.
-- Next: verify family pairing + timeline on the device, then continue in
-  `docs/schedule.md` order. Motion thresholds in `MotionConfig` are
-  untuned first guesses.
+- Verified on the device: kiosk captions on-device -> Firestore; family app
+  pairs with the 6-digit code and shows the live timeline.
+- Implemented and unit-tested, NOT yet run on the device: caption send policy
+  (10 min minimum, AI NEW/SAME change check, hourly heartbeat), kiosk menu
+  "Pair another phone", photo frame slideshow, late wake-up notice (kiosk
+  rule), family photo sending, notice card, weekly digest (cloud Gemini).
+  Firestore rules for photos / notices / digests must be deployed first.
+- Debug builds: kiosk skips screen pinning; tap the kiosk screen (or menu
+  "Caption now") to caption immediately.
+- Open: App Check is not installed in either app (AI Logic may reject cloud
+  calls if enforcement is on). Motion thresholds in `MotionConfig` are untuned.

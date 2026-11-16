@@ -83,7 +83,8 @@ settled; raise a question with the owner before changing any of them.
   family app only; push notifications are out of scope for now. This keeps
   notices factual and never medical.
 - **Weekly digest is written in the cloud from text only** (decided
-  2026-11-16 by Claude): the family app sends the past 7 days of caption text
+  2026-11-16 by Claude): the family app sends the current week's caption text (ISO week, Monday 00:00
+  local to now)
   to Gemini through Firebase AI Logic (cloud only) and stores the result in
   `households/{id}/digests/{week}`. This is the cloud half of the hybrid
   story: on-device for images, cloud for long context.

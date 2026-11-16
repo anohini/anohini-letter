@@ -6,16 +6,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import java.util.Random
 
 private val DEFAULT_RETRY_DELAYS_MILLIS = listOf(5_000L, 30_000L, 120_000L, 300_000L)
 
+/** "Pair another phone" closes by itself after this long. */
+const val EXTRA_PAIRING_TIMEOUT_MILLIS = 10 * 60 * 1000L
+
+/** An open "Pair another phone" request: closes when the family count rises above [baselineCount]. */
+private data class ExtraPairingRequest(val baselineCount: Int, val untilMillis: Long)
+
 /**
  * Kiosk side of household pairing: sign in, find or create the household, and keep
  * a live pairing code on screen until a family member joins.
+ *
+ * "Pair another phone" ([requestExtraPairing]) shows a fresh code even after a family
+ * member joined, until [dismissExtraPairing] (Done), [EXTRA_PAIRING_TIMEOUT_MILLIS],
+ * or a new family member joins, whichever comes first.
  *
  * Runs until cancelled; failures are reported in [state] and retried with backoff.
  * Captioning never depends on this class.
@@ -31,6 +43,22 @@ class HouseholdSession(
 ) {
     private val _state = MutableStateFlow(HouseholdState())
     val state: StateFlow<HouseholdState> = _state.asStateFlow()
+
+    private val extraPairing = MutableStateFlow<ExtraPairingRequest?>(null)
+
+    /** Ignored until the household is ready (there is nothing to pair with yet). */
+    fun requestExtraPairing() {
+        val current = _state.value
+        if (current.householdId == null) return
+        extraPairing.value = ExtraPairingRequest(
+            baselineCount = current.familyMemberCount,
+            untilMillis = clock() + EXTRA_PAIRING_TIMEOUT_MILLIS
+        )
+    }
+
+    fun dismissExtraPairing() {
+        extraPairing.value = null
+    }
 
     suspend fun run() {
         var failures = 0
@@ -53,13 +81,27 @@ class HouseholdSession(
         val householdId = findOrCreateHousehold(uid)
         _state.update { it.withHousehold(householdId) }
         onHouseholdReady()
-        repository.familyMemberJoined(householdId).distinctUntilChanged().collectLatest { joined ->
-            if (joined) {
-                _state.update { it.withFamilyJoined() }
-            } else {
-                _state.update { it.withFamilyLeft() }
-                keepPairingCodeFresh(householdId, uid)
+        combine(repository.familyMemberCount(householdId).distinctUntilChanged(), extraPairing) { count, extra ->
+            count to extra
+        }.collectLatest { (count, extra) -> showPairing(householdId, uid, count, extra) }
+    }
+
+    /** Runs until cancelled by the next member count or extra pairing change. */
+    private suspend fun showPairing(householdId: String, uid: String, count: Int, extra: ExtraPairingRequest?) {
+        _state.update { it.withFamilyCount(count) }
+        if (extra != null && count > extra.baselineCount) {
+            // A new phone joined: close "Pair another phone". The flow re-emits without it.
+            extraPairing.compareAndSet(extra, null)
+            return
+        }
+        _state.update { it.withExtraPairing(extra != null) }
+        when {
+            extra != null -> {
+                withTimeoutOrNull(extra.untilMillis - clock()) { keepPairingCodeFresh(householdId, uid) }
+                extraPairing.compareAndSet(extra, null)
             }
+            count == 0 -> keepPairingCodeFresh(householdId, uid)
+            else -> _state.update { it.withPairingCodeHidden() }
         }
     }
 
@@ -70,7 +112,7 @@ class HouseholdSession(
         return householdId
     }
 
-    /** Issues codes until cancelled (a family member joined, or shutdown). */
+    /** Issues codes until cancelled (a family member joined, Done, timeout, or shutdown). */
     private suspend fun keepPairingCodeFresh(householdId: String, uid: String) {
         var current: PairingCode? = null
         try {

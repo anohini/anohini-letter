@@ -4,6 +4,8 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.household.HouseholdState
 import com.anohini.letter.kiosk.household.PairingCode
+import com.anohini.letter.kiosk.pipeline.CaptureReason
+import com.anohini.letter.kiosk.pipeline.SendOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,5 +110,20 @@ class KioskUiStateTest {
             "Debug: last error - BUSY | sync - offline | upload failed - denied",
             state.debugStatus()
         )
+    }
+
+    @Test
+    fun `send outcome is recorded for the debug line only`() {
+        val state = KioskUiState(captions = listOf(entry(1)))
+            .withSendOutcome(CaptureReason.MOTION, SendOutcome.SAME)
+        assertEquals("MOTION: SAME (not sent)", state.lastSend)
+        assertEquals(listOf(entry(1)), state.captions)
+        assertEquals("HEARTBEAT: HEARTBEAT (sent)", state.withSendOutcome(CaptureReason.HEARTBEAT, SendOutcome.HEARTBEAT).lastSend)
+    }
+
+    @Test
+    fun `debug status shows the last send decision`() {
+        val state = KioskUiState().withSendOutcome(CaptureReason.MANUAL, SendOutcome.NEW)
+        assertEquals("Debug: tap to caption the next frame | last MANUAL: NEW (sent)", state.debugStatus())
     }
 }

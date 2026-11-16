@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import com.anohini.letter.kiosk.pipeline.CaptureGate
+import com.anohini.letter.kiosk.pipeline.CaptureReason
 
 private const val TAG = "MotionAnalyzer"
 
@@ -19,13 +20,18 @@ private const val SAMPLE_INTERVAL_MILLIS = 250L
 /**
  * CameraX analyzer: non-AI motion detection on the Y plane.
  *
- * When motion passes the [gate] (or a debug capture was requested), the frame is
+ * When motion passes the [gate] (or a heartbeat or debug capture is due), the frame is
  * converted to an upright Bitmap and handed to [onFrame], which takes ownership of it.
  * Every ImageProxy is closed. Runs on a single analysis thread.
+ *
+ * [onFrameObserved] and [onMotion] report what the camera saw (for the late wake-up
+ * rule) without coupling this class to any storage.
  */
 class MotionAnalyzer(
     private val gate: CaptureGate,
-    private val onFrame: (Bitmap) -> Unit,
+    private val onFrame: (Bitmap, CaptureReason) -> Unit,
+    private val onFrameObserved: () -> Unit = {},
+    private val onMotion: () -> Unit = {},
     private val detector: MotionDetector = MotionDetector(),
     private val clock: () -> Long = SystemClock::elapsedRealtime
 ) : ImageAnalysis.Analyzer {
@@ -44,7 +50,11 @@ class MotionAnalyzer(
             return
         }
         if (gate.tryBeginForced()) {
-            deliver(image)
+            deliver(image, CaptureReason.MANUAL)
+            return
+        }
+        if (gate.tryBeginHeartbeat()) {
+            deliver(image, CaptureReason.HEARTBEAT)
             return
         }
         val now = clock()
@@ -52,12 +62,15 @@ class MotionAnalyzer(
         if (lastSample != null && now - lastSample < SAMPLE_INTERVAL_MILLIS) return
         lastSampleAtMillis = now
 
+        onFrameObserved()
         val decision = detector.evaluate(state, image.toLumaFrame(), now)
         state = decision.state
-        if (decision.motion && gate.tryBeginOnMotion()) deliver(image)
+        if (!decision.motion) return
+        onMotion()
+        if (gate.tryBeginOnMotion()) deliver(image, CaptureReason.MOTION)
     }
 
-    private fun deliver(image: ImageProxy) {
+    private fun deliver(image: ImageProxy, reason: CaptureReason) {
         val bitmap = try {
             image.toUprightBitmap()
         } catch (e: Exception) {
@@ -65,7 +78,7 @@ class MotionAnalyzer(
             gate.finish()
             return
         }
-        onFrame(bitmap)
+        onFrame(bitmap, reason)
     }
 }
 

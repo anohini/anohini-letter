@@ -5,6 +5,9 @@ object FirestorePaths {
     const val HOUSEHOLDS = "households"
     const val MEMBERS = "members"
     const val CAPTIONS = "captions"
+    const val PHOTOS = "photos"
+    const val NOTICES = "notices"
+    const val DIGESTS = "digests"
     const val PAIRING_CODES = "pairingCodes"
 
     const val ROLE = "role"
@@ -21,4 +24,33 @@ object CaptionFields {
     const val TEXT = "text"
     const val SOURCE = "source"
     const val CAPTURED_AT = "capturedAt"
+}
+
+/** Field names of `households/{id}/photos/{photoId}`, written by family members. */
+object PhotoFields {
+    const val JPEG = "jpeg"
+    const val WIDTH = "width"
+    const val HEIGHT = "height"
+    const val ADDED_AT = "addedAt"
+    const val ADDED_BY = "addedBy"
+}
+
+/** Field names of `households/{id}/notices/{noticeId}`, written by the kiosk. */
+object NoticeFields {
+    const val KIND = "kind"
+    const val MESSAGE = "message"
+    const val DETECTED_AT = "detectedAt"
+}
+
+/** Field names of `households/{id}/digests/{weekId}`, written by family members. */
+object DigestFields {
+    const val SUMMARY = "summary"
+    const val WEEK_START = "weekStart"
+    const val CAPTION_COUNT = "captionCount"
+    const val SOURCE = "source"
+    const val CREATED_AT = "createdAt"
+    const val CREATED_BY = "createdBy"
+
+    /** The only value the rules accept: the digest is always written in the cloud. */
+    const val SOURCE_IN_CLOUD = "IN_CLOUD"
 }

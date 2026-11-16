@@ -54,8 +54,12 @@ class FamilyViewModelTest {
         startup = StartupFlow(auth, repository, store),
         pairing = PairingFlow(auth, repository, store, clock = { 0L }, timeoutMillis = 5_000L),
         feed = captionFeed,
+        services = fakeServices().services,
         feedRetryDelayMillis = 1_000L
     )
+
+    /** A fresh timeline once the digest lookup found nothing for this week. */
+    private fun loadedTimeline() = FamilyUiState.Timeline("h1", digest = DigestCardState.CanWrite())
 
     @Test
     fun `starts on pairing when nothing is stored`() = runTest(dispatcher) {
@@ -73,7 +77,7 @@ class FamilyViewModelTest {
         runCurrent()
         feed.flowFor("h1").emit(listOf(entry))
         runCurrent()
-        assertEquals(FamilyUiState.Timeline("h1").withCaptions(listOf(entry)), vm.state.value)
+        assertEquals(loadedTimeline().withCaptions(listOf(entry)), vm.state.value)
     }
 
     @Test
@@ -84,7 +88,7 @@ class FamilyViewModelTest {
         vm.onPairClicked()
         assertTrue((vm.state.value as FamilyUiState.Pairing).isWorking)
         runCurrent()
-        assertEquals(FamilyUiState.Timeline("h1"), vm.state.value)
+        assertEquals(loadedTimeline(), vm.state.value)
         assertEquals(1, feed.subscriptions)
     }
 
@@ -132,7 +136,7 @@ class FamilyViewModelTest {
         )
         advanceTimeBy(1_001L)
         runCurrent()
-        assertEquals(FamilyUiState.Timeline("h1").withCaptions(listOf(entry)), vm.state.value)
+        assertEquals(loadedTimeline().withCaptions(listOf(entry)), vm.state.value)
         assertEquals(2, attempts)
     }
 }

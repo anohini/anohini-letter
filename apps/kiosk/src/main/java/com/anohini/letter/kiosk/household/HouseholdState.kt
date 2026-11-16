@@ -4,12 +4,18 @@ package com.anohini.letter.kiosk.household
 data class HouseholdState(
     val householdId: String? = null,
     val pairingCode: PairingCode? = null,
-    val hasFamilyMember: Boolean = false,
+    /** Members with role "family". */
+    val familyMemberCount: Int = 0,
+    /** "Pair another phone" is open: the code shows even though a family member joined. */
+    val isExtraPairing: Boolean = false,
     val lastError: String? = null
 ) {
-    /** The code to show on screen: only while nobody from the family has joined. */
+    val hasFamilyMember: Boolean
+        get() = familyMemberCount > 0
+
+    /** The code to show: while nobody from the family has joined, or on request. */
     val visiblePairingCode: PairingCode?
-        get() = pairingCode.takeUnless { hasFamilyMember }
+        get() = pairingCode.takeIf { !hasFamilyMember || isExtraPairing }
 }
 
 fun HouseholdState.withHousehold(id: String): HouseholdState =
@@ -18,11 +24,14 @@ fun HouseholdState.withHousehold(id: String): HouseholdState =
 fun HouseholdState.withPairingCode(code: PairingCode): HouseholdState =
     copy(pairingCode = code, lastError = null)
 
-fun HouseholdState.withFamilyJoined(): HouseholdState =
-    copy(hasFamilyMember = true, pairingCode = null)
+fun HouseholdState.withPairingCodeHidden(): HouseholdState =
+    copy(pairingCode = null)
 
-fun HouseholdState.withFamilyLeft(): HouseholdState =
-    copy(hasFamilyMember = false)
+fun HouseholdState.withFamilyCount(count: Int): HouseholdState =
+    copy(familyMemberCount = count)
+
+fun HouseholdState.withExtraPairing(open: Boolean): HouseholdState =
+    copy(isExtraPairing = open)
 
 fun HouseholdState.withError(message: String): HouseholdState =
     copy(lastError = message)

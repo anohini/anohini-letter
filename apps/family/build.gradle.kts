@@ -34,7 +34,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
-    // Used for the optional cloud re-check of photo candidates and digest Q&A.
+    // Weekly digest, written in the cloud (ONLY_IN_CLOUD) from caption text.
     implementation(libs.firebase.ai)
     // Household pairing and the caption timeline (text only). Versions from the Firebase BoM.
     implementation(platform(libs.firebase.bom))

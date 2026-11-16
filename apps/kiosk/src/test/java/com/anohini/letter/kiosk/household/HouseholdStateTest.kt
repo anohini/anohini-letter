@@ -16,6 +16,7 @@ class HouseholdStateTest {
         assertNull(state.householdId)
         assertNull(state.visiblePairingCode)
         assertFalse(state.hasFamilyMember)
+        assertFalse(state.isExtraPairing)
     }
 
     @Test
@@ -32,16 +33,29 @@ class HouseholdStateTest {
     }
 
     @Test
-    fun `family joining hides the code`() {
-        val state = HouseholdState(householdId = "h1").withPairingCode(code).withFamilyJoined()
+    fun `family joining is counted`() {
+        val state = HouseholdState(householdId = "h1").withFamilyCount(2)
         assertTrue(state.hasFamilyMember)
+        assertEquals(2, state.familyMemberCount)
+    }
+
+    @Test
+    fun `a paired household hides the code unless extra pairing is open`() {
+        val paired = HouseholdState(householdId = "h1", familyMemberCount = 1, pairingCode = code)
+        assertNull(paired.visiblePairingCode)
+        assertEquals(code, paired.withExtraPairing(true).visiblePairingCode)
+    }
+
+    @Test
+    fun `hiding the code clears it`() {
+        val state = HouseholdState(householdId = "h1").withPairingCode(code).withPairingCodeHidden()
         assertNull(state.pairingCode)
         assertNull(state.visiblePairingCode)
     }
 
     @Test
     fun `family leaving allows pairing again`() {
-        val state = HouseholdState(householdId = "h1", hasFamilyMember = true).withFamilyLeft()
+        val state = HouseholdState(householdId = "h1", familyMemberCount = 1).withFamilyCount(0)
         assertFalse(state.hasFamilyMember)
     }
 
@@ -58,6 +72,8 @@ class HouseholdStateTest {
         val original = HouseholdState()
         original.withHousehold("h1")
         original.withPairingCode(code)
+        original.withFamilyCount(3)
+        original.withExtraPairing(true)
         assertEquals(HouseholdState(), original)
     }
 }

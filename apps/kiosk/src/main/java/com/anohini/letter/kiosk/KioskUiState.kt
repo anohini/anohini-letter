@@ -2,6 +2,8 @@ package com.anohini.letter.kiosk
 
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.kiosk.household.HouseholdState
+import com.anohini.letter.kiosk.pipeline.CaptureReason
+import com.anohini.letter.kiosk.pipeline.SendOutcome
 
 /** Captions kept in memory on the kiosk for the screen (the family reads them from Firestore). */
 const val MAX_KIOSK_CAPTIONS = 20
@@ -14,7 +16,9 @@ data class KioskUiState(
     val lastError: String? = null,
     val household: HouseholdState = HouseholdState(),
     /** Last caption upload failure; cleared by the next successful upload. */
-    val uploadError: String? = null
+    val uploadError: String? = null,
+    /** Debug line only: why the last caption was taken and whether it was sent. Never uploaded. */
+    val lastSend: String? = null
 ) {
     val latest: CaptionEntry?
         get() = captions.firstOrNull()
@@ -43,9 +47,13 @@ fun KioskUiState.withUploadFailed(message: String): KioskUiState =
 fun KioskUiState.withUploadSucceeded(): KioskUiState =
     copy(uploadError = null)
 
-/** One line for the debug build: the tap hint, or every current problem. */
+fun KioskUiState.withSendOutcome(reason: CaptureReason, outcome: SendOutcome): KioskUiState =
+    copy(lastSend = "${reason.name}: ${outcome.name} (${if (outcome.send) "sent" else "not sent"})")
+
+/** One line for the debug build: the tap hint or last error, the last send decision, and problems. */
 fun KioskUiState.debugStatus(): String = listOfNotNull(
     lastError?.let { "last error - $it" } ?: "tap to caption the next frame",
+    lastSend?.let { "last $it" },
     household.lastError?.let { "sync - $it" },
     uploadError?.let { "upload failed - $it" }
 ).joinToString(separator = " | ", prefix = "Debug: ")

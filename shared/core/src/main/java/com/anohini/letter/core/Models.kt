@@ -35,14 +35,17 @@ data class WeeklyDigest(
     val captionCount: Int
 )
 
-/** A photo the family app selected on-device and uploaded for the home photo frame. */
+/**
+ * A photo a family member sent for the home photo frame. Stored as a downscaled
+ * JPEG Blob in `households/{id}/photos` (Firestore, not Cloud Storage); EXIF is
+ * stripped by re-encoding. Each app has its own Firestore mapping of this shape.
+ */
 data class FramePhoto(
     val id: String,
-    /** Remote storage path (Firebase Storage). The family app uploads selections only. */
-    val storagePath: String,
-    /** Epoch milliseconds when the photo was taken (from media metadata). */
-    val takenAtMillis: Long,
-    /** On-device selection score components, kept for transparency and tuning. */
-    val hasFace: Boolean,
-    val smileScore: Float?
+    val width: Int,
+    val height: Int,
+    /** Epoch milliseconds when the photo was added. */
+    val addedAtMillis: Long,
+    /** Firebase Auth uid of the family member who sent it. */
+    val addedBy: String
 )

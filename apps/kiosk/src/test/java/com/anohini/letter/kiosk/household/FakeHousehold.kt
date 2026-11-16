@@ -30,7 +30,7 @@ class FakeRepository(
     val createdHouseholds = mutableListOf<String>()
     val createdCodes = mutableListOf<PairingCode>()
     val deletedCodes = mutableListOf<String>()
-    val familyJoined = MutableStateFlow(false)
+    val familyCount = MutableStateFlow(0)
 
     override suspend fun createHousehold(kioskUid: String): String {
         val id = "household-${createdHouseholds.size + 1}"
@@ -48,5 +48,5 @@ class FakeRepository(
         deletedCodes += code
     }
 
-    override fun familyMemberJoined(householdId: String): Flow<Boolean> = familyJoined
+    override fun familyMemberCount(householdId: String): Flow<Int> = familyCount
 }

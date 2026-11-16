@@ -96,7 +96,7 @@ class HouseholdSessionTest {
         runCurrent()
         val code = session.state.value.visiblePairingCode!!
 
-        repository.familyJoined.value = true
+        repository.familyCount.value = 1
         runCurrent()
 
         assertTrue(session.state.value.hasFamilyMember)
@@ -111,7 +111,7 @@ class HouseholdSessionTest {
 
     @Test
     fun `an already paired household never shows a code`() = runTest {
-        repository.familyJoined.value = true
+        repository.familyCount.value = 1
         val session = session()
         val job = launch { session.run() }
         runCurrent()

@@ -67,14 +67,14 @@ class FirestoreHouseholdRepository(
             .addOnFailureListener(onDeleteFailed)
     }
 
-    override fun familyMemberJoined(householdId: String): Flow<Boolean> = callbackFlow {
+    override fun familyMemberCount(householdId: String): Flow<Int> = callbackFlow {
         val registration = db.collection(FirestorePaths.HOUSEHOLDS).document(householdId)
             .collection(FirestorePaths.MEMBERS)
             .whereEqualTo(FirestorePaths.ROLE, FirestorePaths.ROLE_FAMILY)
             .addSnapshotListener { snapshot, error ->
                 when {
                     error != null -> close(error)
-                    snapshot != null -> trySend(!snapshot.isEmpty)
+                    snapshot != null -> trySend(snapshot.size())
                 }
             }
         awaitClose { registration.remove() }

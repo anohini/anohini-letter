@@ -3,6 +3,7 @@ package com.anohini.letter.family
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anohini.letter.family.household.CaptionFeed
+import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.toRemoteFailure
 import com.anohini.letter.family.session.PairingFlow
 import com.anohini.letter.family.session.PairingOutcome
@@ -11,20 +12,22 @@ import com.anohini.letter.family.session.startupErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A broken caption listener is re-attached after this long. */
+/** A broken listener (captions, notices, photos) is re-attached after this long. */
 const val FEED_RETRY_DELAY_MILLIS = 30_000L
 
-/** Startup -> pairing -> live caption timeline. */
+/** Startup -> pairing -> live timeline with notices, the weekly digest, and photo sending. */
 class FamilyViewModel(
     private val startup: StartupFlow,
     private val pairing: PairingFlow,
     private val feed: CaptionFeed,
+    private val services: TimelineServices,
     private val feedRetryDelayMillis: Long = FEED_RETRY_DELAY_MILLIS,
     private val onFailure: (String, Throwable) -> Unit = { _, _ -> }
 ) : ViewModel() {
@@ -32,7 +35,15 @@ class FamilyViewModel(
     private val _state = MutableStateFlow<FamilyUiState>(FamilyUiState.Starting)
     val state: StateFlow<FamilyUiState> = _state.asStateFlow()
 
-    private var feedJob: Job? = null
+    private var timelineJob: Job? = null
+
+    private val actions = TimelineActions(
+        services = services,
+        scope = viewModelScope,
+        current = { _state.value as? FamilyUiState.Timeline },
+        update = ::updateTimeline,
+        onFailure = onFailure
+    )
 
     init {
         start()
@@ -58,6 +69,15 @@ class FamilyViewModel(
         }
     }
 
+    /** Content URIs from the photo picker. */
+    fun onPhotosPicked(uris: List<String>) = actions.sendPhotos(uris)
+
+    fun onDeletePhoto(photoId: String) = actions.deletePhoto(photoId)
+
+    fun onWriteDigest() = actions.writeDigest()
+
+    fun onRetryDigest() = actions.retryDigest()
+
     private fun start() {
         _state.value = FamilyUiState.Starting
         viewModelScope.launch {
@@ -75,23 +95,44 @@ class FamilyViewModel(
 
     private fun showTimeline(householdId: String) {
         _state.value = FamilyUiState.Timeline(householdId)
-        feedJob?.cancel()
-        feedJob = viewModelScope.launch { observeCaptions(householdId) }
+        timelineJob?.cancel()
+        timelineJob = viewModelScope.launch {
+            launch {
+                observeWithRetry("Caption", { feed.captions(householdId) },
+                    onValue = { captions -> updateTimeline(householdId) { it.withCaptions(captions) } },
+                    onError = { kind -> updateTimeline(householdId) { it.withError(kind) } })
+            }
+            launch {
+                observeWithRetry("Notice", { services.notices.notices(householdId) },
+                    onValue = { notices -> updateTimeline(householdId) { it.copy(notices = notices) } })
+            }
+            launch {
+                observeWithRetry("Photo", { services.photos.recent(householdId) },
+                    onValue = { photos -> updateTimeline(householdId) { it.copy(sentPhotos = photos) } })
+            }
+            actions.loadDigest(householdId)
+        }
     }
 
-    /** Listens until cancelled; a failed listener shows a calm message and is re-attached. */
-    private suspend fun observeCaptions(householdId: String) {
+    /**
+     * Listens until cancelled; a failed listener is reported and re-attached.
+     * Only the caption listener shows its error; the others retry quietly.
+     */
+    private suspend fun <T> observeWithRetry(
+        name: String,
+        source: () -> Flow<T>,
+        onValue: (T) -> Unit,
+        onError: (RemoteErrorKind) -> Unit = {}
+    ) {
         while (true) {
             try {
-                feed.captions(householdId).collect { captions ->
-                    updateTimeline(householdId) { it.withCaptions(captions) }
-                }
+                source().collect { onValue(it) }
                 return
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onFailure("Caption listener failed", e)
-                updateTimeline(householdId) { it.withError(e.toRemoteFailure().kind) }
+                onFailure("$name listener failed", e)
+                onError(e.toRemoteFailure().kind)
                 delay(feedRetryDelayMillis)
             }
         }

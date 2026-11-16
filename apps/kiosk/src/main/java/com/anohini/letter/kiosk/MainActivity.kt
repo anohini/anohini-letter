@@ -3,7 +3,6 @@ package com.anohini.letter.kiosk
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,19 +20,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
-import com.anohini.letter.kiosk.caption.CaptionEngineConfig
-import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
-import com.anohini.letter.kiosk.household.FirebaseKioskAuth
-import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
-import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
-import com.anohini.letter.kiosk.household.HouseholdSession
-import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.ui.CameraAccess
+import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
-
-private const val TAG = "KioskMainActivity"
 
 /**
  * Home terminal (kiosk).
@@ -47,29 +38,15 @@ private const val TAG = "KioskMainActivity"
  * so the same build runs on any stock device for judging.
  *
  * Household: anonymous sign-in, a 6-digit pairing code on screen until a family
- * member joins, and caption text uploaded to Firestore (never images).
- *
- * TODO(hackathon): photo frame slideshow from synced FramePhotos.
+ * member joins (or on request from the menu), caption text uploaded to Firestore
+ * under the send policy (never images), the family's photos as the idle slideshow,
+ * and the late wake-up notice rule.
  */
 class MainActivity : ComponentActivity() {
 
     private val viewModel: KioskViewModel by viewModels {
         viewModelFactory {
-            initializer {
-                KioskViewModel(
-                    engine = FirebaseCaptionEngine(CaptionEngineConfig(privacyFirst = false)),
-                    captionIntervalMillis = BuildConfig.CAPTION_INTERVAL_MILLIS,
-                    household = HouseholdSession(
-                        auth = FirebaseKioskAuth(),
-                        repository = FirestoreHouseholdRepository(
-                            onDeleteFailed = { Log.w(TAG, "Pairing code delete failed", it) }
-                        ),
-                        store = PrefsHouseholdIdStore(applicationContext),
-                        onFailure = { message, error -> Log.w(TAG, message, error) }
-                    ),
-                    uploader = FirestoreCaptionUploader()
-                )
-            }
+            initializer { createKioskViewModel(applicationContext) }
         }
     }
 
@@ -104,7 +81,9 @@ class MainActivity : ComponentActivity() {
     private fun startCamera() {
         val analyzer = MotionAnalyzer(
             gate = viewModel.gate,
-            onFrame = viewModel::onFrameCaptured
+            onFrame = viewModel::onFrameCaptured,
+            onFrameObserved = viewModel.motionActivity::onFrameObserved,
+            onMotion = viewModel.motionActivity::onMotion
         )
         camera.start(owner = this, analyzer = analyzer, onError = viewModel::onCameraError)
     }
@@ -133,9 +112,15 @@ private fun KioskRoute(
         if (cameraAccess == CameraAccess.GRANTED) startCamera()
     }
     val state by viewModel.state.collectAsState()
+    val photos by viewModel.photos.collectAsState()
     KioskHomeScreen(
         state = state,
+        photos = photos,
         cameraAccess = cameraAccess,
-        onDebugTap = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null
+        actions = KioskActions(
+            onPairAnotherPhone = viewModel::pairAnotherPhone,
+            onPairingDone = viewModel::dismissExtraPairing,
+            onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null
+        )
     )
 }

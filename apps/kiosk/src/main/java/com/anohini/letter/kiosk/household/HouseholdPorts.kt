@@ -20,8 +20,8 @@ interface HouseholdRepository {
     /** Best effort, fire and forget: an unused code also dies by expiry. */
     fun deletePairingCode(code: String)
 
-    /** Emits whether at least one family member has joined, and again on every change. */
-    fun familyMemberJoined(householdId: String): Flow<Boolean>
+    /** Emits the number of members with role "family", and again on every change. */
+    fun familyMemberCount(householdId: String): Flow<Int>
 }
 
 /** Uploads one caption (text only) to `households/{id}/captions`. */
