@@ -44,6 +44,12 @@ settled; raise a question with the owner before changing any of them.
 - **Idle screen is a photo frame, never a black screen** (decided
   2026-11-16). The terminal reads as a picture frame in the room, not as
   a camera. Clock, weather, and a family message overlay the photos.
+- **Household pairing: anonymous auth + 6-digit pairing code** (decided
+  2026-11-16). Both apps sign in with Firebase Anonymous Auth; the kiosk
+  shows a 6-digit code and the family app enters it to join that household.
+  Security rules allow reads/writes only to members of the household.
+  Chosen over Google sign-in (extra friction for judges) and a single fixed
+  demo household (rules too loose for a privacy-first entry).
 
 ## Family side
 
