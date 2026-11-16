@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.designsystem.ProcessingSource
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
+import com.anohini.letter.kiosk.household.PairingCode
 import java.time.Instant
 import java.time.ZoneId
 
@@ -64,11 +66,17 @@ fun KioskHomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(32.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ClockHeader(isCaptioning = state.isCaptioning)
+            // The header takes only the space left after the caption area is measured,
+            // so the latest caption at the bottom is never pushed off screen.
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                ClockHeader(
+                    isCaptioning = state.isCaptioning,
+                    pairingCode = state.household.visiblePairingCode
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.household.visiblePairingCode?.let { PairingCodeCard(code = it) }
                 CaptionArea(latest = state.latest, cameraAccess = cameraAccess)
                 if (onDebugTap != null) DebugStatus(text = state.debugStatus())
             }
@@ -76,15 +84,16 @@ fun KioskHomeScreen(
     }
 }
 
+/** Clock and date at top-left; the captioning dot and pairing code at top-right. */
 @Composable
-private fun ClockHeader(isCaptioning: Boolean) {
+private fun ClockHeader(isCaptioning: Boolean, pairingCode: PairingCode?) {
     val now = rememberCurrentMinute()
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = now.format(CLOCK_FORMAT),
                 style = MaterialTheme.typography.displayLarge,
@@ -96,22 +105,35 @@ private fun ClockHeader(isCaptioning: Boolean) {
                 color = AnohiniColors.InkMuted
             )
         }
-        // The camera never hides what it is doing: the dot lights while a caption is written.
-        if (isCaptioning) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CaptionPulseDot()
-                Text(
-                    text = "Writing a note",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AnohiniColors.InkMuted
-                )
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // The camera never hides what it is doing: the dot lights while a caption is written.
+            if (isCaptioning) CaptioningIndicator()
+            pairingCode?.let {
+                PairingCodeCard(code = it, modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH))
             }
         }
     }
 }
+
+@Composable
+private fun CaptioningIndicator() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CaptionPulseDot()
+        Text(
+            text = "Writing a note",
+            style = MaterialTheme.typography.labelLarge,
+            color = AnohiniColors.InkMuted
+        )
+    }
+}
+
+private val PAIRING_CARD_MAX_WIDTH = 420.dp
 
 @Composable
 private fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess) {

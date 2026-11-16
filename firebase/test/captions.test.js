@@ -26,8 +26,9 @@ describe('captions', () => {
       await assertSucceeds(setDoc(captionRef(KIOSK, 'uuid-1'), validCaption({ source: 'IN_CLOUD' })));
     });
 
-    it('allows a family member to write a valid caption (members may create)', async () => {
-      await assertSucceeds(addDoc(captions(FAMILY), validCaption()));
+    it('denies a family member writing a caption (only the kiosk writes)', async () => {
+      await assertFails(addDoc(captions(FAMILY), validCaption()));
+      await assertFails(setDoc(captionRef(FAMILY, 'uuid-2'), validCaption()));
     });
 
     it('denies a non-member, including another household\'s kiosk', async () => {

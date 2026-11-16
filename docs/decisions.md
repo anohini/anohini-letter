@@ -50,6 +50,10 @@ settled; raise a question with the owner before changing any of them.
   Security rules allow reads/writes only to members of the household.
   Chosen over Google sign-in (extra friction for judges) and a single fixed
   demo household (rules too loose for a privacy-first entry).
+- **Only the home terminal writes captions** (decided 2026-11-16).
+  Security rules allow caption creation only by the household's kiosk
+  (`kioskUid`), so a family phone cannot fake a caption "from home".
+  Family members can still read and delete captions.
 
 ## Family side
 

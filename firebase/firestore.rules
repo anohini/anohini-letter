@@ -81,7 +81,11 @@ service cloud.firestore {
 
       match /captions/{captionId} {
         allow get, list: if isMember(householdId);
-        allow create: if isMember(householdId) && validCaption(request.resource.data);
+        // Only the household's own kiosk writes captions: a family phone must
+        // not be able to fake a note "from home".
+        allow create: if isMember(householdId)
+          && get(householdPath(householdId)).data.kioskUid == request.auth.uid
+          && validCaption(request.resource.data);
         // Delete is for a future retention job; captions are never edited.
         allow delete: if isMember(householdId);
 
