@@ -79,11 +79,12 @@ On-device inference only works on real supported hardware in the foreground
 
 ## Current state (2026-11-16)
 
-- Monorepo scaffold builds structure only: both product apps render placeholder
-  screens using the design system. No camera, Firestore, or AI wiring yet,
-  except `apps/verify`, which contains the full minimal caption call.
-- Firebase project is created by the owner; `google-services.json` is placed
-  in all three app modules.
-- Immediate next step: run `apps/verify` on the Pixel 10 Pro and pass the
-  verification in `docs/verification.md`. Then port the caption call into
-  `apps/kiosk` and build the MVP in `docs/schedule.md` order.
+- On-device verification PASSED on the Pixel 10 Pro (PREVIEW + ONLY_ON_DEVICE,
+  also offline); see the Result section of `docs/verification.md`.
+- `apps/kiosk`: camera -> non-AI motion detection -> hybrid caption ->
+  on-screen caption with source badge works on the device (gold / ON_DEVICE).
+  Captions are in memory only. Debug builds: tap the screen to caption now.
+- `apps/family`: placeholder screens only.
+- Next: caption upload to Firestore, then the family timeline
+  (`docs/schedule.md` order). Motion thresholds in `MotionConfig` are
+  untuned first guesses.
