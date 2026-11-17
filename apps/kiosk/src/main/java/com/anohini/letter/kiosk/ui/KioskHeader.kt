@@ -20,10 +20,10 @@ import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.CaptionPulseDot
 import com.anohini.letter.kiosk.household.HouseholdState
 
-private val PAIRING_CARD_MAX_WIDTH = 420.dp
+private val PAIRING_CARD_MAX_WIDTH = 400.dp
 
 /** Paper tone behind text that sits on a photo; light enough to keep the photo visible. */
-private const val SCRIM_ALPHA = 0.82f
+internal const val SCRIM_ALPHA = 0.82f
 
 /**
  * Clock and date at top-left; the menu, captioning dot and pairing code at top-right.
@@ -44,23 +44,30 @@ fun KioskHeader(
         Box(modifier = Modifier.weight(1f)) {
             ClockBlock(onPhoto = onPhoto)
         }
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        // The menu sits beside the pairing card rather than above it, so the card gets
+        // the full header height and its Done button is never pushed out of view.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // The camera never hides what it is doing: the dot lights while a caption is written.
+                if (isCaptioning) CaptioningIndicator(onPhoto = onPhoto)
+                household.visiblePairingCode?.let {
+                    PairingCodeCard(
+                        code = it,
+                        modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH),
+                        onDone = if (household.isExtraPairing) actions.onPairingDone else null
+                    )
+                }
+            }
             KioskMenuButton(
                 onPairAnotherPhone = actions.onPairAnotherPhone,
                 onCaptionNow = actions.onDebugCapture
             )
-            // The camera never hides what it is doing: the dot lights while a caption is written.
-            if (isCaptioning) CaptioningIndicator(onPhoto = onPhoto)
-            household.visiblePairingCode?.let {
-                PairingCodeCard(
-                    code = it,
-                    modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH),
-                    onDone = if (household.isExtraPairing) actions.onPairingDone else null
-                )
-            }
         }
     }
 }

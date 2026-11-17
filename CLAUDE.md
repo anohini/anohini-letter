@@ -104,5 +104,8 @@ On-device inference only works on real supported hardware in the foreground
   Firestore rules for photos / notices / digests must be deployed first.
 - Debug builds: kiosk skips screen pinning; tap the kiosk screen (or menu
   "Caption now") to caption immediately.
-- Open: App Check is not installed in either app (AI Logic may reject cloud
-  calls if enforcement is on). Motion thresholds in `MotionConfig` are untuned.
+- App Check is installed in kiosk and family (debug provider in debug builds,
+  Play Integrity in release). Each app's debug token (logcat tag
+  `DebugAppCheckProvider`) must be registered in the console before cloud AI
+  calls work; see `docs/firebase-setup.md` section 4.
+- Open: motion thresholds in `MotionConfig` are untuned.

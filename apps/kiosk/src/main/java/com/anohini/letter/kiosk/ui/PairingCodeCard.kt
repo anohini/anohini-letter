@@ -1,9 +1,11 @@
 package com.anohini.letter.kiosk.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +20,10 @@ import com.anohini.letter.kiosk.household.PairingCode
 /**
  * Calm, readable pairing prompt: shown until a family phone has joined, or on request
  * ("Pair another phone"), in which case [onDone] closes it.
+ *
+ * Compact so it fits the header of a landscape phone: the Done button shares the
+ * code's row (always visible), and the hint wraps below. If the screen is still too
+ * short, the card scrolls instead of cutting text off.
  */
 @Composable
 fun PairingCodeCard(
@@ -26,28 +32,40 @@ fun PairingCodeCard(
     onDone: (() -> Unit)? = null
 ) {
     LetterCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = if (onDone == null) "Pair a family phone" else "Pair another phone",
                 style = MaterialTheme.typography.labelLarge,
                 color = AnohiniColors.InkMuted
             )
+            CodeRow(code = code, onDone = onDone)
             Text(
-                text = code.displayText,
-                style = MaterialTheme.typography.displayMedium,
-                color = AnohiniColors.DeepIndigo
-            )
-            Text(
-                text = "Enter this code in the Anohini Letter app. A new code appears every 10 minutes.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Enter this code in the Anohini Letter app. It changes every 10 minutes.",
+                style = MaterialTheme.typography.labelLarge,
                 color = AnohiniColors.InkMuted
             )
-            onDone?.let { done ->
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    TextButton(onClick = done) {
-                        Text(text = "Done", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
+        }
+    }
+}
+
+@Composable
+private fun CodeRow(code: PairingCode, onDone: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = code.displayText,
+            style = MaterialTheme.typography.headlineLarge,
+            color = AnohiniColors.DeepIndigo
+        )
+        onDone?.let { done ->
+            TextButton(onClick = done) {
+                Text(text = "Done", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

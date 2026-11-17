@@ -40,10 +40,18 @@ Register all three Android package names in the same project:
 
 ## 4. Enable App Check (required by AI Logic)
 
-1. Build -> App Check -> register each app with **Play Integrity**.
-2. For development and judging, debug tokens are accepted: run the app
-   once, copy the debug token from Logcat, and add it under App Check ->
-   Apps -> Manage debug tokens.
+App Check is enforced for AI Logic: cloud calls without a valid token fail
+with `Firebase App Check token is invalid.` Both `apps/kiosk` and `apps/family`
+install a provider at startup (`KioskApplication` / `FamilyApplication`):
+debug builds use the debug provider, release builds use Play Integrity.
+
+1. Build -> App Check -> register each app with **Play Integrity**. Release
+   builds need the app's signing SHA-256 fingerprint added to the app in
+   Project settings.
+2. Debug builds: run the app once, copy the debug token from logcat
+   (`adb logcat -s DebugAppCheckProvider`), and add it under App Check ->
+   Apps -> Manage debug tokens **for that app** (kiosk and family each have
+   their own token; a reinstall or cleared app data creates a new one).
 
 ## 5. Firestore and Anonymous Auth (done)
 

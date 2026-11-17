@@ -25,11 +25,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 
-/** Large enough to hit from arm's length, while the dots themselves stay small and quiet. */
+/**
+ * Large enough to hit from arm's length, while the dots themselves stay small and quiet.
+ * The paper backdrop and indigo dots keep the button legible on any family photo.
+ */
 private val MENU_TOUCH_TARGET = 64.dp
 private val MENU_DOT_SIZE = 6.dp
-private const val MENU_DOT_ALPHA = 0.55f
-private const val MENU_BACKDROP_ALPHA = 0.35f
 
 /**
  * Discreet three-dot menu for the person setting up the terminal.
@@ -47,7 +48,7 @@ fun KioskMenuButton(
             modifier = Modifier
                 .size(MENU_TOUCH_TARGET)
                 .clip(CircleShape)
-                .background(AnohiniColors.PaperRaised.copy(alpha = MENU_BACKDROP_ALPHA))
+                .background(AnohiniColors.PaperRaised.copy(alpha = SCRIM_ALPHA))
                 .clickable(onClickLabel = "Open menu", role = Role.Button) { expanded = true }
                 .semantics { contentDescription = "Menu" },
             contentAlignment = Alignment.Center
@@ -87,7 +88,7 @@ private fun MenuDots() {
                 modifier = Modifier
                     .size(MENU_DOT_SIZE)
                     .clip(CircleShape)
-                    .background(AnohiniColors.InkMuted.copy(alpha = MENU_DOT_ALPHA))
+                    .background(AnohiniColors.DeepIndigo)
             )
         }
     }

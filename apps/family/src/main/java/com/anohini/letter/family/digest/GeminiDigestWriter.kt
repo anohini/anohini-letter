@@ -2,6 +2,7 @@ package com.anohini.letter.family.digest
 
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.RemoteFailure
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceMode
@@ -16,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 const val DIGEST_MODEL = "gemini-2.5-flash"
+
+private const val TAG = "GeminiDigestWriter"
 
 data class DigestModelConfig(
     val modelName: String = DIGEST_MODEL,
@@ -41,6 +44,7 @@ class GeminiDigestWriter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Log.w(TAG, "Digest generation failed", e)
             throw RemoteFailure(kindOf(e), e)
         }
 
