@@ -34,15 +34,22 @@ private val MENU_DOT_SIZE = 6.dp
 
 /**
  * Discreet three-dot menu for the person setting up the terminal.
- * [onCaptionNow] is non-null only in debug builds.
+ * [onCaptionNow] is non-null only in debug builds; [faceMenu] is null when face names are off.
  */
 @Composable
 fun KioskMenuButton(
     onPairAnotherPhone: () -> Unit,
     onCaptionNow: (() -> Unit)?,
+    faceMenu: FaceMenu?,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<FaceDialog?>(null) }
+    val openDialog: (FaceDialog) -> Unit = {
+        expanded = false
+        faceMenu?.onDialogOpened?.invoke()
+        dialog = it
+    }
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -60,6 +67,16 @@ fun KioskMenuButton(
                 expanded = false
                 onPairAnotherPhone()
             }
+            faceMenu?.let { faces ->
+                MenuItem("Remember a face") { openDialog(FaceDialog.REMEMBER) }
+                MenuItem("Forget faces") { openDialog(FaceDialog.FORGET) }
+                faces.onImportSamples?.let { importSamples ->
+                    MenuItem("Import sample faces") {
+                        openDialog(FaceDialog.IMPORT)
+                        importSamples()
+                    }
+                }
+            }
             onCaptionNow?.let { captionNow ->
                 MenuItem("Caption now") {
                     expanded = false
@@ -67,6 +84,10 @@ fun KioskMenuButton(
                 }
             }
         }
+    }
+    val openFaceDialog = dialog
+    if (faceMenu != null && openFaceDialog != null) {
+        FaceDialogHost(dialog = openFaceDialog, menu = faceMenu, onDismiss = { dialog = null })
     }
 }
 

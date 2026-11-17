@@ -91,7 +91,7 @@ On-device inference only works on real supported hardware in the foreground
   (`docs/BRAND.md`, `images/logo/assets/`). Do not invent new brand colors.
 - Commit and push as work progresses, in small, working increments.
 
-## Current state (2026-11-16)
+## Current state (2026-11-17)
 
 - On-device verification PASSED on the Pixel 10 Pro (PREVIEW + ONLY_ON_DEVICE,
   also offline); see the Result section of `docs/verification.md`.
@@ -108,4 +108,8 @@ On-device inference only works on real supported hardware in the foreground
   Play Integrity in release). Each app's debug token (logcat tag
   `DebugAppCheckProvider`) must be registered in the console before cloud AI
   calls work; see `docs/firebase-setup.md` section 4.
+- Implemented and unit-tested, NOT yet run on the device: registered faces
+  named in on-device captions (kiosk menu "Remember a face" / "Forget faces",
+  debug "Import sample faces"; collage of frame + labelled faces, on-device
+  tiers only; flag `FACE_NAMES_ENABLED`). See `docs/decisions.md`.
 - Open: motion thresholds in `MotionConfig` are untuned.

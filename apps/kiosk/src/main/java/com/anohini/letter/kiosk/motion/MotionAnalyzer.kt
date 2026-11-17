@@ -24,6 +24,9 @@ private const val SAMPLE_INTERVAL_MILLIS = 250L
  * converted to an upright Bitmap and handed to [onFrame], which takes ownership of it.
  * Every ImageProxy is closed. Runs on a single analysis thread.
  *
+ * A pending [frameRequests] consumer gets the next frame (as an upright Bitmap it then
+ * owns) before any motion or caption logic runs.
+ *
  * [onFrameObserved] and [onMotion] report what the camera saw (for the late wake-up
  * rule) without coupling this class to any storage.
  */
@@ -32,6 +35,7 @@ class MotionAnalyzer(
     private val onFrame: (Bitmap, CaptureReason) -> Unit,
     private val onFrameObserved: () -> Unit = {},
     private val onMotion: () -> Unit = {},
+    private val frameRequests: FrameRequests<Bitmap>? = null,
     private val detector: MotionDetector = MotionDetector(),
     private val clock: () -> Long = SystemClock::elapsedRealtime
 ) : ImageAnalysis.Analyzer {
@@ -44,6 +48,11 @@ class MotionAnalyzer(
     }
 
     private fun handle(image: ImageProxy) {
+        // A requested frame (e.g. "Remember a face") is served first, outside the caption gate.
+        frameRequests?.takePending()?.let { consumer ->
+            deliverRequested(image, consumer)
+            return
+        }
         if (gate.isInFlight) {
             // Skip analysis while a caption is running; restart from a fresh reference afterwards.
             state = state.copy(previous = null)
@@ -68,6 +77,16 @@ class MotionAnalyzer(
         if (!decision.motion) return
         onMotion()
         if (gate.tryBeginOnMotion()) deliver(image, CaptureReason.MOTION)
+    }
+
+    private fun deliverRequested(image: ImageProxy, consumer: (Bitmap) -> Unit) {
+        val bitmap = try {
+            image.toUprightBitmap()
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not convert the requested camera frame", e)
+            return
+        }
+        consumer(bitmap)
     }
 
     private fun deliver(image: ImageProxy, reason: CaptureReason) {

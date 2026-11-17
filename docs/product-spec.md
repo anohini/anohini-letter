@@ -90,6 +90,9 @@ Rules:
 - Standard mode may process in the cloud on devices without on-device AI;
   the route is disclosed per caption. Privacy-first mode never lets an
   image leave the device (supported devices only).
+- Registered household faces (optional, at most 4) stay on the home
+  terminal: they are used only by the on-device model to name people in
+  captions, and never reach the cloud or the family side.
 - Retention period on the family side is configurable.
 
 ## 8. MVP scope (by Dec 1)

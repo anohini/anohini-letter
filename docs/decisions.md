@@ -93,6 +93,32 @@ settled; raise a question with the owner before changing any of them.
   `households/{id}/digests/{week}`. This is the cloud half of the hybrid
   story: on-device for images, cloud for long context.
 
+- **Registered faces may be named in captions** (owner, 2026-11-17).
+  The privacy line is the image, not the identity: text that says who is
+  home is fine as long as no image leaves the device. Design (collage, no
+  separate face-recognition model):
+  - Faces are registered on the kiosk itself (menu "Remember a face": a name
+    plus one camera shot). ML Kit face detection (bundled model, on-device)
+    requires exactly one face, crops a square around it (about 30% margin)
+    and keeps only a 256 px crop; the source frame is discarded. At most 4
+    faces. Names are 1-20 letters (spaces, hyphens, apostrophes allowed); a
+    duplicate name replaces the old face.
+  - Reference faces are stored only on the kiosk (`noBackupFilesDir/faces`),
+    never uploaded, never synced, and excluded from backup and device transfer.
+  - For on-device captioning, the camera frame and the labelled reference
+    faces are drawn into one image (frame on top, a strip of named face tiles
+    below), so Gemini Nano compares the faces itself. The prompt lists the
+    names and asks it to describe only the room.
+  - The cloud route never gets faces or names: it receives the plain frame and
+    the standard prompt, exactly as without registered faces.
+  - Unregistered or uncertain people stay "someone". Names use soft wording
+    ("Mom seems to be ..."). Ages are still never guessed.
+  - Registered faces can be deleted from the kiosk menu ("Forget faces").
+  - The build flag `FACE_NAMES_ENABLED` turns the feature off; off, or with no
+    registered faces, captioning is exactly as before.
+  Owner's view: portrait rights are not an issue because no image is
+  published or sent.
+
 ## Family side
 
 - **The family side is an app, not a website** (decided 2026-11-16).

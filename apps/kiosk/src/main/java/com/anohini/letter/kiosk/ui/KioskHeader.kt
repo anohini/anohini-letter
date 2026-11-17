@@ -34,7 +34,8 @@ fun KioskHeader(
     isCaptioning: Boolean,
     household: HouseholdState,
     onPhoto: Boolean,
-    actions: KioskActions
+    actions: KioskActions,
+    faceMenu: FaceMenu? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -66,7 +67,8 @@ fun KioskHeader(
             }
             KioskMenuButton(
                 onPairAnotherPhone = actions.onPairAnotherPhone,
-                onCaptionNow = actions.onDebugCapture
+                onCaptionNow = actions.onDebugCapture,
+                faceMenu = faceMenu
             )
         }
     }

@@ -46,7 +46,8 @@ fun KioskHomeScreen(
     state: KioskUiState,
     photos: List<HomePhoto>,
     cameraAccess: CameraAccess,
-    actions: KioskActions
+    actions: KioskActions,
+    faceMenu: FaceMenu? = null
 ) {
     val debugTap = actions.onDebugCapture
     val tapModifier = if (debugTap != null) {
@@ -76,7 +77,8 @@ fun KioskHomeScreen(
                     isCaptioning = state.isCaptioning,
                     household = state.household,
                     onPhoto = onPhoto,
-                    actions = actions
+                    actions = actions,
+                    faceMenu = faceMenu
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,11 +1,16 @@
 package com.anohini.letter.kiosk
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
 import com.anohini.letter.kiosk.caption.CaptionEngineConfig
 import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
 import com.anohini.letter.kiosk.caption.FirebaseTextModel
+import com.anohini.letter.kiosk.faces.FaceController
+import com.anohini.letter.kiosk.faces.FaceRegistry
+import com.anohini.letter.kiosk.faces.FaceStore
+import com.anohini.letter.kiosk.faces.MlKitFaceDetector
 import com.anohini.letter.kiosk.household.FirebaseKioskAuth
 import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
 import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
@@ -13,6 +18,7 @@ import com.anohini.letter.kiosk.household.FirestoreNoticeWriter
 import com.anohini.letter.kiosk.household.FirestorePhotoSource
 import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
+import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
@@ -38,8 +44,11 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         clock = SystemClock::elapsedRealtime
     )
     val motionActivity = MotionActivity()
+    val frameRequests = FrameRequests<Bitmap>()
+    // Off switch: without a registry, captions behave exactly as before faces existed.
+    val faceRegistry = if (BuildConfig.FACE_NAMES_ENABLED) createFaceRegistry(appContext) else null
     return KioskViewModel(
-        engine = FirebaseCaptionEngine(captionConfig, tierCooldown),
+        engine = FirebaseCaptionEngine(captionConfig, tierCooldown, referenceFaces = faceRegistry),
         gate = CaptureGate(
             InferenceThrottle(BuildConfig.CAPTION_INTERVAL_MILLIS, SystemClock::elapsedRealtime),
             sendPolicy
@@ -65,6 +74,25 @@ fun createKioskViewModel(context: Context): KioskViewModel {
             motion = motionActivity::snapshot,
             writer = FirestoreNoticeWriter(),
             onFailure = { Log.w(TAG, "Late wake-up notice write failed", it) }
-        )
+        ),
+        faces = faceRegistry?.let { registry ->
+            FaceController(
+                registry = registry,
+                frames = frameRequests,
+                // Debug only: the owner pushes sample photos here with adb.
+                sampleDirectory = if (BuildConfig.DEBUG) appContext.getExternalFilesDir(SAMPLE_FACES_DIR) else null
+            )
+        },
+        frameRequests = frameRequests
     )
 }
+
+/** Debug sample photos (jpg files) are read from the "faces" folder in the external files dir. */
+private const val SAMPLE_FACES_DIR = "faces"
+
+/** Reference faces live in `noBackupFilesDir/faces`: never uploaded, synced, or backed up. */
+private fun createFaceRegistry(context: Context): FaceRegistry =
+    FaceRegistry(
+        store = FaceStore(FaceRegistry.directory(context.noBackupFilesDir)),
+        detector = MlKitFaceDetector()
+    )

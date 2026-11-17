@@ -21,6 +21,9 @@ android {
         // is younger than 10 minutes; a heartbeat caption after 60 minutes without a send.
         buildConfigField("long", "MIN_SEND_INTERVAL_MILLIS", "600000L")
         buildConfigField("long", "HEARTBEAT_INTERVAL_MILLIS", "3600000L")
+        // Registered faces named in on-device captions (docs/decisions.md). Set false to turn
+        // the feature off: captions then behave exactly as without any registered face.
+        buildConfigField("boolean", "FACE_NAMES_ENABLED", "true")
     }
     buildTypes {
         debug {
@@ -53,6 +56,8 @@ dependencies {
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
+    // Face detection for registering household faces on the kiosk (bundled model, on-device).
+    implementation(libs.mlkit.face.detection)
     // ListenableFuture.await() for ProcessCameraProvider (CameraX 1.4 has no suspend getter).
     implementation(libs.kotlinx.coroutines.guava)
     // Hybrid inference: on-device captioning with cloud fallback (Firebase AI Logic).

@@ -28,5 +28,5 @@ class FirebaseTextModel(
     private val models = HybridModels(config, cooldown)
 
     override suspend fun generate(prompt: String): String? =
-        models.generate { model -> model.generateContent(prompt).text }
+        models.generate { model, _ -> model.generateContent(prompt).text }
 }

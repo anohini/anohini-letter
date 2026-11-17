@@ -20,9 +20,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
+import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.ui.CameraAccess
+import com.anohini.letter.kiosk.ui.FaceMenu
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
 
@@ -83,7 +85,8 @@ class MainActivity : ComponentActivity() {
             gate = viewModel.gate,
             onFrame = viewModel::onFrameCaptured,
             onFrameObserved = viewModel.motionActivity::onFrameObserved,
-            onMotion = viewModel.motionActivity::onMotion
+            onMotion = viewModel.motionActivity::onMotion,
+            frameRequests = viewModel.frameRequests
         )
         camera.start(owner = this, analyzer = analyzer, onError = viewModel::onCameraError)
     }
@@ -113,6 +116,7 @@ private fun KioskRoute(
     }
     val state by viewModel.state.collectAsState()
     val photos by viewModel.photos.collectAsState()
+    val faceMenu = viewModel.faces?.let { rememberFaceMenu(it) }
     KioskHomeScreen(
         state = state,
         photos = photos,
@@ -121,6 +125,20 @@ private fun KioskRoute(
             onPairAnotherPhone = viewModel::pairAnotherPhone,
             onPairingDone = viewModel::dismissExtraPairing,
             onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null
-        )
+        ),
+        faceMenu = faceMenu
+    )
+}
+
+@Composable
+private fun rememberFaceMenu(faces: FaceController): FaceMenu {
+    val faceState by faces.state.collectAsState()
+    return FaceMenu(
+        state = faceState,
+        onRemember = faces::remember,
+        onForget = faces::forget,
+        // Debug builds only (the sample directory is null in release).
+        onImportSamples = if (faces.sampleDirectory != null) faces::importSamples else null,
+        onDialogOpened = faces::clearMessage
     )
 }

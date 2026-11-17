@@ -47,15 +47,20 @@ internal class HybridModels(
     private val stable: GenerativeModel by lazy { buildOnDeviceModel(config, OnDeviceModelOption.STABLE) }
     private val cloud: GenerativeModel by lazy { buildCloudModel(config) }
 
-    suspend fun <T> generate(block: suspend (GenerativeModel) -> T): T {
+    /**
+     * Runs [block] on each tier in order until one succeeds. `onDevice` tells the block
+     * whether the model runs on the kiosk, so it can pick on-device-only input (the face
+     * collage) and never send it to the cloud.
+     */
+    suspend fun <T> generate(block: suspend (model: GenerativeModel, onDevice: Boolean) -> T): T {
         val onDevice = listOf(
-            GenerationTier(TIER_ON_DEVICE_PREVIEW, onDevice = true) { block(preview) },
-            GenerationTier(TIER_ON_DEVICE_STABLE, onDevice = true) { block(stable) }
+            GenerationTier(TIER_ON_DEVICE_PREVIEW, onDevice = true) { block(preview, true) },
+            GenerationTier(TIER_ON_DEVICE_STABLE, onDevice = true) { block(stable, true) }
         )
         val tiers = if (config.privacyFirst) {
             onDevice
         } else {
-            onDevice + GenerationTier(TIER_CLOUD, onDevice = false) { block(cloud) }
+            onDevice + GenerationTier(TIER_CLOUD, onDevice = false) { block(cloud, false) }
         }
         return runner.run(tiers)
     }

@@ -10,6 +10,8 @@ firebaseAiOndevice = "16.0.0-beta08"
 # Firebase BoM 35.2.0 maps firebase-ai to 18.2.0, the same as our explicit pin (checked 2026-11-16).
 firebaseBom = "35.2.0"
 camerax = "1.4.2"
+# ML Kit face detection with the bundled model (no Play Services download), kiosk face registration only.
+mlkitFaceDetection = "16.1.7"
 junit = "4.13.2"
 # Matches the kotlinx-coroutines version resolved transitively (ML Kit genai-common via firebase-ai-ondevice).
 coroutines = "1.11.0"
@@ -24,6 +26,7 @@ lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-view
 camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+mlkit-face-detection = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFaceDetection" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version.ref = "coroutines" }
 # Task.await() for Firebase Auth / Firestore calls.

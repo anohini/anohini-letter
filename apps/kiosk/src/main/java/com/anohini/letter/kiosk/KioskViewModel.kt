@@ -7,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.kiosk.caption.CaptionEngine
 import com.anohini.letter.kiosk.caption.toEntry
+import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
+import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
@@ -55,6 +57,10 @@ class KioskViewModel(
     private val uploader: CaptionUploader? = null,
     private val photoSource: PhotoSource? = null,
     private val lateWakeUp: LateWakeUpMonitor? = null,
+    /** Registered faces (menu "Remember a face"); null when FACE_NAMES_ENABLED is off. */
+    val faces: FaceController? = null,
+    /** One-shot frame requests served by the camera analyzer before the caption gate. */
+    val frameRequests: FrameRequests<Bitmap> = FrameRequests(),
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -176,6 +182,11 @@ class KioskViewModel(
                 true
             }
             .collect { _photos.value = it }
+    }
+
+    override fun onCleared() {
+        faces?.close()
+        super.onCleared()
     }
 
     private fun describe(error: Exception): String =
