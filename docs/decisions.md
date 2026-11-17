@@ -74,8 +74,10 @@ settled; raise a question with the owner before changing any of them.
   discreet menu button with "Pair another phone", which shows a fresh
   pairing code even after a family member has joined.
 - **Family photos are stored in Firestore, not Cloud Storage** (decided
-  2026-11-16 by Claude, to stay on the free Spark plan; new Storage buckets
-  need Blaze). The family app downscales each photo to about 1280 px, re-encodes
+  2026-11-16 by Claude, assuming the free Spark plan, where new Storage buckets
+  need Blaze; the project turned out to be on Blaze already (noted 2026-11-17),
+  and photos stay in Firestore because that path is built and verified). The
+  family app downscales each photo to about 1280 px, re-encodes
   it as JPEG under 700 KB (this also strips EXIF such as location), and
   writes it as a Blob in `households/{id}/photos`. Only family members add
   photos; the kiosk shows them as the idle photo frame. Manual photo picking
