@@ -66,10 +66,11 @@ class DigestPromptTest {
     fun `prompt carries the safety and tone rules`() {
         val prompt = buildDigestPrompt(listOf(caption("a", at(16, 7, 5))), zone)
         assertTrue(prompt.contains("English"))
-        assertTrue(prompt.contains("3 to 5 short sentences"))
+        assertTrue(prompt.contains("2 to 4 short sentences"))
         assertTrue(prompt.contains("\"seems\""))
         assertTrue(prompt.contains("medical"))
         assertTrue(prompt.contains("names or ages"))
+        assertTrue(prompt.contains("care facilities"))
     }
 
     @Test

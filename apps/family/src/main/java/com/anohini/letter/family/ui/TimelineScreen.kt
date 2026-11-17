@@ -92,11 +92,11 @@ private fun LazyListScope.daySection(section: DaySection, zone: ZoneId) {
 @Composable
 private fun TimelineHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppTitle()
+        // The launcher icon carries the brand; the screen opens straight on the notes.
         Text(
             text = "Notes from home",
-            style = MaterialTheme.typography.titleLarge,
-            color = AnohiniColors.InkMuted
+            style = MaterialTheme.typography.headlineLarge,
+            color = AnohiniColors.DeepIndigo
         )
         Text(
             text = BADGE_LEGEND_TEXT,
