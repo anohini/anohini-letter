@@ -56,7 +56,7 @@ than this product's scope.
 | Processing | Where | Why |
 | --- | --- | --- |
 | Motion detection | Device (non-AI) | Always-on must not depend on AI quotas |
-| Frame to caption | Hybrid, `PREFER_ON_DEVICE` by default | Capable devices caption locally; budget devices fall back to cloud automatically. Privacy-first mode: `ONLY_ON_DEVICE` |
+| Frame to caption | Hybrid, on-device first by default: on-device PREVIEW model, then STABLE, then cloud (a failing on-device model is skipped for 30 min) | Capable devices caption locally; budget devices fall back to cloud automatically. Privacy-first mode: on-device models only, no cloud step |
 | Caption storage | Cloud (Firestore) | Text only, lightweight |
 | Timeline reasoning, anomaly detection, digest, Q&A | Cloud (Gemini) | Needs length and context |
 | Photo selection (family phone) | Family device (on-device ML / gen AI) | Thousands of photos are filtered locally; only selections are uploaded |

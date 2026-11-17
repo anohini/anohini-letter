@@ -21,6 +21,7 @@ import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.InferenceThrottle
 import com.anohini.letter.kiosk.pipeline.SendPolicy
+import com.anohini.letter.kiosk.pipeline.TierCooldown
 
 private const val TAG = "KioskGraph"
 
@@ -29,6 +30,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
     val appContext = context.applicationContext
     // Captioning and the change check share one config, so they share one processing route.
     val captionConfig = CaptionEngineConfig(privacyFirst = false)
+    // One cooldown for both: an on-device (AICore) failure applies to captioning and the change check.
+    val tierCooldown = TierCooldown(clock = SystemClock::elapsedRealtime)
     val sendPolicy = SendPolicy(
         minSendIntervalMillis = BuildConfig.MIN_SEND_INTERVAL_MILLIS,
         heartbeatIntervalMillis = BuildConfig.HEARTBEAT_INTERVAL_MILLIS,
@@ -36,14 +39,14 @@ fun createKioskViewModel(context: Context): KioskViewModel {
     )
     val motionActivity = MotionActivity()
     return KioskViewModel(
-        engine = FirebaseCaptionEngine(captionConfig),
+        engine = FirebaseCaptionEngine(captionConfig, tierCooldown),
         gate = CaptureGate(
             InferenceThrottle(BuildConfig.CAPTION_INTERVAL_MILLIS, SystemClock::elapsedRealtime),
             sendPolicy
         ),
         sendPolicy = sendPolicy,
         changeCheck = CaptionChangeCheck(
-            model = FirebaseTextModel(captionConfig),
+            model = FirebaseTextModel(captionConfig, tierCooldown),
             onFailure = { Log.w(TAG, "Change check failed; sending the caption", it) }
         ),
         motionActivity = motionActivity,

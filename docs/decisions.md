@@ -29,6 +29,10 @@ settled; raise a question with the owner before changing any of them.
   A **privacy-first mode (`ONLY_ON_DEVICE`)** remains as a setting for
   households that never want an image to leave the device.
   (Earlier plan versions had ONLY_ON_DEVICE as the only mode; superseded.)
+  On-device model order (owner, 2026-11-17): PREVIEW, then STABLE, then
+  cloud; a failing on-device model is skipped for 30 minutes. (The PREVIEW
+  model began failing with AICore COMPUTE_ERROR while STABLE still worked.)
+  Privacy-first mode drops the cloud step.
 - **The processing route is disclosed**: every caption shows whether it
   was processed on-device (gold badge) or in the cloud (silver badge),
   using `inferenceSource` from the SDK response.
