@@ -30,4 +30,13 @@ class TierCooldown(
     fun markSucceeded(tierName: String) {
         failedAtMillis = failedAtMillis - tierName
     }
+
+    /**
+     * Forgets every failure, e.g. when the kiosk comes back to the foreground: failures
+     * seen while it was in the background say nothing about the models now.
+     */
+    @Synchronized
+    fun clear() {
+        failedAtMillis = emptyMap()
+    }
 }

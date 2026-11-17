@@ -83,7 +83,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
                 sampleDirectory = if (BuildConfig.DEBUG) appContext.getExternalFilesDir(SAMPLE_FACES_DIR) else null
             )
         },
-        frameRequests = frameRequests
+        frameRequests = frameRequests,
+        tierCooldown = tierCooldown
     )
 }
 

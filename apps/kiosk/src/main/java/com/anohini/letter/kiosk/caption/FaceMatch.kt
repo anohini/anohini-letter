@@ -15,28 +15,28 @@ internal fun faceMatchPrompt(names: List<String>): String {
         "is in the top photo."
 }
 
+/** Item separators in a match answer: commas and the word "and" (e.g. "A, B, and C"). */
+private val NAME_SEPARATOR = Regex("\\s*,\\s*(?:and\\s+)?|\\s+and\\s+", RegexOption.IGNORE_CASE)
+
+/** Trailing punctuation dropped from the whole answer, e.g. "Kanata." */
+private val TRAILING_PUNCTUATION = charArrayOf('.', '!', '?')
+
+private const val NONE_ANSWER = "NONE"
+
 /**
- * The registered names found in the model's match [answer]: case-insensitive whole-word
- * matches against [registeredNames] only, so an invented name is never accepted.
- * Registry spelling and order are kept, without duplicates. Longer names are matched
- * first so "Mary Ann" does not also count as "Ann". NONE, blank, or anything else
- * yields an empty list.
+ * The registered names in the model's match [answer]. Strict: after trimming and dropping
+ * trailing punctuation, the answer must be NONE (any case) or a list separated by commas
+ * or "and" in which EVERY item equals a name in [registeredNames], ignoring case. Any other
+ * item, or a sentence ("I can't hide ..."), yields an empty list, so an invented or
+ * mis-read name is never accepted. Registry spelling and order are kept, without duplicates.
  */
 internal fun parseMatchedNames(answer: String?, registeredNames: List<String>): List<String> {
-    if (answer.isNullOrBlank()) return emptyList()
+    val normalized = answer?.trim()?.trimEnd(*TRAILING_PUNCTUATION)?.trim().orEmpty()
+    if (normalized.isEmpty() || normalized.equals(NONE_ANSWER, ignoreCase = true)) return emptyList()
     val candidates = registeredNames.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-    val (matched, _) = candidates
-        .sortedByDescending { it.length }
-        .fold(emptySet<String>() to answer) { (found, remaining), name ->
-            val regex = wholeWord(name)
-            if (regex.containsMatchIn(remaining)) {
-                (found + name) to regex.replace(remaining, " ")
-            } else {
-                found to remaining
-            }
-        }
+    val byKey = candidates.associateBy { it.lowercase() }
+    val items = normalized.split(NAME_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
+    if (items.isEmpty()) return emptyList()
+    val matched = items.map { byKey[it.lowercase()] ?: return emptyList() }.toSet()
     return candidates.filter { it in matched }
 }
-
-private fun wholeWord(name: String): Regex =
-    Regex("(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)

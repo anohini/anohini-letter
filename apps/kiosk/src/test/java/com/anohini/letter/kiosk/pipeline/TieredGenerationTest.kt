@@ -142,6 +142,32 @@ class TieredGenerationTest {
         assertTrue(!cooldown.isCoolingDown("preview"))
     }
 
+    @Test
+    fun `failure excluded by shouldCooldown falls through but is not remembered`() = runTest {
+        val skipping = TieredGeneration(cooldown, shouldCooldown = { it.message != "background" })
+        val result = skipping.run(
+            listOf(failing("preview", IllegalStateException("background")), ok("cloud", onDevice = false))
+        )
+        assertEquals("cloud-result", result)
+        assertEquals(listOf("preview", "cloud"), calls)
+        assertTrue(!cooldown.isCoolingDown("preview"))
+    }
+
+    @Test
+    fun `failure accepted by shouldCooldown is remembered`() = runTest {
+        val skipping = TieredGeneration(cooldown, shouldCooldown = { it.message != "background" })
+        skipping.run(listOf(failing("preview", IllegalStateException("other")), ok("cloud", onDevice = false)))
+        assertTrue(cooldown.isCoolingDown("preview"))
+    }
+
+    @Test
+    fun `excluded failure is still reported to onTierFailure`() = runTest {
+        val reported = mutableListOf<String>()
+        val skipping = TieredGeneration(cooldown, shouldCooldown = { false }) { name, _ -> reported += name }
+        skipping.run(listOf(failing("preview"), ok("stable")))
+        assertEquals(listOf("preview"), reported)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `empty tier list is rejected`() = runTest {
         runner.run(emptyList<GenerationTier<String>>())

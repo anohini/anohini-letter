@@ -71,6 +71,12 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) startLockTask()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back in front: forget on-device failures seen while in the background.
+        viewModel.onAppForeground()
+    }
+
     override fun onDestroy() {
         camera.shutdown()
         super.onDestroy()

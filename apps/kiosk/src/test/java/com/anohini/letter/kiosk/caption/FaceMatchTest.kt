@@ -7,6 +7,7 @@ import org.junit.Test
 class FaceMatchTest {
 
     private val registered = listOf("Hide", "Kanata")
+    private val family = listOf("Hideyuki", "Kanata", "Yuka")
 
     @Test
     fun `match prompt lists names and asks for comma separated names or NONE`() {
@@ -51,11 +52,48 @@ class FaceMatchTest {
     @Test
     fun `unknown names are never accepted`() {
         assertEquals(emptyList<String>(), parseMatchedNames("Taro, Hanako", registered))
-        assertEquals(listOf("Kanata"), parseMatchedNames("Taro, Kanata", registered))
     }
 
     @Test
-    fun `only whole words match`() {
+    fun `one unknown name rejects the whole answer`() {
+        assertEquals(emptyList<String>(), parseMatchedNames("Taro, Kanata", registered))
+        assertEquals(emptyList<String>(), parseMatchedNames("Hideyuki, Bob", family))
+    }
+
+    @Test
+    fun `a sentence containing a name is not a match`() {
+        assertEquals(emptyList<String>(), parseMatchedNames("I can't hide anything.", registered))
+        assertEquals(emptyList<String>(), parseMatchedNames("Kanata is in the photo.", registered))
+        assertEquals(emptyList<String>(), parseMatchedNames("I think Hide", registered))
+    }
+
+    @Test
+    fun `trailing punctuation is ignored`() {
+        assertEquals(listOf("Hideyuki"), parseMatchedNames("Hideyuki.", family))
+        assertEquals(listOf("Yuka"), parseMatchedNames("Yuka!", family))
+    }
+
+    @Test
+    fun `comma and and separated lists`() {
+        assertEquals(listOf("Kanata", "Yuka"), parseMatchedNames("Kanata, Yuka", family))
+        assertEquals(listOf("Kanata", "Yuka"), parseMatchedNames("kanata and yuka", family))
+        assertEquals(listOf("Hideyuki", "Kanata", "Yuka"), parseMatchedNames("Yuka, Kanata, and Hideyuki", family))
+    }
+
+    @Test
+    fun `none in any case gives no names`() {
+        assertEquals(emptyList<String>(), parseMatchedNames("NONE", family))
+        assertEquals(emptyList<String>(), parseMatchedNames("None.", family))
+    }
+
+    @Test
+    fun `separators alone give no names`() {
+        assertEquals(emptyList<String>(), parseMatchedNames(",", family))
+        assertEquals(emptyList<String>(), parseMatchedNames(" , and ", family))
+    }
+
+    @Test
+    fun `only whole names match`() {
         assertEquals(emptyList<String>(), parseMatchedNames("Hideo, Kanatas", registered))
         assertEquals(emptyList<String>(), parseMatchedNames("Ann", listOf("Anna")))
         assertEquals(listOf("Ann"), parseMatchedNames("Ann", listOf("Anna", "Ann")))

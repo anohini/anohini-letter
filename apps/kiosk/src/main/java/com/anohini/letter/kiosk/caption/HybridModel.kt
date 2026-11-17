@@ -4,6 +4,7 @@ import android.util.Log
 import com.anohini.letter.kiosk.pipeline.GenerationTier
 import com.anohini.letter.kiosk.pipeline.TierCooldown
 import com.anohini.letter.kiosk.pipeline.TieredGeneration
+import com.anohini.letter.kiosk.pipeline.isNotInForegroundFailure
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceMode
@@ -33,13 +34,17 @@ internal const val TIER_CLOUD = "cloud"
  * (see [TierCooldown]), shared by captioning and the change check so both always
  * follow the same processing route. Each model is built lazily, on first use.
  * Every tier failure is logged with its tier name so logcat shows why it fell through.
+ * A failure caused by the app not being in the foreground is not put on cooldown.
  */
 @OptIn(PublicPreviewAPI::class)
 internal class HybridModels(
     private val config: CaptionEngineConfig,
     cooldown: TierCooldown
 ) {
-    private val runner = TieredGeneration(cooldown) { tierName, error ->
+    private val runner = TieredGeneration(
+        cooldown,
+        shouldCooldown = { !isNotInForegroundFailure(it) }
+    ) { tierName, error ->
         Log.w(TAG, "Tier $tierName failed; falling through", error)
     }
 

@@ -19,6 +19,7 @@ import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
 import com.anohini.letter.kiosk.pipeline.SendPolicy
+import com.anohini.letter.kiosk.pipeline.TierCooldown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -61,6 +62,8 @@ class KioskViewModel(
     val faces: FaceController? = null,
     /** One-shot frame requests served by the camera analyzer before the caption gate. */
     val frameRequests: FrameRequests<Bitmap> = FrameRequests(),
+    /** Shared on-device tier cooldown; cleared when the kiosk returns to the foreground. */
+    private val tierCooldown: TierCooldown? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -81,6 +84,15 @@ class KioskViewModel(
             launchPerHousehold(session) { householdId -> listenToPhotos(householdId) }
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
+    }
+
+    /**
+     * The kiosk activity is in front again. AICore refuses on-device calls while the app
+     * is in the background, so failures remembered then must not keep the on-device
+     * models skipped (and captions on the cloud) now that it is back.
+     */
+    fun onAppForeground() {
+        tierCooldown?.clear()
     }
 
     /** Debug only: caption the next camera frame, bypassing the send policy and throttle. */
