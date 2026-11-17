@@ -105,10 +105,16 @@ settled; raise a question with the owner before changing any of them.
     duplicate name replaces the old face.
   - Reference faces are stored only on the kiosk (`noBackupFilesDir/faces`),
     never uploaded, never synced, and excluded from backup and device transfer.
-  - For on-device captioning, the camera frame and the labelled reference
-    faces are drawn into one image (frame on top, a strip of named face tiles
-    below), so Gemini Nano compares the faces itself. The prompt lists the
-    names and asks it to describe only the room.
+  - On-device captioning is two calls on the same on-device model. First a
+    separate match step: the camera frame and the labelled reference faces are
+    drawn into one image (frame on top, a strip of named face tiles below), and
+    Gemini Nano is asked only which reference people are in the top photo. Only
+    registered names are accepted from its answer. Then the caption is written
+    from the plain frame (no collage), with the matched names given as text.
+    Why: one combined prompt (collage + "match and caption") always answered
+    "someone" on the Pixel 10 Pro (2026-11-17), while the match-only question
+    on the same collage named people correctly. If the match step fails, the
+    caption is written without names.
   - The cloud route never gets faces or names: it receives the plain frame and
     the standard prompt, exactly as without registered faces.
   - Unregistered or uncertain people stay "someone". Names use soft wording

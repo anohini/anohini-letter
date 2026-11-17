@@ -3,7 +3,7 @@ package com.anohini.letter.kiosk.caption
 import android.graphics.Bitmap
 import android.util.Log
 import com.anohini.letter.kiosk.pipeline.TierCooldown
-import com.google.firebase.ai.type.Content
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.content
 import kotlin.coroutines.cancellation.CancellationException
@@ -28,9 +28,11 @@ data class CaptionEngineConfig(
  * Hybrid captioning via Firebase AI Logic: on-device PREVIEW, then on-device STABLE,
  * then cloud unless privacy-first. Pass the same [cooldown] as the change check.
  *
- * With registered faces from [referenceFaces], the on-device tiers get one collage image
- * (the frame plus labelled reference faces, see [buildFaceCollage]) and
- * [faceCaptionPrompt]. The cloud tier always gets the plain frame and [CAPTION_PROMPT]:
+ * With registered faces from [referenceFaces], each on-device tier makes two calls on the
+ * same model: a match call (the collage of frame plus labelled reference faces, see
+ * [buildFaceCollage], with [faceMatchPrompt], parsed by [parseMatchedNames]), then the
+ * caption call on the plain frame with [captionPromptWithNames]. A failed match call only
+ * drops the names. The cloud tier always gets the plain frame and [CAPTION_PROMPT]:
  * family faces and names never leave the kiosk. A null source (feature off) or an empty
  * registry captions exactly as without faces.
  */
@@ -51,15 +53,17 @@ class FirebaseCaptionEngine(
                 image(scaled)
                 text(CAPTION_PROMPT)
             }
-            val facePrompt: Content? = collage?.let { built ->
-                content {
-                    image(built.image)
-                    text(faceCaptionPrompt(built.names))
-                }
-            }
             // An empty answer counts as a tier failure, so the next tier is tried.
             return models.generate { model, onDevice ->
-                val prompt = if (onDevice && facePrompt != null) facePrompt else plainPrompt
+                val names = if (onDevice && collage != null) matchNames(model, collage) else emptyList()
+                val prompt = if (names.isEmpty()) {
+                    plainPrompt
+                } else {
+                    content {
+                        image(scaled)
+                        text(captionPromptWithNames(names))
+                    }
+                }
                 val response = model.generateContent(prompt)
                 val text = cleanCaption(response.text) ?: throw EmptyCaptionException()
                 CaptionResult(text = text, source = mapInferenceSource(response.inferenceSource))
@@ -71,6 +75,27 @@ class FirebaseCaptionEngine(
             collage?.image?.recycle()
         }
     }
+
+    /**
+     * On-device match step: which registered people the model sees in the collage. Any
+     * failure (other than cancellation) logs a warning and returns no names, so the tier
+     * still captions, just without names.
+     */
+    private suspend fun matchNames(model: GenerativeModel, collage: FaceCollage): List<String> =
+        try {
+            val response = model.generateContent(
+                content {
+                    image(collage.image)
+                    text(faceMatchPrompt(collage.names))
+                }
+            )
+            parseMatchedNames(response.text, collage.names)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Face match failed; captioning without names", e)
+            emptyList()
+        }
 
     /**
      * The on-device collage, or null when there are no registered faces. Reference face
