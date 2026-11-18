@@ -15,12 +15,13 @@ the family reads a text timeline and sends photos back to the home frame.
 ## Read these first (in order)
 
 1. `docs/product-spec.md` - concept, users, experience, privacy design, MVP scope
-2. `docs/hackathon.md` - official rules, judging criteria, verified platform facts
-3. `docs/decisions.md` - every product decision already made, with rationale. **Do not reopen these without asking the owner.**
-4. `docs/verification.md` - the current gate: minimal on-device verification on the real device
-5. `docs/schedule.md` - calendar-aware schedule to the Dec 1, 07:00 JST deadline
-6. `docs/firebase-setup.md` - Firebase project state and setup checklist
-7. `docs/design-system.md` - brand tokens and shared components
+2. `docs/experience.md` - story, personas, promises, Ano (the AI in between); the intent the spec follows
+3. `docs/hackathon.md` - official rules, judging criteria, verified platform facts
+4. `docs/decisions.md` - every product decision already made, with rationale. **Do not reopen these without asking the owner.**
+5. `docs/verification.md` - the current gate: minimal on-device verification on the real device
+6. `docs/schedule.md` - calendar-aware schedule to the Dec 1, 07:00 JST deadline
+7. `docs/firebase-setup.md` - Firebase project state and setup checklist
+8. `docs/design-system.md` - brand tokens and shared components
 
 ## Repository layout
 

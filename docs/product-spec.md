@@ -14,6 +14,11 @@ only the sentence. The family reads the day at home as a timeline of short
 captions - letters from home. In return, the family app selects photos and
 sends them to the terminal's photo frame - letters back.
 
+The experience is framed around **Ano**, the AI in between: the camera is
+Ano's eyes, and the family receives letters from Ano, including one daily
+letter written on the device. See `docs/experience.md` for the story, people,
+and promises; this spec follows it.
+
 Anohini Letter is the monitoring-focused product in the Anohini series.
 The full-featured product (including conversation) is Anohini Life;
 "Life" stands for accompanying a person's whole life, which is broader

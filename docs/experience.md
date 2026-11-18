@@ -1,0 +1,161 @@
+# Anohini Letter - Experience Design
+
+Status: agreed with the owner on 2026-11-18. This document defines the story,
+the people, and the promises the product keeps. `docs/product-spec.md`
+describes what is built; where the two differ, this document states the
+intent and the spec follows it.
+
+Source of the core concept: the sibling repo `anohini-docs`
+(`docs/BRAND.md`, `docs/Anohini_Business_Concept_2026-11-02.md` section 3.2,
+and `docs/archive/ANOHINI_LIFE.md`). Anohini Letter applies that concept to
+one narrow job: keeping a family loosely connected to a parent who lives alone.
+
+## 1. Core concept: Ano, the one in between
+
+Until now there were only two parties, the older adult and the family, and
+the older adult refuses to be watched. Anohini Letter puts a third presence
+between them: **Ano**, the AI that lives in the home terminal.
+
+- The camera is **Ano's eyes**, not a sensor. Ano looks at the person,
+  cares about them, and lightly tells the family how they are.
+- The family does not watch. They receive **letters from Ano**.
+- The older adult does nothing. Placing the terminal in the room is enough.
+- Ano knows the person because it has spent the days with them, not because
+  it records everything ("It knows my life because it has spent time with
+  me - not because it watches everything I do", ANOHINI_LIFE.md).
+- Ano also carries words the other way: short messages and photos from the
+  family reach the person through Ano on the photo frame.
+- What Ano produces in the end is not a screen but a human conversation:
+  a phone call, a visit, a "how was the cat?".
+
+Internal design image (not for public material): Ano understands and looks
+after the person like someone who has lived beside them for many years and
+keeps the family informed. In public text say "someone who has spent the days
+with her"; never present Ano as a stand-in for a person who has died.
+
+The brand name stays Anohini; "Ano" is the AI's name in daily life
+(the initial-name candidate "Ano-chan" in BRAND.md). The name is a setting
+the family can change later.
+
+### On-device first
+
+Ano's thinking happens on the home terminal. Images never leave it, and in
+the daily letter not even the day's notes leave it: only the finished letter
+does. The cloud is a fallback for terminals without on-device AI, disclosed
+per message with the route badge.
+
+## 2. People (synthetic personas)
+
+These personas were built by an experience-design agent and role-played in
+interviews (2026-11-18). They are synthetic; check them against real families.
+
+The Okamoto family:
+
+- **Teruko (78)** lives alone in Ueda, Nagano. Field work, calligraphy, tea
+  with friends on Thursdays. Rejects watching cameras; accepts words. Her
+  greatest joy is a grandchild's photo appearing on the frame.
+- **Kenichi (47)**, her eldest son, a section manager in Tokyo. His father
+  died suddenly; his fear is "she falls and nobody notices". Opens the app
+  for about ten seconds on the morning train. What he really wants is a
+  reason to call.
+- **Miho (45)**, Kenichi's wife, part-time dental receptionist. Her own father
+  also lives alone in Akita. For her, knowing becomes responsibility. She
+  will be the one who sends photos; she must not become the one who checks.
+- **Haruto (16)**, grandson, basketball club. Hates read receipts and
+  nagging. Looks only when something makes him think "oh, what's that?".
+
+Notices go first to Kenichi, not to Miho, so the design never makes the
+daughter-in-law the default carer.
+
+## 3. Insights
+
+1. Teruko's fear is not being seen; it is not choosing who sees what.
+   A mediator that can leave things out answers this.
+2. False alarms are the enemy. Three in a row and notifications get turned
+   off, and the safety value goes with them.
+3. "As usual today" is itself the news the family wants every day. What must
+   be hidden is a repeated list of near-identical sentences.
+4. The exit of the product is a conversation, not a screen.
+5. A gift needs the freedom not to send. Per-person read receipts or nagging
+   turn photo sending into an obligation.
+
+## 4. Promises
+
+1. The person being looked after is in charge (Ano can be told to rest; Ano
+   leaves private scenes out).
+2. The usual takes one line; only changes stand out.
+3. No worrying words. No medical, safety, mood, or facial-expression
+   judgments; Ano describes what happened, softly ("seems to").
+4. No obligations: no per-person read receipts, no reminders to send.
+5. End in conversation: every letter leaves something to talk about.
+6. No image is kept, and the route is always shown (gold = on-device,
+   silver = cloud).
+7. Do not load everything onto one person.
+
+## 5. Ano's day
+
+| When | What Ano does | What the family sees |
+| --- | --- | --- |
+| Day | Looks when there is movement; writes a short note each time. Keeps all notes on the terminal. | Only notable moments, as they happen (the existing send policy: new situations only, at most every 10 minutes). |
+| After she goes to sleep | Writes one letter about the day from the day's notes, on-device. Deletes the notes. | Nothing yet. |
+| Next morning, when she starts moving | Sends the letter. Her first movement is itself the news. | "Good morning: Teruko is up (6:40)" with yesterday's letter. |
+| 09:00 with no movement yet | Sends a notice and still sends the letter. | The notice in Notice red, with a call action. |
+
+"After she goes to sleep" means: after the night window starts (19:00), once
+the room has been dark and still for a while. If that never happens, Ano
+writes the letter at a latest time. Exact thresholds are configuration, set
+in `docs/decisions.md`.
+
+### Ano's voice
+
+- Short, warm, specific, in the third person about the person.
+  Example: "Teruko came back from the field around ten and looked at
+  Haruto's photo for a while."
+- Remembers what it saw before ("the cat came back to the veranda again").
+- Leaves out bathing, dressing, the bedroom, and anything that would embarrass
+  her. Never guesses age, mood, or health.
+- Signs letters as Ano.
+
+## 6. User stories (Must, in build order)
+
+1. **Ano's voice.** As Kenichi, I read sentences written by someone who knows
+   my mother, not sensor logs.
+2. **The daily letter.** As Kenichi, when my mother starts moving in the
+   morning I get one letter about yesterday, so ten seconds on the train tell
+   me she is up and what her day was like.
+3. **TODAY screen.** As Miho, the family app shows the letter and the day's
+   few notable moments, with the plain notes folded away, so I am not asked to
+   read everything.
+4. **Words to Teruko.** As Haruto, I can send a short line with a photo, and
+   Ano shows it on the frame ("From Haruto: ..."), with no read receipt.
+5. **Ano's eye and rest.** As Teruko, I can see when Ano is looking, and
+   one press makes Ano rest for a while.
+
+Dropped from the earlier draft: the "I'm fine" button (Teruko does nothing;
+her morning movement already says it) and a separate "is it working"
+indicator (folded into Ano's eye).
+
+## 7. TODAY screen (family app)
+
+Top to bottom:
+
+1. Notice, only when there is one (brand Notice red, call action).
+2. This morning: "Teruko is up (6:40)" and yesterday's letter from Ano.
+3. Today so far: 0-3 notable moments, newest first.
+4. The frame now: the photo currently on Teruko's frame and the family line.
+5. All notes for today, folded.
+
+## 8. Demo video axis
+
+The video follows one phone call being born between Teruko and Kenichi.
+The 09:00 notice appears only briefly; it is not the climax.
+
+1. Kenichi misses his mother's call and thinks "I'll call back tomorrow".
+2. Living room: the frame shows Haruto's photo. Teruko walks by; Ano's eye
+   glows gold; no image is kept.
+3. Night: the room goes dark; Ano writes the letter on the device.
+4. Morning train: Teruko gets up, and Kenichi's phone shows Ano's letter
+   ("...the cat came to the veranda again").
+5. Kenichi calls: "The cat came again?" The conversation starts.
+6. Teruko is in charge: she tells Ano to rest during the Obon visit.
+7. Close: how the hybrid design works; "Words, not video."

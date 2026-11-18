@@ -35,6 +35,17 @@ settled; raise a question with the owner before changing any of them.
   Why: the terminal sits in a living room or bedroom; at night it should be
   a calm, dark object, not a bright panel. The family app stays on ivory.
 
+- **Ano, the AI in between** (owner, 2026-11-18). Anohini Letter places an
+  AI named **Ano** between the older adult and the family. The camera is
+  Ano's eyes, never described as a sensor; the family receives letters from
+  Ano, and Ano also carries the family's words and photos back to the frame.
+  "Ano" is the AI's everyday name (BRAND.md keeps the brand name and the AI's
+  name separate; "Ano-chan" was the initial-name candidate); the brand stays
+  Anohini. Why: the brand concept in `anohini-docs` ("it knows my life
+  because it has spent time with me") and the persona interviews: the older
+  adult accepts a caring presence, not a watching device. Full story, people,
+  and promises: `docs/experience.md`.
+
 ## Architecture
 
 - **Caption routing: `PREFER_ON_DEVICE` is the product default** (decided
@@ -145,6 +156,30 @@ settled; raise a question with the owner before changing any of them.
     registered faces, captioning is exactly as before.
   Owner's view: portrait rights are not an issue because no image is
   published or sent.
+
+- **Daily letter, written on-device after she goes to sleep, delivered
+  when she starts moving** (owner, 2026-11-18; thresholds chosen by Claude,
+  configurable in a `LetterConfig`):
+  - During the day the kiosk keeps every caption it writes (sent or not) as
+    local notes on the terminal only.
+  - After 19:00, once the room has been dark (low average frame brightness)
+    and still for 30 minutes, the kiosk writes one letter from the notes;
+    at 02:00 it writes the letter anyway. The notes are deleted once the
+    letter exists.
+  - The letter is uploaded at the first movement after 04:00, which also
+    tells the family she is up. If the 09:00 late wake-up notice fires, the
+    letter is uploaded with it.
+  - Notable moments still go out during the day under the caption send
+    policy; the letter does not replace them.
+  - The letter uses the same route order as captions (on-device first,
+    cloud as fallback for terminals without on-device AI, text only) and
+    shows its route badge. Before building, a spike on the Pixel compares
+    the on-device letter with a cloud letter from the same notes (the owner
+    asked whether on-device quality is enough).
+  - Stored in `households/{id}/letters/{date}`; only the kiosk may create.
+  Why: the owner wants AI work on the device and the family to hear about
+  "yesterday and how today looks" when the parent starts moving; even the
+  day's notes never leave the terminal.
 
 ## Family side
 
