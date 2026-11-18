@@ -63,10 +63,10 @@ settled; raise a question with the owner before changing any of them.
 - **Idle screen is a photo frame, never a black screen** (decided
   2026-11-16). The terminal reads as a picture frame in the room, not as
   a camera. Clock, weather, and a family message overlay the photos.
-- **The kiosk is portrait only** (owner, 2026-11-18). A phone on a stand
-  reads as a picture frame. Photos shaped like the screen fill it; others
-  (e.g. landscape family photos) are shown whole over a blurred copy of
-  themselves, so no one's head is cropped off.
+- **The kiosk follows the device orientation** (owner, 2026-11-18):
+  portrait for a phone on a stand, landscape for a larger tablet; the
+  layout is chosen from the screen shape. Photos shaped like the screen
+  fill it; others are shown whole over a blurred copy.
 - **Household pairing: anonymous auth + 6-digit pairing code** (decided
   2026-11-16). Both apps sign in with Firebase Anonymous Auth; the kiosk
   shows a 6-digit code and the family app enters it to join that household.

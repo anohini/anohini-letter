@@ -20,7 +20,7 @@ import com.anohini.letter.designsystem.CaptionPulseDot
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.household.HouseholdState
 
-private val PAIRING_CARD_MAX_WIDTH = 480.dp
+private val PORTRAIT_PAIRING_CARD_MAX_WIDTH = 480.dp
 
 /**
  * Scrim behind text that sits on a photo (paper by day, indigo at night); light enough
@@ -29,7 +29,8 @@ private val PAIRING_CARD_MAX_WIDTH = 480.dp
 internal const val SCRIM_ALPHA = 0.82f
 
 /**
- * Portrait header. Top row: clock and date at the left with the captioning dot right
+ * Portrait header (a phone on a stand; see [KioskHeaderLandscape] for a tablet standing
+ * sideways). Top row: clock and date at the left with the captioning dot right
  * under them, the menu at the top-right. Below it, when needed, the pairing code card
  * on its own full-width row. On a photo, the clock and the dot sit on a soft scrim
  * (paper by day, indigo at night) so they stay readable.
@@ -38,7 +39,7 @@ internal const val SCRIM_ALPHA = 0.82f
  * gets what remains and scrolls inside itself rather than pushing anything away.
  */
 @Composable
-fun KioskHeader(
+fun KioskHeaderPortrait(
     isCaptioning: Boolean,
     household: HouseholdState,
     onPhoto: Boolean,
@@ -71,15 +72,16 @@ fun KioskHeader(
         household.visiblePairingCode?.let {
             PairingCodeCard(
                 code = it,
-                modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = PORTRAIT_PAIRING_CARD_MAX_WIDTH).fillMaxWidth(),
                 onDone = if (household.isExtraPairing) actions.onPairingDone else null
             )
         }
     }
 }
 
+/** Clock and date; on a photo they sit on a soft scrim. Shared by both header layouts. */
 @Composable
-private fun ClockBlock(onPhoto: Boolean) {
+internal fun ClockBlock(onPhoto: Boolean) {
     val now = rememberCurrentMinute()
     val brand = MaterialTheme.brand
     Column(modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 24, vertical = 8)) {
@@ -96,8 +98,9 @@ private fun ClockBlock(onPhoto: Boolean) {
     }
 }
 
+/** The gold dot and "Writing a note", shown while a caption is written. */
 @Composable
-private fun CaptioningIndicator(onPhoto: Boolean) {
+internal fun CaptioningIndicator(onPhoto: Boolean) {
     Row(
         modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 16, vertical = 6),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

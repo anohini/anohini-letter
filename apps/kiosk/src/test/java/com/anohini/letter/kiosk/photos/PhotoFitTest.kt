@@ -34,6 +34,32 @@ class PhotoFitTest {
         assertEquals(PhotoFit.FIT_WITH_BACKDROP, photoFit(2000, 2000, frameWidth, frameHeight))
     }
 
+    // BMAX I10 Plus tablet, 1280 x 800 px when standing landscape.
+    @Test
+    fun `four by three photo fills the landscape tablet`() {
+        assertEquals(PhotoFit.CROP, photoFit(4000, 3000, 1280, 800))
+    }
+
+    @Test
+    fun `sixteen by nine photo fills the landscape tablet`() {
+        assertEquals(PhotoFit.CROP, photoFit(1920, 1080, 1280, 800))
+    }
+
+    @Test
+    fun `portrait photo on the landscape tablet is shown whole over a backdrop`() {
+        assertEquals(PhotoFit.FIT_WITH_BACKDROP, photoFit(3000, 4000, 1280, 800))
+    }
+
+    @Test
+    fun `three by four photo fills the upright tablet`() {
+        assertEquals(PhotoFit.CROP, photoFit(3000, 4000, 800, 1280))
+    }
+
+    @Test
+    fun `landscape photo on the upright tablet is shown whole over a backdrop`() {
+        assertEquals(PhotoFit.FIT_WITH_BACKDROP, photoFit(4000, 3000, 800, 1280))
+    }
+
     @Test
     fun `landscape photo on a landscape frame is cropped`() {
         assertEquals(PhotoFit.CROP, photoFit(4000, 2250, 1920, 1080))

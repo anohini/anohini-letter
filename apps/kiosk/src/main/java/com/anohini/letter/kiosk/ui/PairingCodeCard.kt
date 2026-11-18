@@ -22,9 +22,10 @@ import com.anohini.letter.kiosk.household.PairingCode
  * Calm, readable pairing prompt: shown until a family phone has joined, or on request
  * ("Pair another phone"), in which case [onDone] closes it.
  *
- * Sits on its own full-width row under the clock on the portrait kiosk. Compact: the
- * Done button shares the code's row (always visible), and the hint wraps below. If
- * the space above the caption is too short, the card scrolls instead of cutting text off.
+ * In portrait it sits on its own full-width row under the clock; in landscape it sits
+ * at the top-right beside the menu. Compact: the Done button shares the code's row
+ * (always visible), and the hint wraps below. If the space above the caption is too
+ * short, the card scrolls instead of cutting text off.
  */
 @Composable
 fun PairingCodeCard(

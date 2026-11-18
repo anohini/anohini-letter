@@ -6,8 +6,9 @@ import kotlin.math.roundToInt
 
 /**
  * Aspect ratios may differ by up to this share and still be center-cropped. 30% keeps
- * 9:16 phone photos full-bleed on a ~20:9 portrait screen (about 25% apart), while 3:4,
- * square and landscape photos are shown whole.
+ * 9:16 phone photos full-bleed on a ~20:9 portrait phone (about 25% apart), while 3:4,
+ * square and landscape photos are shown whole there. On a 16:10 tablet, photos of the
+ * same orientation (4:3, 16:9) fill the screen and the other orientation is shown whole.
  */
 private const val CROP_ASPECT_TOLERANCE = 0.30
 
@@ -16,7 +17,7 @@ enum class PhotoFit {
     /** Close to the frame's shape: fill the frame and trim the edges. */
     CROP,
 
-    /** A different shape (e.g. a landscape photo on the portrait kiosk): show it whole
+    /** A different shape (e.g. a landscape photo on a portrait screen): show it whole
      *  over a blurred, cropped copy of itself, so no heads are cut off. */
     FIT_WITH_BACKDROP
 }

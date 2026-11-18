@@ -14,7 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
@@ -106,7 +106,9 @@ private fun KioskRoute(
     hasCameraPermission: () -> Boolean,
     startCamera: () -> Unit
 ) {
-    var cameraAccess by remember {
+    // Saved across rotation, so turning the device never asks for the camera again
+    // after the person has already answered.
+    var cameraAccess by rememberSaveable {
         mutableStateOf(if (hasCameraPermission()) CameraAccess.GRANTED else CameraAccess.PENDING)
     }
     val permissionLauncher = rememberLauncherForActivityResult(

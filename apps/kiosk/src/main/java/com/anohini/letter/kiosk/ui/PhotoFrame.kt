@@ -55,7 +55,9 @@ internal const val NIGHT_PHOTO_DIM_ALPHA = 0.4f
  * Draws nothing when there are no photos, so the calm ground shows through. At night
  * (see NightConfig) the photos are dimmed under an indigo veil.
  * A photo shaped like the screen fills it; any other shape (e.g. a landscape photo on
- * the portrait kiosk) is shown whole over a blurred copy of itself (see [photoFit]).
+ * a portrait screen, or a portrait photo on a landscape tablet) is shown whole over a
+ * blurred copy of itself (see [photoFit]). Turning the device changes the frame size,
+ * which drops the decoded-bitmap cache, so photos are decoded again for the new shape.
  *
  * These are photos the family sent on purpose. They never touch the camera or the
  * captioning pipeline.
