@@ -116,10 +116,56 @@ in `docs/decisions.md`.
   her. Never guesses age, mood, or health.
 - Signs letters as Ano.
 
-## 6. User stories (Must, in build order)
+## 6. How Teruko, Ano, and the family relate
+
+Ano is not a pipe from Teruko to the family. Ano has a relationship with each
+side, and carries things in both directions. Every arrow below is concrete.
+
+### Ano and Teruko
+
+| Direction | What happens | Teruko's effort |
+| --- | --- | --- |
+| Ano -> Teruko | **Greeting.** When she first comes into view in the morning, the frame shows "Good morning, Teruko." with the day's weather; at night "Good night." before the screen dims. | None |
+| Ano -> Teruko | **Ano's eye.** The symbol on the frame glows gold while Ano is looking and rests as a calm silver mark otherwise. She can always tell. | None |
+| Ano -> Teruko | **Letter delivered.** In the morning, after the letter goes out: "Ano told your family about yesterday." No names and no read status. | None |
+| Ano -> Teruko | **Family words.** A line from the family appears over their photo ("From Haruto: We won on Sunday!"). | None |
+| Teruko -> Ano | **Rest.** One press on Ano's eye: "Ano will rest for 2 hours." Ano does not look, write, or send while resting; the family sees only "Ano is resting", never why. | One press, only when she wants |
+| Teruko -> Ano | **Being there.** Walking by, standing in front of a photo, watering the plants: Ano notices and remembers. This is her main way of "telling" Ano anything. | None |
+
+### Ano and the family
+
+| Direction | What happens |
+| --- | --- |
+| Ano -> family | **Moments** during the day (only new situations), the **morning letter** (she is up, plus yesterday), and the **09:00 notice** when there is no movement. |
+| Ano -> family | **Something to talk about.** Each letter ends with one small thing worth asking about ("The cat came to the veranda again."), never a task ("Please call her."). |
+| Ano -> family | **Photo loop.** When Teruko stood in front of the frame, Ano's note names the photo showing then, so the letter can say "She looked at the photo Haruto sent for a while." The sender learns the gift arrived without a read receipt. |
+| Family -> Ano | **Words and photos to carry.** "Tell Mom: we won on Sunday" with or without a photo. Ano shows it on the frame for the day, then it joins the slideshow. |
+| Family -> Ano | **Ano's name.** The family can rename Ano (default "Ano"). |
+| Family -> Ano (later) | **Questions.** "Did she go out today?" Ano answers from the day's moments (the Q&A in the spec). |
+
+### Teruko and the family, through Ano
+
+- Teruko never has to report, and the family never has to check. Each side
+  receives something small and true from Ano, and the next step is theirs:
+  a phone call, a visit, a photo.
+- The loop that matters: family sends a photo -> Teruko looks at it -> Ano
+  mentions it in the letter -> the sender calls ("Did you see the photo?").
+
+### What Ano never does
+
+- Never tells Teruko that the family is worried, and never asks her to do
+  anything for the family.
+- Never tells the family who read or did not read, on either side.
+- Never reminds anyone to send, call, or open the app.
+- Never reports why Teruko asked Ano to rest, or what happens in private
+  places (bath, dressing, bedroom).
+- Never pretends to be a person, and never speaks for Teruko ("Teruko says
+  ...") about things she did not say.
+
+## 7. User stories (Must, in build order)
 
 1. **Ano's voice.** As Kenichi, I read sentences written by someone who knows
-   my mother, not sensor logs.
+   my mother, not sensor logs, and each letter gives me one thing to ask her.
 2. **The daily letter.** As Kenichi, when my mother starts moving in the
    morning I get one letter about yesterday, so ten seconds on the train tell
    me she is up and what her day was like.
@@ -127,25 +173,31 @@ in `docs/decisions.md`.
    few notable moments, with the plain notes folded away, so I am not asked to
    read everything.
 4. **Words to Teruko.** As Haruto, I can send a short line with a photo, and
-   Ano shows it on the frame ("From Haruto: ..."), with no read receipt.
-5. **Ano's eye and rest.** As Teruko, I can see when Ano is looking, and
-   one press makes Ano rest for a while.
+   Ano shows it on the frame ("From Haruto: ..."), with no read receipt. When
+   my grandmother looks at it, Ano may mention it in the next letter.
+5. **Ano's eye, greeting, and rest.** As Teruko, I am greeted in the
+   morning, I can see when Ano is looking, and one press makes Ano rest for a
+   while.
+
+Should (if time allows): "Ano told your family" on the frame; renaming Ano.
+Later: questions to Ano.
 
 Dropped from the earlier draft: the "I'm fine" button (Teruko does nothing;
 her morning movement already says it) and a separate "is it working"
 indicator (folded into Ano's eye).
 
-## 7. TODAY screen (family app)
+## 8. TODAY screen (family app)
 
 Top to bottom:
 
 1. Notice, only when there is one (brand Notice red, call action).
 2. This morning: "Teruko is up (6:40)" and yesterday's letter from Ano.
 3. Today so far: 0-3 notable moments, newest first.
-4. The frame now: the photo currently on Teruko's frame and the family line.
+4. The frame now: the photo currently on Teruko's frame, the family line,
+   and a field to send words through Ano.
 5. All notes for today, folded.
 
-## 8. Demo video axis
+## 9. Demo video axis
 
 The video follows one phone call being born between Teruko and Kenichi.
 The 09:00 notice appears only briefly; it is not the climax.
@@ -154,8 +206,9 @@ The 09:00 notice appears only briefly; it is not the climax.
 2. Living room: the frame shows Haruto's photo. Teruko walks by; Ano's eye
    glows gold; no image is kept.
 3. Night: the room goes dark; Ano writes the letter on the device.
-4. Morning train: Teruko gets up, and Kenichi's phone shows Ano's letter
-   ("...the cat came to the veranda again").
+4. Morning train: Teruko gets up ("Good morning, Teruko." on the frame), and
+   Kenichi's phone shows Ano's letter ("She looked at the photo Haruto sent
+   for a while... the cat came to the veranda again.").
 5. Kenichi calls: "The cat came again?" The conversation starts.
 6. Teruko is in charge: she tells Ano to rest during the Obon visit.
 7. Close: how the hybrid design works; "Words, not video."
