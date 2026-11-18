@@ -15,7 +15,12 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Low resolution is enough for motion; the caption frame is downscaled to 768 px anyway. */
+/**
+ * Low resolution is enough for motion; the caption frame is downscaled to 768 px anyway.
+ * CameraX sizes are in sensor orientation, so this stays landscape on the portrait
+ * kiosk: frames arrive sideways and are turned upright with imageInfo.rotationDegrees,
+ * which CameraX derives from the display rotation when the use case is bound.
+ */
 private val ANALYSIS_SIZE = Size(640, 480)
 
 /**

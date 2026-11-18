@@ -10,12 +10,13 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <!-- Lock Task (screen pinning) is the kiosk mechanism. No Device Owner. -->
+        <!-- Lock Task (screen pinning) is the kiosk mechanism. No Device Owner.
+             Portrait only: a phone on a stand reads as a picture frame. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:lockTaskMode="if_whitelisted"
-            android:screenOrientation="landscape">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

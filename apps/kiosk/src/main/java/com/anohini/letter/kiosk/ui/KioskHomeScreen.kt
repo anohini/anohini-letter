@@ -27,6 +27,9 @@ import com.anohini.letter.kiosk.photos.HomePhoto
 import java.time.Instant
 import java.time.ZoneId
 
+/** Outer margin of the portrait screen (a phone is about 410 dp wide). */
+private val OUTER_PADDING = 24.dp
+
 enum class CameraAccess { PENDING, GRANTED, DENIED }
 
 /** User actions on the home screen. [onDebugCapture] is non-null only in debug builds. */
@@ -37,9 +40,10 @@ data class KioskActions(
 )
 
 /**
- * Photo frame home screen: the family's photos (or calm ivory when there are none),
- * the clock, the latest caption with its processing-route badge, a gold dot while a
- * caption is being written, a discreet menu, and the pairing code when needed.
+ * Portrait photo frame home screen: the family's photos (or calm ivory when there are
+ * none). Top to bottom: the clock (with a gold dot under it while a caption is being
+ * written) and a discreet menu, the pairing code when needed, open space where the
+ * photo shows through, and the latest caption with its processing-route badge.
  */
 @Composable
 fun KioskHomeScreen(
@@ -67,11 +71,12 @@ fun KioskHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(32.dp),
+                .padding(OUTER_PADDING),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // The header takes only the space left after the caption area is measured,
-            // so the latest caption at the bottom is never pushed off screen.
+            // so the latest caption at the bottom is never pushed off screen. Whatever
+            // the header does not use stays open, and the photo shows through.
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 KioskHeader(
                     isCaptioning = state.isCaptioning,

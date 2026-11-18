@@ -2,7 +2,6 @@ package com.anohini.letter.kiosk.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,14 +19,19 @@ import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.CaptionPulseDot
 import com.anohini.letter.kiosk.household.HouseholdState
 
-private val PAIRING_CARD_MAX_WIDTH = 400.dp
+private val PAIRING_CARD_MAX_WIDTH = 480.dp
 
 /** Paper tone behind text that sits on a photo; light enough to keep the photo visible. */
 internal const val SCRIM_ALPHA = 0.82f
 
 /**
- * Clock and date at top-left; the menu, captioning dot and pairing code at top-right.
- * On a photo, the clock and the dot sit on a soft paper scrim so they stay readable.
+ * Portrait header. Top row: clock and date at the left with the captioning dot right
+ * under them, the menu at the top-right. Below it, when needed, the pairing code card
+ * on its own full-width row. On a photo, the clock and the dot sit on a soft paper
+ * scrim so they stay readable.
+ *
+ * If the space left above the caption is too short, the pairing card (last child)
+ * gets what remains and scrolls inside itself rather than pushing anything away.
  */
 @Composable
 fun KioskHeader(
@@ -37,38 +41,34 @@ fun KioskHeader(
     actions: KioskActions,
     faceMenu: FaceMenu? = null
 ) {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.Top
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            ClockBlock(onPhoto = onPhoto)
-        }
-        // The menu sits beside the pairing card rather than above it, so the card gets
-        // the full header height and its Done button is never pushed out of view.
         Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
             Column(
-                horizontalAlignment = Alignment.End,
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                ClockBlock(onPhoto = onPhoto)
                 // The camera never hides what it is doing: the dot lights while a caption is written.
                 if (isCaptioning) CaptioningIndicator(onPhoto = onPhoto)
-                household.visiblePairingCode?.let {
-                    PairingCodeCard(
-                        code = it,
-                        modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH),
-                        onDone = if (household.isExtraPairing) actions.onPairingDone else null
-                    )
-                }
             }
             KioskMenuButton(
                 onPairAnotherPhone = actions.onPairAnotherPhone,
                 onCaptionNow = actions.onDebugCapture,
                 faceMenu = faceMenu
+            )
+        }
+        household.visiblePairingCode?.let {
+            PairingCodeCard(
+                code = it,
+                modifier = Modifier.widthIn(max = PAIRING_CARD_MAX_WIDTH).fillMaxWidth(),
+                onDone = if (household.isExtraPairing) actions.onPairingDone else null
             )
         }
     }

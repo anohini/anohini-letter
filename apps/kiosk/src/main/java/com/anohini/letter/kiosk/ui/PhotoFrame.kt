@@ -2,7 +2,10 @@ package com.anohini.letter.kiosk.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import android.os.Build
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,27 +16,40 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.kiosk.photos.BoundedCache
 import com.anohini.letter.kiosk.photos.HomePhoto
+import com.anohini.letter.kiosk.photos.PhotoFit
 import com.anohini.letter.kiosk.photos.SLIDE_INTERVAL_MILLIS
-import com.anohini.letter.kiosk.photos.decodeSampled
+import com.anohini.letter.kiosk.photos.decodeForFrame
 import com.anohini.letter.kiosk.photos.nextPhotoId
 import com.anohini.letter.kiosk.photos.photoAfterListChange
+import com.anohini.letter.kiosk.photos.photoFit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val CROSSFADE_MILLIS = 1_500
 
-/** Previous (still fading out), current, and prefetched next photo. */
+/** Previous (still fading out), current, and prefetched next photo. The backdrop of a
+ *  fitted photo reuses the same bitmap, so it costs no extra entry. */
 private const val DECODED_PHOTO_CACHE_SIZE = 3
+
+private val BACKDROP_BLUR = 32.dp
+
+/** Paper veil that quiets the backdrop where blur is unavailable (before API 31). */
+private const val BACKDROP_VEIL_ALPHA = 0.7f
 
 /**
  * Idle photo frame: the family's photos, newest first, crossfading every 30 seconds.
  * Draws nothing when there are no photos, so the calm ivory background shows through.
+ * A photo shaped like the screen fills it; any other shape (e.g. a landscape photo on
+ * the portrait kiosk) is shown whole over a blurred copy of itself (see [photoFit]).
  *
  * These are photos the family sent on purpose. They never touch the camera or the
  * captioning pipeline.
@@ -43,18 +59,45 @@ fun PhotoFrameLayer(photos: List<HomePhoto>, modifier: Modifier = Modifier) {
     if (photos.isEmpty()) return
     BoxWithConstraints(modifier = modifier) {
         val currentId = rememberSlideshow(photos)
-        val image = rememberDecodedPhoto(photos, currentId, constraints.maxWidth, constraints.maxHeight)
+        val frameWidth = constraints.maxWidth
+        val frameHeight = constraints.maxHeight
+        val image = rememberDecodedPhoto(photos, currentId, frameWidth, frameHeight)
         Crossfade(targetState = image, animationSpec = tween(CROSSFADE_MILLIS), label = "photoFrame") { bitmap ->
             if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                FramedPhoto(bitmap, photoFit(bitmap.width, bitmap.height, frameWidth, frameHeight))
             }
         }
     }
+}
+
+@Composable
+private fun FramedPhoto(bitmap: ImageBitmap, fit: PhotoFit) {
+    when (fit) {
+        PhotoFit.CROP -> PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize())
+        PhotoFit.FIT_WITH_BACKDROP -> Box(modifier = Modifier.fillMaxSize()) {
+            PhotoBackdrop(bitmap)
+            PhotoImage(bitmap, ContentScale.Fit, Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
+ * The same photo, filling the screen behind the whole photo: blurred on API 31+
+ * (Modifier.blur is a no-op before that), otherwise veiled in translucent paper.
+ */
+@Composable
+private fun PhotoBackdrop(bitmap: ImageBitmap) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize().blur(BACKDROP_BLUR))
+    } else {
+        PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize())
+        Box(modifier = Modifier.fillMaxSize().background(AnohiniColors.WarmIvory.copy(alpha = BACKDROP_VEIL_ALPHA)))
+    }
+}
+
+@Composable
+private fun PhotoImage(bitmap: ImageBitmap, scale: ContentScale, modifier: Modifier) {
+    Image(bitmap = bitmap, contentDescription = null, contentScale = scale, modifier = modifier)
 }
 
 /** The ID of the photo on screen; advances every [SLIDE_INTERVAL_MILLIS]. */
@@ -76,7 +119,7 @@ private fun rememberSlideshow(photos: List<HomePhoto>): String? {
 
 /**
  * Decodes the current photo (and prefetches the next) off the main thread, downsampled
- * to the frame size. Bitmaps are cached for the current list only.
+ * for the frame (cover size when cropped, fitted size when shown whole). Bitmaps are cached for the current list only.
  */
 @Composable
 private fun rememberDecodedPhoto(
@@ -105,7 +148,7 @@ private suspend fun decodeCached(
 ): ImageBitmap? {
     cache.get(photo.id)?.let { return it }
     val bitmap = withContext(Dispatchers.Default) {
-        decodeSampled(photo.jpeg, widthPx, heightPx)?.asImageBitmap()
+        decodeForFrame(photo.jpeg, widthPx, heightPx)?.asImageBitmap()
     } ?: return null
     cache.put(photo.id, bitmap)
     return bitmap
