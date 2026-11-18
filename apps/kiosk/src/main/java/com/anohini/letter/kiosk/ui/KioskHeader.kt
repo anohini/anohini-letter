@@ -7,28 +7,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.BrandShapes
 import com.anohini.letter.designsystem.CaptionPulseDot
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.household.HouseholdState
 
 private val PAIRING_CARD_MAX_WIDTH = 480.dp
 
-/** Paper tone behind text that sits on a photo; light enough to keep the photo visible. */
+/**
+ * Scrim behind text that sits on a photo (paper by day, indigo at night); light enough
+ * to keep the photo visible.
+ */
 internal const val SCRIM_ALPHA = 0.82f
 
 /**
  * Portrait header. Top row: clock and date at the left with the captioning dot right
  * under them, the menu at the top-right. Below it, when needed, the pairing code card
- * on its own full-width row. On a photo, the clock and the dot sit on a soft paper
- * scrim so they stay readable.
+ * on its own full-width row. On a photo, the clock and the dot sit on a soft scrim
+ * (paper by day, indigo at night) so they stay readable.
  *
  * If the space left above the caption is too short, the pairing card (last child)
  * gets what remains and scrolls inside itself rather than pushing anything away.
@@ -77,16 +81,17 @@ fun KioskHeader(
 @Composable
 private fun ClockBlock(onPhoto: Boolean) {
     val now = rememberCurrentMinute()
-    Column(modifier = Modifier.scrimIf(onPhoto, RoundedCornerShape(24.dp), horizontal = 24, vertical = 8)) {
+    val brand = MaterialTheme.brand
+    Column(modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 24, vertical = 8)) {
         Text(
             text = now.format(CLOCK_FORMAT),
             style = MaterialTheme.typography.displayLarge,
-            color = AnohiniColors.DeepIndigo
+            color = brand.ink
         )
         Text(
             text = now.format(DATE_FORMAT),
             style = MaterialTheme.typography.bodyLarge,
-            color = AnohiniColors.InkMuted
+            color = brand.inkMuted
         )
     }
 }
@@ -94,7 +99,7 @@ private fun ClockBlock(onPhoto: Boolean) {
 @Composable
 private fun CaptioningIndicator(onPhoto: Boolean) {
     Row(
-        modifier = Modifier.scrimIf(onPhoto, RoundedCornerShape(50), horizontal = 16, vertical = 6),
+        modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 16, vertical = 6),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -102,22 +107,26 @@ private fun CaptioningIndicator(onPhoto: Boolean) {
         Text(
             text = "Writing a note",
             style = MaterialTheme.typography.labelLarge,
-            color = AnohiniColors.InkMuted
+            color = MaterialTheme.brand.inkMuted
         )
     }
 }
 
-/** A soft paper backdrop, only when the text sits on a photo. */
+/** The theme's scrim at [SCRIM_ALPHA]: translucent paper by day, translucent indigo at night. */
+@Composable
+internal fun scrimColor(): Color = MaterialTheme.brand.scrim.copy(alpha = SCRIM_ALPHA)
+
+/** A soft [color] backdrop with small geometric corners, only when the text sits on a photo. */
 internal fun Modifier.scrimIf(
     onPhoto: Boolean,
-    shape: RoundedCornerShape,
+    color: Color,
     horizontal: Int,
     vertical: Int
 ): Modifier =
     if (!onPhoto) {
         this
     } else {
-        this.clip(shape)
-            .background(AnohiniColors.PaperRaised.copy(alpha = SCRIM_ALPHA))
+        this.clip(BrandShapes.Surface)
+            .background(color)
             .padding(horizontal = horizontal.dp, vertical = vertical.dp)
     }

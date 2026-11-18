@@ -27,6 +27,7 @@ import com.anohini.letter.kiosk.ui.CameraAccess
 import com.anohini.letter.kiosk.ui.FaceMenu
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
+import com.anohini.letter.kiosk.ui.rememberIsNight
 
 /**
  * Home terminal (kiosk).
@@ -58,7 +59,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            AnohiniTheme(kiosk = true) {
+            // Deep Indigo ground from 19:00 to 06:00 (NightConfig), driven by the minute clock.
+            AnohiniTheme(kiosk = true, night = rememberIsNight()) {
                 KioskRoute(
                     viewModel = viewModel,
                     hasCameraPermission = ::hasCameraPermission,

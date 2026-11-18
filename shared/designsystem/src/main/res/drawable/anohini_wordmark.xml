@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANOHINI wordmark, Deep Indigo, for light grounds. Outlined letterforms converted from
+     anohini-docs images/logo/assets/anohini-wordmark.svg (logo kit v1.0).
+     Never retype the wordmark in a font; do not edit by hand, re-convert from the source. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="199dp"
+    android:height="22.5dp"
+    android:viewportWidth="797"
+    android:viewportHeight="90">
+    <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+        android:pathData="M0,89 L54,1h13l52,88h-15L92,69H26L14,89z M32,59h54L59,14z" />
+    <group android:translateX="149">
+        <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+            android:pathData="M0,89V1h12l79,68V1h13v88H92L13,21v68z" />
+    </group>
+    <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+        android:pathData="M344,0c34,0 58,16 58,45s-24,45 -58,45 -58,-16 -58,-45S310,0 344,0z M344,11c-27,0 -45,12 -45,34s18,34 45,34 45,-12 45,-34 -18,-34 -45,-34z" />
+    <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+        android:pathData="M437,1h13v37h72V1h13v88h-13V49h-72v40h-13z" />
+    <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+        android:pathData="M579,1h13v88h-13z" />
+    <group android:translateX="635">
+        <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+            android:pathData="M0,89V1h12l79,68V1h13v88H92L13,21v68z" />
+    </group>
+    <path android:fillColor="#3E3C52" android:fillType="evenOdd"
+        android:pathData="M784,1h13v88h-13z" />
+</vector>

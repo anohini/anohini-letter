@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.BrandShapes
 import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.photos.inSampleSizeFor
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +73,7 @@ private fun Thumbnail(photo: SentPhoto, onLongPress: () -> Unit) {
     Box(
         modifier = Modifier
             .size(72.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(BrandShapes.Tile)
             .background(AnohiniColors.SoftSilver)
             .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = "Remove photo")
     ) {

@@ -1,5 +1,6 @@
 package com.anohini.letter.designsystem
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,61 +8,67 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
-/** Which side of the hybrid split produced a piece of text. Shown to the family, always. */
-enum class ProcessingSource { ON_DEVICE, IN_CLOUD }
+/** Inner margin of a [LetterCard]: generous, like a letter's margins. */
+private val CARD_PADDING = 20.dp
+private val HAIRLINE = 1.dp
 
 /**
- * Chip that discloses where processing happened.
- * Gold = on device (the sun, at home). Silver = cloud (the moon, far away).
+ * A sheet of letter paper: the base card for both apps. Flat like the logo (no shadow),
+ * small geometric corners, and an optional 1 dp hairline instead of elevation.
+ * Paper, ink, and hairline follow the theme, so the card turns indigo at kiosk night.
  */
-@Composable
-fun SourceBadge(source: ProcessingSource, modifier: Modifier = Modifier) {
-    val (label, bg) = when (source) {
-        ProcessingSource.ON_DEVICE -> "On-device" to AnohiniColors.WarmGold
-        ProcessingSource.IN_CLOUD -> "Cloud" to AnohiniColors.SoftSilver
-    }
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .padding(horizontal = 10.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = AnohiniColors.DeepIndigo,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-/** A sheet of letter paper: the base card for both apps. */
 @Composable
 fun LetterCard(
     modifier: Modifier = Modifier,
+    bordered: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    Card(
+    val brand = MaterialTheme.brand
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AnohiniColors.PaperRaised),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = BrandShapes.Surface,
+        color = brand.paper,
+        contentColor = brand.ink,
+        border = if (bordered) BorderStroke(HAIRLINE, brand.hairline) else null
     ) {
-        Column(modifier = Modifier.padding(16.dp)) { content() }
+        Column(modifier = Modifier.padding(CARD_PADDING)) { content() }
     }
 }
+
+/**
+ * Small section label in the brand's voice: uppercase with wide letter spacing, like
+ * "ANOHINI / VISUAL IDENTITY". For short labels only; never for body text or captions.
+ */
+@Composable
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelLarge,
+    color: Color = MaterialTheme.brand.inkMuted
+) {
+    Text(
+        text = sectionLabelText(text),
+        style = style.copy(letterSpacing = CapsLetterSpacing),
+        color = color,
+        modifier = modifier
+    )
+}
+
+/** How a [SectionLabel] shows its text. Locale-independent so "Notice" never becomes "NOTİCE". */
+fun sectionLabelText(text: String): String = text.uppercase(Locale.ROOT)
 
 /**
  * One line of the family's timeline: a caption written by the home terminal.
@@ -80,17 +87,14 @@ fun CaptionRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = AnohiniColors.InkMuted
-            )
+            SectionLabel(text = timeLabel)
             SourceBadge(source)
         }
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 6.dp)
+            color = MaterialTheme.brand.ink,
+            modifier = Modifier.padding(top = 10.dp)
         )
     }
 }
@@ -100,7 +104,7 @@ fun CaptionRow(
 fun CaptionPulseDot(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(AnohiniColors.WarmGold)
             .padding(6.dp)
     )

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.CaptionRow
 import com.anohini.letter.designsystem.LetterCard
+import com.anohini.letter.designsystem.SectionLabel
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.family.FamilyUiState
 import com.anohini.letter.family.notices.recentNotices
 import com.anohini.letter.family.timeline.DaySection
@@ -73,12 +76,14 @@ fun TimelineScreen(
 
 private fun LazyListScope.daySection(section: DaySection, zone: ZoneId) {
     item(key = "day-${section.label}") {
-        Text(
-            text = section.label,
-            style = MaterialTheme.typography.titleLarge,
-            color = AnohiniColors.DeepIndigo,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+        // "TODAY" over a thin rule, in the brand's label voice.
+        Column(
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SectionLabel(text = section.label, color = AnohiniColors.DeepIndigo)
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.brand.hairline)
+        }
     }
     items(section.entries, key = { it.id }) { entry ->
         CaptionRow(

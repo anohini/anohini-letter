@@ -23,11 +23,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.brand
 
 /**
  * Large enough to hit from arm's length, while the dots themselves stay small and quiet.
- * The paper backdrop and indigo dots keep the button legible on any family photo.
+ * The scrim backdrop (paper by day, indigo at night) and ink dots keep the button
+ * legible on any family photo.
  */
 private val MENU_TOUCH_TARGET = 64.dp
 private val MENU_DOT_SIZE = 6.dp
@@ -55,7 +56,7 @@ fun KioskMenuButton(
             modifier = Modifier
                 .size(MENU_TOUCH_TARGET)
                 .clip(CircleShape)
-                .background(AnohiniColors.PaperRaised.copy(alpha = SCRIM_ALPHA))
+                .background(scrimColor())
                 .clickable(onClickLabel = "Open menu", role = Role.Button) { expanded = true }
                 .semantics { contentDescription = "Menu" },
             contentAlignment = Alignment.Center
@@ -95,7 +96,7 @@ fun KioskMenuButton(
 private fun MenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = AnohiniColors.DeepIndigo)
+            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.brand.ink)
         },
         onClick = onClick
     )
@@ -109,7 +110,7 @@ private fun MenuDots() {
                 modifier = Modifier
                     .size(MENU_DOT_SIZE)
                     .clip(CircleShape)
-                    .background(AnohiniColors.DeepIndigo)
+                    .background(MaterialTheme.brand.ink)
             )
         }
     }

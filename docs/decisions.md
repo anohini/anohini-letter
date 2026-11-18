@@ -19,6 +19,21 @@ settled; raise a question with the owner before changing any of them.
 - Brand follows `anohini-docs/docs/BRAND.md`: wordmark ANOHINI, text form
   "Anohini", logo "The Space Between Sun and Moon", palette Deep Indigo
   `#3E3C52`, Warm Gold `#D2A64C`, Soft Silver `#C4C5C7`, Warm Ivory `#EFEAEA`.
+- **Brand typeface: Jost for display/labels, platform sans for body**
+  (owner, 2026-11-18). Jost (SIL OFL 1.1, from google/fonts) is bundled in
+  `shared/designsystem` and used for the display (clock), headline, title,
+  and label styles of both type scales. Captions, digests, and paragraphs
+  stay on the platform sans for readability. Short section labels may be
+  uppercase with wide letter spacing (`SectionLabel`); body text never is.
+  Why: a geometric sans matches the wordmark's thin lines and wide letters
+  without retyping the wordmark itself (the logo is always the vector asset).
+- **Kiosk night theme 19:00-06:00 on Deep Indigo** (owner, 2026-11-18).
+  From 19:00 to 06:00 local time the kiosk switches to a Deep Indigo ground
+  with Warm Ivory text, Soft Silver secondary text, indigo scrims, and
+  family photos dimmed under an indigo veil (40%). The window lives in
+  `NightConfig` (kiosk `night/NightWindow.kt`) and follows the minute clock.
+  Why: the terminal sits in a living room or bedroom; at night it should be
+  a calm, dark object, not a bright panel. The family app stays on ivory.
 
 ## Architecture
 

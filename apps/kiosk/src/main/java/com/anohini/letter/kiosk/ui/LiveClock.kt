@@ -3,6 +3,8 @@ package com.anohini.letter.kiosk.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import com.anohini.letter.kiosk.night.NightConfig
+import com.anohini.letter.kiosk.night.isNightAt
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -25,3 +27,8 @@ fun rememberCurrentMinute(): LocalDateTime {
     }
     return now
 }
+
+/** Whether the kiosk shows its night theme now; follows the minute clock. */
+@Composable
+fun rememberIsNight(config: NightConfig = NightConfig()): Boolean =
+    isNightAt(rememberCurrentMinute().toLocalTime(), config)

@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.faces.FaceUiState
 
 /** Face registration state and actions for the kiosk menu. [onImportSamples] is debug only. */
@@ -124,7 +124,7 @@ private fun StatusText(state: FaceUiState, busyText: String) {
 
 @Composable
 private fun BodyText(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.DeepIndigo)
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.brand.ink)
 }
 
 @Composable

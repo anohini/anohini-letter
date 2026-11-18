@@ -13,8 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.LetterCard
+import com.anohini.letter.designsystem.SectionLabel
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.household.PairingCode
 
 /**
@@ -36,16 +37,12 @@ fun PairingCodeCard(
             modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = if (onDone == null) "Pair a family phone" else "Pair another phone",
-                style = MaterialTheme.typography.labelLarge,
-                color = AnohiniColors.InkMuted
-            )
+            SectionLabel(text = if (onDone == null) "Pair a family phone" else "Pair another phone")
             CodeRow(code = code, onDone = onDone)
             Text(
                 text = "Enter this code in the Anohini Letter app. It changes every 10 minutes.",
                 style = MaterialTheme.typography.labelLarge,
-                color = AnohiniColors.InkMuted
+                color = MaterialTheme.brand.inkMuted
             )
         }
     }
@@ -61,7 +58,7 @@ private fun CodeRow(code: PairingCode, onDone: (() -> Unit)?) {
         Text(
             text = code.displayText,
             style = MaterialTheme.typography.headlineLarge,
-            color = AnohiniColors.DeepIndigo
+            color = MaterialTheme.brand.ink
         )
         onDone?.let { done ->
             TextButton(onClick = done) {

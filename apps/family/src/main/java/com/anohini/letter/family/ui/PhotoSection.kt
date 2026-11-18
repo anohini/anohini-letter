@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.LetterCard
+import com.anohini.letter.designsystem.SectionLabel
 import com.anohini.letter.family.PhotoSendState
 import com.anohini.letter.family.photoProgressText
 import com.anohini.letter.family.photos.MAX_PHOTOS_PER_SEND
@@ -36,7 +37,7 @@ fun PhotoSection(
 
     LetterCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Photos for the home frame", style = MaterialTheme.typography.titleMedium, color = AnohiniColors.DeepIndigo)
+            SectionLabel(text = "Photos for the home frame", color = AnohiniColors.DeepIndigo)
             Text(PHOTO_INTRO_TEXT, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.InkMuted)
             Button(
                 onClick = {

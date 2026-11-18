@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.photos.BoundedCache
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoFit
@@ -42,12 +44,16 @@ private const val DECODED_PHOTO_CACHE_SIZE = 3
 
 private val BACKDROP_BLUR = 32.dp
 
-/** Paper veil that quiets the backdrop where blur is unavailable (before API 31). */
+/** Ground-colored veil that quiets the backdrop where blur is unavailable (before API 31). */
 private const val BACKDROP_VEIL_ALPHA = 0.7f
+
+/** At night the photos are dimmed under Deep Indigo, so the frame does not glow in a dark room. */
+internal const val NIGHT_PHOTO_DIM_ALPHA = 0.4f
 
 /**
  * Idle photo frame: the family's photos, newest first, crossfading every 30 seconds.
- * Draws nothing when there are no photos, so the calm ivory background shows through.
+ * Draws nothing when there are no photos, so the calm ground shows through. At night
+ * (see NightConfig) the photos are dimmed under an indigo veil.
  * A photo shaped like the screen fills it; any other shape (e.g. a landscape photo on
  * the portrait kiosk) is shown whole over a blurred copy of itself (see [photoFit]).
  *
@@ -67,6 +73,7 @@ fun PhotoFrameLayer(photos: List<HomePhoto>, modifier: Modifier = Modifier) {
                 FramedPhoto(bitmap, photoFit(bitmap.width, bitmap.height, frameWidth, frameHeight))
             }
         }
+        if (MaterialTheme.brand.isNight) NightDim()
     }
 }
 
@@ -81,9 +88,14 @@ private fun FramedPhoto(bitmap: ImageBitmap, fit: PhotoFit) {
     }
 }
 
+@Composable
+private fun NightDim() {
+    Box(modifier = Modifier.fillMaxSize().background(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA)))
+}
+
 /**
  * The same photo, filling the screen behind the whole photo: blurred on API 31+
- * (Modifier.blur is a no-op before that), otherwise veiled in translucent paper.
+ * (Modifier.blur is a no-op before that), otherwise veiled in the translucent ground.
  */
 @Composable
 private fun PhotoBackdrop(bitmap: ImageBitmap) {
@@ -91,7 +103,7 @@ private fun PhotoBackdrop(bitmap: ImageBitmap) {
         PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize().blur(BACKDROP_BLUR))
     } else {
         PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize())
-        Box(modifier = Modifier.fillMaxSize().background(AnohiniColors.WarmIvory.copy(alpha = BACKDROP_VEIL_ALPHA)))
+        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.brand.ground.copy(alpha = BACKDROP_VEIL_ALPHA)))
     }
 }
 

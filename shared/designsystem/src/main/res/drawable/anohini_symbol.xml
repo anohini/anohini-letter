@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ANOHINI symbol, gold/silver. Converted from anohini-docs images/logo/assets/anohini-symbol.svg
+     (logo kit v1.0). The punched circles and the gap are transparent (even-odd fill),
+     so the surface behind shows through. Do not edit by hand; re-convert from the source. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="96dp"
+    android:viewportWidth="195"
+    android:viewportHeight="96">
+    <!-- Moon: Soft Silver, left. -->
+    <path
+        android:fillColor="#C4C5C7"
+        android:fillType="evenOdd"
+        android:pathData="M0,0h96v96H0z M80,48a32,32 0,1 0,-64 0a32,32 0,1 0,64 0z" />
+    <!-- Sun: Warm Gold, right. -->
+    <group android:translateX="99">
+        <path
+            android:fillColor="#D2A64C"
+            android:fillType="evenOdd"
+            android:pathData="M0,0h96v96H0z M80,48a32,32 0,1 0,-64 0a32,32 0,1 0,64 0z" />
+    </group>
+</vector>

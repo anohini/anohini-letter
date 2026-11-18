@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.designsystem.ProcessingSource
+import com.anohini.letter.designsystem.SectionLabel
 import com.anohini.letter.designsystem.SourceBadge
 import com.anohini.letter.family.DigestCardState
 import com.anohini.letter.family.digestSourceLine
@@ -33,7 +34,7 @@ fun DigestCard(state: DigestCardState, onWrite: () -> Unit, onRetry: () -> Unit)
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("This week", style = MaterialTheme.typography.titleMedium, color = AnohiniColors.DeepIndigo)
+                SectionLabel(text = "This week", color = AnohiniColors.DeepIndigo)
                 if (state is DigestCardState.Ready) SourceBadge(ProcessingSource.IN_CLOUD)
             }
             DigestBody(state, onWrite, onRetry)

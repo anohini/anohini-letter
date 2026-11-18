@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -14,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -23,6 +25,8 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.AnohiniStackedLogo
+import com.anohini.letter.designsystem.logoClearSpace
 import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.family.FamilyUiState
 
@@ -40,6 +44,7 @@ fun PairingScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            WelcomeLogo()
             AppTitle()
             Text(
                 text = "Connect to the home terminal",
@@ -56,6 +61,21 @@ fun PairingScreen(
             )
         }
     }
+}
+
+/**
+ * The stacked logo (symbol above the wordmark) on the first screen a new user sees,
+ * centered with the guideline clear space and more room below.
+ */
+@Composable
+private fun WelcomeLogo() {
+    AnohiniStackedLogo(
+        width = WELCOME_LOGO_WIDTH,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = logoClearSpace(WELCOME_LOGO_WIDTH) * 2, bottom = logoClearSpace(WELCOME_LOGO_WIDTH))
+            .wrapContentWidth(Alignment.CenterHorizontally)
+    )
 }
 
 @Composable
@@ -95,6 +115,9 @@ private fun PairingForm(
 }
 
 private const val CODE_GROUP = 3
+
+/** Comfortably above the guideline minimum (112 dp) on a phone held in the hand. */
+private val WELCOME_LOGO_WIDTH = 160.dp
 
 /** Shows "123456" as "123 456", the way the home terminal displays it. */
 private object GroupedCodeTransformation : VisualTransformation {

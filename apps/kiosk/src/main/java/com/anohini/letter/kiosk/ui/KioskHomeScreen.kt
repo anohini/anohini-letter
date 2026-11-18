@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,10 +16,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
-import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.CaptionRow
 import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.designsystem.ProcessingSource
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
@@ -40,10 +39,11 @@ data class KioskActions(
 )
 
 /**
- * Portrait photo frame home screen: the family's photos (or calm ivory when there are
- * none). Top to bottom: the clock (with a gold dot under it while a caption is being
- * written) and a discreet menu, the pairing code when needed, open space where the
- * photo shows through, and the latest caption with its processing-route badge.
+ * Portrait photo frame home screen: the family's photos (or the calm ground with the
+ * brand symbol when there are none; ivory by day, Deep Indigo at night). Top to
+ * bottom: the clock (with a gold dot under it while a caption is being written) and a
+ * discreet menu, the pairing code when needed, open space where the photo shows
+ * through, and the latest caption with its processing-route badge.
  */
 @Composable
 fun KioskHomeScreen(
@@ -63,8 +63,9 @@ fun KioskHomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // Never a black screen: ivory paper when there are no photos yet.
-            .background(AnohiniColors.WarmIvory)
+            // Never a black screen: the plain ground (ivory, or Deep Indigo at night)
+            // when there are no photos yet.
+            .background(MaterialTheme.brand.ground)
             .then(tapModifier)
     ) {
         PhotoFrameLayer(photos = photos, modifier = Modifier.fillMaxSize())
@@ -76,8 +77,9 @@ fun KioskHomeScreen(
         ) {
             // The header takes only the space left after the caption area is measured,
             // so the latest caption at the bottom is never pushed off screen. Whatever
-            // the header does not use stays open, and the photo shows through.
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            // the header does not use stays open: the photo shows through, or, with no
+            // photos yet, the brand symbol rests there.
+            Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 KioskHeader(
                     isCaptioning = state.isCaptioning,
                     household = state.household,
@@ -85,6 +87,7 @@ fun KioskHomeScreen(
                     actions = actions,
                     faceMenu = faceMenu
                 )
+                CalmSymbolArea(onPhoto = onPhoto, modifier = Modifier.weight(1f).fillMaxWidth())
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CaptionArea(latest = state.latest, cameraAccess = cameraAccess)
@@ -118,7 +121,7 @@ private fun CalmNote(text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = AnohiniColors.InkMuted
+            color = MaterialTheme.brand.inkMuted
         )
     }
 }
@@ -128,8 +131,8 @@ private fun DebugStatus(text: String, onPhoto: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = AnohiniColors.InkMuted,
-        modifier = Modifier.scrimIf(onPhoto, RoundedCornerShape(8.dp), horizontal = 8, vertical = 2)
+        color = MaterialTheme.brand.inkMuted,
+        modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 8, vertical = 2)
     )
 }
 

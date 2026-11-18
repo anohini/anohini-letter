@@ -1,14 +1,14 @@
 package com.anohini.letter.designsystem
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
 /**
  * Anohini brand tokens.
@@ -31,6 +31,22 @@ object AnohiniColors {
     val Notice = Color(0xFFB3261E)
 }
 
+/** Geometric corners, like the logo's squares: small radii, no pills for surfaces. */
+object BrandShapes {
+    /** Cards and scrims. */
+    val Surface = RoundedCornerShape(4.dp)
+    /** Thumbnails and small tiles. */
+    val Tile = RoundedCornerShape(2.dp)
+}
+
+private val AnohiniShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(4.dp),
+    large = RoundedCornerShape(6.dp),
+    extraLarge = RoundedCornerShape(8.dp)
+)
+
 private val AnohiniScheme = lightColorScheme(
     primary = AnohiniColors.DeepIndigo,
     onPrimary = AnohiniColors.WarmIvory,
@@ -44,41 +60,57 @@ private val AnohiniScheme = lightColorScheme(
     onSurface = AnohiniColors.DeepIndigo,
     surfaceVariant = AnohiniColors.SoftSilver,
     onSurfaceVariant = AnohiniColors.DeepIndigo,
+    // Menus and dialogs sit on paper, not on Material's baseline lavender.
+    surfaceContainerLowest = AnohiniColors.PaperRaised,
+    surfaceContainerLow = AnohiniColors.PaperRaised,
+    surfaceContainer = AnohiniColors.PaperRaised,
+    surfaceContainerHigh = AnohiniColors.PaperRaised,
+    surfaceContainerHighest = AnohiniColors.PaperRaised,
+    outline = AnohiniColors.InkMuted,
+    outlineVariant = AnohiniColors.SoftSilver,
     error = AnohiniColors.Notice
 )
 
-/** Standard type scale for the family app. */
-val AnohiniTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 38.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 28.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontSize = 17.sp, lineHeight = 26.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontSize = 15.sp, lineHeight = 23.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)
+/** Kiosk night: the same tokens on a Deep Indigo ground with ivory ink. */
+private val AnohiniNightScheme = darkColorScheme(
+    primary = AnohiniColors.WarmIvory,
+    onPrimary = AnohiniColors.DeepIndigo,
+    secondary = AnohiniColors.WarmGold,
+    onSecondary = AnohiniColors.DeepIndigo,
+    tertiary = AnohiniColors.SoftSilver,
+    onTertiary = AnohiniColors.DeepIndigo,
+    background = AnohiniColors.DeepIndigo,
+    onBackground = AnohiniColors.WarmIvory,
+    surface = AnohiniColors.DeepIndigo,
+    onSurface = AnohiniColors.WarmIvory,
+    surfaceVariant = AnohiniColors.DeepIndigo,
+    onSurfaceVariant = AnohiniColors.SoftSilver,
+    surfaceContainerLowest = AnohiniColors.DeepIndigo,
+    surfaceContainerLow = AnohiniColors.DeepIndigo,
+    surfaceContainer = AnohiniColors.DeepIndigo,
+    surfaceContainerHigh = AnohiniColors.DeepIndigo,
+    surfaceContainerHighest = AnohiniColors.DeepIndigo,
+    outline = AnohiniColors.SoftSilver,
+    outlineVariant = AnohiniColors.SoftSilver.copy(alpha = 0.28f),
+    error = AnohiniColors.Notice
 )
 
 /**
- * Kiosk type scale. The home terminal is read from across a living room,
- * often by older eyes: clock and captions stay large, nothing essential is small.
+ * The Anohini theme. [kiosk] picks the large living-room type scale. [night] switches
+ * to the Deep Indigo ground (kiosk only; the family app always stays on ivory).
  */
-val KioskTypography = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Light, fontSize = 84.sp, lineHeight = 92.sp),
-    headlineLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 50.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 42.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.Default, fontSize = 24.sp, lineHeight = 36.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.Default, fontSize = 20.sp, lineHeight = 30.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 26.sp)
-)
-
 @Composable
 fun AnohiniTheme(
     kiosk: Boolean = false,
+    night: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = AnohiniScheme,
-        typography = if (kiosk) KioskTypography else AnohiniTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalBrandColors provides if (night) NightBrandColors else DayBrandColors) {
+        MaterialTheme(
+            colorScheme = if (night) AnohiniNightScheme else AnohiniScheme,
+            typography = if (kiosk) KioskTypography else AnohiniTypography,
+            shapes = AnohiniShapes,
+            content = content
+        )
+    }
 }
