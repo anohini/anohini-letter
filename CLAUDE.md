@@ -91,25 +91,30 @@ On-device inference only works on real supported hardware in the foreground
   (`docs/BRAND.md`, `images/logo/assets/`). Do not invent new brand colors.
 - Commit and push as work progresses, in small, working increments.
 
-## Current state (2026-11-17)
+## Current state (2026-11-18)
 
 - On-device verification PASSED on the Pixel 10 Pro (PREVIEW + ONLY_ON_DEVICE,
   also offline); see the Result section of `docs/verification.md`.
-- Verified on the device: kiosk captions on-device -> Firestore; family app
-  pairs with the 6-digit code and shows the live timeline.
-- Implemented and unit-tested, NOT yet run on the device: caption send policy
-  (10 min minimum, AI NEW/SAME change check, hourly heartbeat), kiosk menu
-  "Pair another phone", photo frame slideshow, late wake-up notice (kiosk
-  rule), family photo sending, notice card, weekly digest (cloud Gemini).
-  Firestore rules for photos / notices / digests must be deployed first.
+- Verified on the device (Pixel 10 Pro as the kiosk, an emulator as a second
+  family phone): on-device and cloud captions with route badges; caption tiers
+  PREVIEW -> STABLE -> cloud (a failing tier is skipped for 30 minutes; the skip
+  list is cleared when the kiosk returns to the front); caption send policy
+  (10 min minimum, AI NEW/SAME change check, hourly heartbeat); pairing and
+  "Pair another phone"; live family timeline; photo frame from family photos;
+  weekly digest (cloud Gemini); registered faces named in on-device captions.
+- Firestore rules for photos / notices / digests are deployed.
+- Face naming: kiosk menu "Remember a face" / "Forget faces", debug "Import
+  sample faces" (reads `/sdcard/Android/data/com.anohini.letter.kiosk/files/faces/*.jpg`).
+  Two on-device steps: match on a collage (frame + labelled faces), then caption
+  the plain frame with the matched names. Cloud never gets faces or names. Flag
+  `FACE_NAMES_ENABLED`. See `docs/decisions.md`.
 - Debug builds: kiosk skips screen pinning; tap the kiosk screen (or menu
   "Caption now") to caption immediately.
 - App Check is installed in kiosk and family (debug provider in debug builds,
   Play Integrity in release). Each app's debug token (logcat tag
   `DebugAppCheckProvider`) must be registered in the console before cloud AI
   calls work; see `docs/firebase-setup.md` section 4.
-- Implemented and unit-tested, NOT yet run on the device: registered faces
-  named in on-device captions (kiosk menu "Remember a face" / "Forget faces",
-  debug "Import sample faces"; collage of frame + labelled faces, on-device
-  tiers only; flag `FACE_NAMES_ENABLED`). See `docs/decisions.md`.
-- Open: motion thresholds in `MotionConfig` are untuned.
+- Open: late wake-up notice not yet seen on the device; face-naming accuracy
+  not measured; motion thresholds in `MotionConfig` untuned; release build
+  (Play Integrity, screen pinning) not yet tried; repo not yet public (needs
+  LICENSE and README).
