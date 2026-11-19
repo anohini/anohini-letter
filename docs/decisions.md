@@ -221,13 +221,19 @@ settled; raise a question with the owner before changing any of them.
   takes the shortest chain of clips, switches only at clip boundaries
   (every clip starts and ends on a keyframe, so nothing cuts), the latest
   request wins, holdable poses loop, and one-shot poses (stretch, point at
-  the photo, letter done) play once and return to idle. She rests still on the last frame of a held pose and plays its hold clip
-  once about every minute (45-75 s); a request while resting starts at once.
-  One menu button at
+  the photo, letter done) play once and return to idle. She rests still on
+  the last frame of a held pose and plays its hold clip once about every
+  minute (45-75 s); a request while resting starts at once. One menu button at
   the top-right holds Ano's motions and the settings.
 - **Brand assets come from the anohini-docs repo** (owner instruction,
-  2026-11-16): launcher icons use `anohini-square-indigo.png`; symbol and
-  wordmark live in `branding/`.
+  2026-11-16): symbol and wordmark live in `branding/`.
+- **App icons: Ano at a window** (owner, 2026-11-20; replaces the earlier
+  `anohini-square-indigo.png` launcher icon). Ano leans on the window sill,
+  chin on her hand, sleepy half-closed eyes, an envelope on the sill. Android
+  uses a round window (adaptive icon with a monochrome layer); iOS uses a
+  rounded-square window. Home (kiosk) has a Deep Indigo felt frame, Family a
+  Warm Ivory one, so the two apps differ when both are installed. Art lives
+  in `anohini-docs/images/ano/icon-1/`.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.
