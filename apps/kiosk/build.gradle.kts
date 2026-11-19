@@ -52,6 +52,10 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.lifecycle.runtime.compose)
+    // Ano's room video: gapless clip playlist (ExoPlayer) rendered with center crop (PlayerView).
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
     // Camera frames for non-AI motion detection (ImageAnalysis only, no preview).
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)

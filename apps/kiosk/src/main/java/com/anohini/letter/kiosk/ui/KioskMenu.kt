@@ -30,27 +30,24 @@ import com.anohini.letter.designsystem.brand
  * The scrim backdrop (paper by day, indigo at night) and ink dots keep the button
  * legible on any family photo.
  */
-private val MENU_TOUCH_TARGET = 64.dp
+internal val MENU_TOUCH_TARGET = 64.dp
 private val MENU_DOT_SIZE = 6.dp
 
 /**
- * Discreet three-dot menu for the person setting up the terminal.
- * [onCaptionNow] is non-null only in debug builds; [faceMenu] is null when face names are off.
+ * Discreet three-dot menu for the person setting up the terminal (photo background).
+ * Lists [settingsEntries]; face items open their dialog here. The room background
+ * uses the drawer instead ([KioskRoomScreen]).
  */
 @Composable
 fun KioskMenuButton(
-    onPairAnotherPhone: () -> Unit,
-    onCaptionNow: (() -> Unit)?,
+    background: HomeBackground,
+    actions: KioskActions,
     faceMenu: FaceMenu?,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<FaceDialog?>(null) }
-    val openDialog: (FaceDialog) -> Unit = {
-        expanded = false
-        faceMenu?.onDialogOpened?.invoke()
-        dialog = it
-    }
+    val entries = settingsEntries(background, actions, faceMenu) { dialog = it }
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -64,31 +61,22 @@ fun KioskMenuButton(
             MenuDots()
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            MenuItem("Pair another phone") {
-                expanded = false
-                onPairAnotherPhone()
-            }
-            faceMenu?.let { faces ->
-                MenuItem("Remember a face") { openDialog(FaceDialog.REMEMBER) }
-                MenuItem("Forget faces") { openDialog(FaceDialog.FORGET) }
-                faces.onImportSamples?.let { importSamples ->
-                    MenuItem("Import sample faces") {
-                        openDialog(FaceDialog.IMPORT)
-                        importSamples()
-                    }
-                }
-            }
-            onCaptionNow?.let { captionNow ->
-                MenuItem("Caption now") {
+            entries.forEach { entry ->
+                MenuItem(entry.label) {
                     expanded = false
-                    captionNow()
+                    entry.onClick()
                 }
             }
         }
     }
-    val openFaceDialog = dialog
-    if (faceMenu != null && openFaceDialog != null) {
-        FaceDialogHost(dialog = openFaceDialog, menu = faceMenu, onDismiss = { dialog = null })
+    FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onDismiss = { dialog = null })
+}
+
+/** Hosts the open face dialog, if any. */
+@Composable
+internal fun FaceDialogSlot(dialog: FaceDialog?, faceMenu: FaceMenu?, onDismiss: () -> Unit) {
+    if (faceMenu != null && dialog != null) {
+        FaceDialogHost(dialog = dialog, menu = faceMenu, onDismiss = onDismiss)
     }
 }
 

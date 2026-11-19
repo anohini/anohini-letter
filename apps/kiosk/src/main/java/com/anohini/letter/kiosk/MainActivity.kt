@@ -25,6 +25,7 @@ import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.ui.CameraAccess
 import com.anohini.letter.kiosk.ui.FaceMenu
+import com.anohini.letter.kiosk.ui.HomeBackground
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
 import com.anohini.letter.kiosk.ui.rememberIsNight
@@ -32,8 +33,9 @@ import com.anohini.letter.kiosk.ui.rememberIsNight
 /**
  * Home terminal (kiosk).
  *
- * Idle state is a photo frame: family photos fill the screen, with the clock and
- * a one-line family message overlaid. A black screen is never shown.
+ * Idle state is Ano's room (her video, with the clock and the latest caption on the
+ * wall above her), or, chosen in the menu, a photo frame of the family's photos.
+ * A black screen is never shown.
  * Motion (non-AI, front camera) triggers captioning; the caption model runs
  * on-device first (Firebase AI Logic, PREFER_ON_DEVICE) and the raw frame is discarded.
  *
@@ -124,6 +126,8 @@ private fun KioskRoute(
     LaunchedEffect(cameraAccess) {
         if (cameraAccess == CameraAccess.GRANTED) startCamera()
     }
+    // Ano's room by default; the family photos on request from the menu. Not persisted.
+    var background by rememberSaveable { mutableStateOf(HomeBackground.ROOM) }
     val state by viewModel.state.collectAsState()
     val photos by viewModel.photos.collectAsState()
     val faceMenu = viewModel.faces?.let { rememberFaceMenu(it) }
@@ -134,8 +138,11 @@ private fun KioskRoute(
         actions = KioskActions(
             onPairAnotherPhone = viewModel::pairAnotherPhone,
             onPairingDone = viewModel::dismissExtraPairing,
-            onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null
+            onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null,
+            onShowBackground = { background = it }
         ),
+        background = background,
+        director = viewModel.ano,
         faceMenu = faceMenu
     )
 }

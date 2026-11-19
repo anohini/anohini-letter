@@ -15,6 +15,7 @@ import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoSource
+import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -74,6 +75,9 @@ class KioskViewModel(
     /** Family photos for the idle photo frame, newest first. Never camera frames. */
     private val _photos = MutableStateFlow<List<HomePhoto>>(emptyList())
     val photos: StateFlow<List<HomePhoto>> = _photos.asStateFlow()
+
+    /** Ano's clip state machine for the room video; kept here so it survives rotation. */
+    val ano: AnoDirector = AnoDirector()
 
     init {
         household?.let { session ->

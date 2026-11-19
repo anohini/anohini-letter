@@ -49,10 +49,6 @@ fun KioskHeaderLandscape(
                 onDone = if (household.isExtraPairing) actions.onPairingDone else null
             )
         }
-        KioskMenuButton(
-            onPairAnotherPhone = actions.onPairAnotherPhone,
-            onCaptionNow = actions.onDebugCapture,
-            faceMenu = faceMenu
-        )
+        KioskMenuButton(background = HomeBackground.PHOTOS, actions = actions, faceMenu = faceMenu)
     }
 }

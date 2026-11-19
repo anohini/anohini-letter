@@ -63,11 +63,7 @@ fun KioskHeaderPortrait(
                 // The camera never hides what it is doing: the dot lights while a caption is written.
                 if (isCaptioning) CaptioningIndicator(onPhoto = onPhoto)
             }
-            KioskMenuButton(
-                onPairAnotherPhone = actions.onPairAnotherPhone,
-                onCaptionNow = actions.onDebugCapture,
-                faceMenu = faceMenu
-            )
+            KioskMenuButton(background = HomeBackground.PHOTOS, actions = actions, faceMenu = faceMenu)
         }
         household.visiblePairingCode?.let {
             PairingCodeCard(

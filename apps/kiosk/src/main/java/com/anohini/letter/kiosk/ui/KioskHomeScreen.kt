@@ -8,12 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
@@ -24,6 +30,7 @@ import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
+import com.anohini.letter.kiosk.room.AnoDirector
 import java.time.Instant
 import java.time.ZoneId
 
@@ -42,11 +49,45 @@ enum class CameraAccess { PENDING, GRANTED, DENIED }
 data class KioskActions(
     val onPairAnotherPhone: () -> Unit,
     val onPairingDone: () -> Unit,
-    val onDebugCapture: (() -> Unit)?
+    val onDebugCapture: (() -> Unit)?,
+    val onShowBackground: (HomeBackground) -> Unit
 )
 
 /**
- * Photo frame home screen: the family's photos (or the calm ground with the brand
+ * The kiosk home: Ano's room ([KioskRoomScreen], the default) or the family's photo
+ * frame ([KioskPhotoScreen]), as chosen in the menu.
+ */
+@Composable
+fun KioskHomeScreen(
+    state: KioskUiState,
+    photos: List<HomePhoto>,
+    cameraAccess: CameraAccess,
+    actions: KioskActions,
+    background: HomeBackground,
+    director: AnoDirector,
+    faceMenu: FaceMenu? = null
+) {
+    when (background) {
+        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director)
+        HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
+    }
+}
+
+/** Status bar and display cutout (top and sides) for the content over an edge-to-edge background. */
+@Composable
+internal fun topContentInsets(): WindowInsets =
+    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+
+/** Debug builds: a tap anywhere not taken by a button captions the next frame. */
+internal fun debugTapModifier(onDebugCapture: (() -> Unit)?): Modifier =
+    if (onDebugCapture != null) {
+        Modifier.pointerInput(onDebugCapture) { detectTapGestures { onDebugCapture() } }
+    } else {
+        Modifier
+    }
+
+/**
+ * Photo frame home: the family's photos (or the calm ground with the brand
  * symbol when there are none; ivory by day, Deep Indigo at night). Top to bottom: the
  * header (clock with a gold dot under it while a caption is being written, a discreet
  * menu, the pairing code when needed), open space where the photo shows through, and
@@ -57,19 +98,14 @@ data class KioskActions(
  * and the caption is width-limited so its lines stay readable.
  */
 @Composable
-fun KioskHomeScreen(
+private fun KioskPhotoScreen(
     state: KioskUiState,
     photos: List<HomePhoto>,
     cameraAccess: CameraAccess,
     actions: KioskActions,
-    faceMenu: FaceMenu? = null
+    faceMenu: FaceMenu?
 ) {
     val debugTap = actions.onDebugCapture
-    val tapModifier = if (debugTap != null) {
-        Modifier.pointerInput(debugTap) { detectTapGestures { debugTap() } }
-    } else {
-        Modifier
-    }
     val onPhoto = photos.isNotEmpty()
     BoxWithConstraints(
         modifier = Modifier
@@ -77,7 +113,7 @@ fun KioskHomeScreen(
             // Never a black screen: the plain ground (ivory, or Deep Indigo at night)
             // when there are no photos yet.
             .background(MaterialTheme.brand.ground)
-            .then(tapModifier)
+            .then(debugTapModifier(debugTap))
     ) {
         val layout = kioskLayoutFor(maxWidth.value, maxHeight.value)
         val landscape = layout == KioskLayout.LANDSCAPE
@@ -85,6 +121,8 @@ fun KioskHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // Below the status bar and any display cutout; the photo behind stays edge to edge.
+                .windowInsetsPadding(topContentInsets())
                 .padding(if (landscape) LANDSCAPE_OUTER_PADDING else PORTRAIT_OUTER_PADDING),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -101,7 +139,7 @@ fun KioskHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 CaptionArea(latest = state.latest, cameraAccess = cameraAccess)
-                if (debugTap != null) DebugStatus(text = state.debugStatus(), onPhoto = onPhoto)
+                if (debugTap != null) DebugStatus(state = state, onPhoto = onPhoto)
             }
         }
     }
@@ -133,29 +171,34 @@ private fun LayoutHeader(
     }
 }
 
+/** The latest caption, or a calm note; [maxLines] keeps the card compact (ellipsized). */
 @Composable
-private fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess) {
+internal fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess, maxLines: Int = Int.MAX_VALUE) {
     when {
         cameraAccess == CameraAccess.DENIED -> CalmNote(
             "Camera access is off, so no notes are being written. " +
-                "It can be turned on in Settings whenever you are ready."
+                "It can be turned on in Settings whenever you are ready.",
+            maxLines
         )
         latest != null -> CaptionRow(
             timeLabel = Instant.ofEpochMilli(latest.capturedAtMillis)
                 .atZone(ZoneId.systemDefault())
                 .format(CLOCK_FORMAT),
             text = latest.text,
-            source = latest.source.toProcessingSource()
+            source = latest.source.toProcessingSource(),
+            maxLines = maxLines
         )
-        else -> CalmNote("The first note of the day will appear here.")
+        else -> CalmNote("The first note of the day will appear here.", maxLines)
     }
 }
 
 @Composable
-private fun CalmNote(text: String) {
+private fun CalmNote(text: String, maxLines: Int) {
     LetterCard {
         Text(
             text = text,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.brand.inkMuted
         )
@@ -163,12 +206,19 @@ private fun CalmNote(text: String) {
 }
 
 @Composable
-private fun DebugStatus(text: String, onPhoto: Boolean) {
+internal fun DebugStatus(
+    state: KioskUiState,
+    onPhoto: Boolean,
+    maxLines: Int = Int.MAX_VALUE,
+    modifier: Modifier = Modifier
+) {
     Text(
-        text = text,
+        text = state.debugStatus(),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.brand.inkMuted,
-        modifier = Modifier.scrimIf(onPhoto, scrimColor(), horizontal = 8, vertical = 2)
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.scrimIf(onPhoto, scrimColor(), horizontal = 8, vertical = 2)
     )
 }
 

@@ -210,6 +210,19 @@ settled; raise a question with the owner before changing any of them.
   (iPhone/Android); Android first. The shared design language is
   Material 3; Compose Multiplatform is the path for sharing UI code and
   tokens with iOS later.
+- **Kiosk background: Ano's room video** (owner, 2026-11-20). The kiosk
+  shows Ano (the 144 girl) in her room as a portrait video, fitted to the
+  screen width and aligned to the bottom; the wall colour `#ECD4CC`
+  (sampled from the clips, not a brand token) fills the space above, where
+  the clock and the latest note sit. The top 48 px of each clip (a wooden
+  ceiling trim) is cropped on import. The family photo frame stays one
+  menu tap away ("Show family photos"). Clips: Kling 4.0, 720p, 5 s, from
+  `anohini-docs/images/ano/motion-1/`. Poses form a clip graph: a request
+  takes the shortest chain of clips, switches only at clip boundaries
+  (every clip starts and ends on a keyframe, so nothing cuts), the latest
+  request wins, holdable poses loop, and one-shot poses (stretch, point at
+  the photo, letter done) play once and return to idle. One menu button at
+  the top-right holds Ano's motions and the settings.
 - **Brand assets come from the anohini-docs repo** (owner instruction,
   2026-11-16): launcher icons use `anohini-square-indigo.png`; symbol and
   wordmark live in `branding/`.

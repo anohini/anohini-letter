@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
@@ -73,13 +74,15 @@ fun sectionLabelText(text: String): String = text.uppercase(Locale.ROOT)
 /**
  * One line of the family's timeline: a caption written by the home terminal.
  * Time, caption text, and the processing-source badge (transparency by design).
+ * [maxLines] limits a compact card (the text then ends with an ellipsis).
  */
 @Composable
 fun CaptionRow(
     timeLabel: String,
     text: String,
     source: ProcessingSource,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE
 ) {
     LetterCard(modifier = modifier) {
         Row(
@@ -94,6 +97,8 @@ fun CaptionRow(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.brand.ink,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 10.dp)
         )
     }

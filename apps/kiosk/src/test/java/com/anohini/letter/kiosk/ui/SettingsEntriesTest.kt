@@ -1,0 +1,69 @@
+package com.anohini.letter.kiosk.ui
+
+import com.anohini.letter.kiosk.faces.FaceUiState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SettingsEntriesTest {
+
+    private var shown: HomeBackground? = null
+    private val opened = mutableListOf<FaceDialog>()
+    private var captured = 0
+    private var imported = 0
+
+    private val actions = KioskActions(
+        onPairAnotherPhone = {},
+        onPairingDone = {},
+        onDebugCapture = { captured++ },
+        onShowBackground = { shown = it }
+    )
+
+    private val faceMenu = FaceMenu(
+        state = FaceUiState(),
+        onRemember = {},
+        onForget = {},
+        onImportSamples = { imported++ },
+        onDialogOpened = {}
+    )
+
+    private fun labels(entries: List<MenuEntry>) = entries.map { it.label }
+
+    @Test
+    fun `in the room the toggle shows the family photos`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions, null) {}
+        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now"), labels(entries))
+        entries.first().onClick()
+        assertEquals(HomeBackground.PHOTOS, shown)
+    }
+
+    @Test
+    fun `on photos the toggle shows Ano's room`() {
+        val entries = settingsEntries(HomeBackground.PHOTOS, actions, null) {}
+        assertEquals("Show Ano's room", entries.first().label)
+        entries.first().onClick()
+        assertEquals(HomeBackground.ROOM, shown)
+    }
+
+    @Test
+    fun `release builds have no caption now`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugCapture = null), null) {}
+        assertEquals(listOf("Show family photos", "Pair another phone"), labels(entries))
+    }
+
+    @Test
+    fun `face items open their dialogs`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions, faceMenu) { opened += it }
+        assertEquals(
+            listOf(
+                "Show family photos", "Pair another phone", "Remember a face", "Forget faces",
+                "Import sample faces", "Caption now"
+            ),
+            labels(entries)
+        )
+        entries.drop(2).take(3).forEach { it.onClick() }
+        assertEquals(listOf(FaceDialog.REMEMBER, FaceDialog.FORGET, FaceDialog.IMPORT), opened)
+        assertEquals(1, imported)
+        entries.last().onClick()
+        assertEquals(1, captured)
+    }
+}

@@ -91,7 +91,7 @@ private fun FramedPhoto(bitmap: ImageBitmap, fit: PhotoFit) {
 }
 
 @Composable
-private fun NightDim() {
+internal fun NightDim() {
     Box(modifier = Modifier.fillMaxSize().background(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA)))
 }
 
