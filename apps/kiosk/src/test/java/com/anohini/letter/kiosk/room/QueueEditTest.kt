@@ -34,4 +34,14 @@ class QueueEditTest {
     fun `a hold queued after itself is kept`() {
         assertEquals(QueueEdit(dropPlayed = 0, next = NextEdit.KEEP, dropExtra = 0), queueEdit(listOf("idle", "idle"), 0, "idle"))
     }
+
+    @Test
+    fun `with nothing next every queued item is dropped`() {
+        assertEquals(QueueEdit(dropPlayed = 1, next = NextEdit.NONE, dropExtra = 2), queueEdit(listOf("x", "a", "b", "c"), 1, null))
+    }
+
+    @Test
+    fun `with nothing next and nothing queued there is nothing to do`() {
+        assertEquals(QueueEdit(dropPlayed = 0, next = NextEdit.NONE, dropExtra = 0), queueEdit(listOf("a"), 0, null))
+    }
 }

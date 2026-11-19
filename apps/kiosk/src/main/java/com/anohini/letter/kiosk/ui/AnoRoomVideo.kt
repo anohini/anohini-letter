@@ -18,7 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -29,16 +32,19 @@ import com.anohini.letter.kiosk.room.AnoPlaylist
 import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
 import com.anohini.letter.kiosk.room.RoomVideoFrame
 import com.anohini.letter.kiosk.room.roomVideoFrame
+import com.anohini.letter.kiosk.room.runRestTimer
 
 /**
- * Ano's room: her clips played back to back without a gap ([AnoPlaylist]), silent.
+ * Ano's room: silent clips played by [AnoPlaylist]. She mostly rests, still, on a pose
+ * keyframe; the rest timer ([runRestTimer]) plays a short hold now and then, and
+ * transitions between poses run back to back without a gap.
  * The video fits the width and sits at the bottom ([roomVideoFrame]); the space above
  * is the room's wall color, and a gradient from that color over the top of the video
  * hides the seam, so it reads as one continuous wall. Dimmed at night like the photos.
  *
  * The player lives while this is on screen: it pauses when the activity stops, resumes
  * when it starts, and is released when the room is replaced by the photos. After a
- * rotation it starts again from the beginning of the director's current clip.
+ * rotation it starts again from the director's state (a rest shows the pose keyframe).
  */
 @Composable
 fun AnoRoomVideo(director: AnoDirector, modifier: Modifier = Modifier) {
@@ -66,9 +72,14 @@ private fun RoomPlayer(director: AnoDirector, frame: RoomVideoFrame) {
     }
     // A request changes the queued clip while the current one keeps playing.
     LaunchedEffect(playlist) { director.state.collect { playlist.sync() } }
-    LifecycleStartEffect(player) {
-        player.play()
-        onStopOrDispose { player.pause() }
+    LifecycleStartEffect(playlist) {
+        playlist.resume()
+        onStopOrDispose { playlist.pause() }
+    }
+    // Now and then a little motion while she rests; paused while the activity is stopped.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(director, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { director.runRestTimer() }
     }
     AndroidView(
         factory = { viewContext ->

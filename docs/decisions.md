@@ -221,7 +221,9 @@ settled; raise a question with the owner before changing any of them.
   takes the shortest chain of clips, switches only at clip boundaries
   (every clip starts and ends on a keyframe, so nothing cuts), the latest
   request wins, holdable poses loop, and one-shot poses (stretch, point at
-  the photo, letter done) play once and return to idle. One menu button at
+  the photo, letter done) play once and return to idle. She rests still on the last frame of a held pose and plays its hold clip
+  once about every minute (45-75 s); a request while resting starts at once.
+  One menu button at
   the top-right holds Ano's motions and the settings.
 - **Brand assets come from the anohini-docs repo** (owner instruction,
   2026-11-16): launcher icons use `anohini-square-indigo.png`; symbol and
