@@ -41,19 +41,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
-import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AnoState
 import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
 import com.anohini.letter.kiosk.room.roomVideoFrame
 
-/** A compact caption card, so the information block stays on the wall. */
-private const val ROOM_CAPTION_MAX_LINES = 3
-
 internal val ROOM_OUTER_PADDING = 24.dp
 private val ROOM_PAIRING_CARD_MAX_WIDTH = 480.dp
 private val ROOM_NOTE_MAX_WIDTH = 560.dp
+
+/** With a framed photo on the wall's right half, the card keeps to this share of the width at the left. */
+private const val ROOM_CARD_NARROW_FRACTION = 0.62f
 private val CLOCK_BUTTON_GAP = 16.dp
 
 /** The menu panel overlaps the bottom of the menu button's felt a little, as if it hangs from it. */
@@ -69,22 +68,23 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
 /**
  * Ano's room (portrait only): her video ([AnoRoomVideo]) with the wall above it, and
  * everything else on that wall, above her head (down to
- * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock and date at the top-left, the felt
- * menu button at the top-right (flush with the clock), the pairing code when needed, and
- * the latest caption as a felt note with the family's current photo dropped on it.
+ * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock
+ * and date at the top-left, the felt menu button at the top-right (flush with the clock),
+ * the pairing code when needed, and the felt card with words for Teruko ([RoomCard]).
+ * Ano's notes never appear here; they live in the family app.
  *
- * Nothing in the block moves when transient state changes (captioning, a new caption, a
- * new photo); see [RoomNoteCard]. The menu button opens a felt panel with her motions and
+ * Nothing in the block moves when transient state changes (captioning, a sent note, a
+ * family message); see [RoomCard]. The menu button opens a felt panel with her motions and
  * the settings (and, in debug builds, the debug line); a tap outside or Back closes it.
  */
 @Composable
 internal fun KioskRoomScreen(
     state: KioskUiState,
-    photos: List<HomePhoto>,
     cameraAccess: CameraAccess,
     actions: KioskActions,
     faceMenu: FaceMenu?,
-    director: AnoDirector
+    director: AnoDirector,
+    wallPhotoShown: Boolean = false
 ) {
     val ano by director.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -103,12 +103,12 @@ internal fun KioskRoomScreen(
         AnoRoomVideo(director = director, modifier = Modifier.fillMaxSize())
         RoomInfo(
             state = state,
-            photos = photos,
             cameraAccess = cameraAccess,
             actions = actions,
             infoMaxBottom = infoMaxBottom,
             screenWidth = maxWidth,
-            screenHeight = maxHeight
+            screenHeight = maxHeight,
+            wallPhotoShown = wallPhotoShown
         )
         FeltMenuButton(
             onClick = { menuOpen = true },
@@ -138,12 +138,12 @@ internal fun KioskRoomScreen(
 @Composable
 private fun RoomInfo(
     state: KioskUiState,
-    photos: List<HomePhoto>,
     cameraAccess: CameraAccess,
     actions: KioskActions,
     infoMaxBottom: Dp,
     screenWidth: Dp,
-    screenHeight: Dp
+    screenHeight: Dp,
+    wallPhotoShown: Boolean
 ) {
     // The clock shares the top row with the menu button.
     val besideButton = FELT_MENU_BUTTON_SIZE + CLOCK_BUTTON_GAP
@@ -170,7 +170,7 @@ private fun RoomInfo(
             visible = pairingCode != null,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
-            // Takes only what is left after the note, and scrolls inside itself.
+            // Takes only what is left after the card, and scrolls inside itself.
             modifier = Modifier.weight(1f, fill = false)
         ) {
             pairingCode?.let {
@@ -181,33 +181,25 @@ private fun RoomInfo(
                 )
             }
         }
-        NoteWithPrint(state, photos, cameraAccess, limitBottom = infoMaxBottom)
+        RoomMessageCard(state, cameraAccess, wallPhotoShown, screenWidth)
     }
 }
 
-/** The note card, and the current family photo dropped on its lower end corner. */
+/**
+ * The room card with words for Teruko ([RoomCard]). With [wallPhotoShown] it keeps to the
+ * left [ROOM_CARD_NARROW_FRACTION] of the screen, clear of the framed photo on the right.
+ */
 @Composable
-private fun NoteWithPrint(state: KioskUiState, photos: List<HomePhoto>, cameraAccess: CameraAccess, limitBottom: Dp) {
-    val currentId = rememberSlideshow(photos)
-    val photo = photos.firstOrNull { it.id == currentId }
-    var card by remember { mutableStateOf<CardBounds?>(null) }
-    val density = LocalDensity.current
-    Box(modifier = Modifier.widthIn(max = ROOM_NOTE_MAX_WIDTH)) {
-        RoomNoteCard(
-            note = roomNoteFor(state.latest, cameraAccess),
-            isCaptioning = state.isCaptioning,
-            maxLines = ROOM_CAPTION_MAX_LINES,
-            modifier = Modifier.trackBounds(density) { card = it }
-        )
-        card?.let { bounds ->
-            RoomPhotoPrint(
-                photo = photo,
-                cardWidth = bounds.width,
-                maxHeight = limitBottom - bounds.bottom + PRINT_OVERLAP - PRINT_TILT_MARGIN,
-                modifier = Modifier.align(Alignment.BottomEnd).anchorAtCorner(hangOut = PRINT_HANG_OUT, overlap = PRINT_OVERLAP)
-            )
+private fun RoomMessageCard(state: KioskUiState, cameraAccess: CameraAccess, wallPhotoShown: Boolean, screenWidth: Dp) {
+    RoomCard(
+        message = currentRoomCardMessage(state, cameraAccess),
+        isCaptioning = state.isCaptioning,
+        modifier = if (wallPhotoShown) {
+            Modifier.width(screenWidth * ROOM_CARD_NARROW_FRACTION - ROOM_OUTER_PADDING)
+        } else {
+            Modifier.widthIn(max = ROOM_NOTE_MAX_WIDTH).fillMaxWidth()
         }
-    }
+    )
 }
 
 /**

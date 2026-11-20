@@ -66,4 +66,13 @@ class SettingsEntriesTest {
         entries.last().onClick()
         assertEquals(1, captured)
     }
+
+    @Test
+    fun `debug builds can show a sample family message`() {
+        var shownMessages = 0
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
+        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
+        entries.last().onClick()
+        assertEquals(1, shownMessages)
+    }
 }

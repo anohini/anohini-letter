@@ -29,10 +29,13 @@ internal object RoomType {
     /** The date under the embroidered clock. */
     val date = roomStyle(26.sp, 32.sp)
 
-    /** Caption text on the note card. */
+    /** The room card's words (family words, "Ano told your family."). */
     val note = roomStyle(22.sp, 32.sp)
 
-    /** Small labels: the note's time or "Writing a note...", card titles, hints. */
+    /** The room card's greeting: smaller and calmer than [note]. */
+    val greeting = roomStyle(18.sp, 26.sp, weight = FontWeight.Normal)
+
+    /** Small labels: who a message is from, when Ano told the family, "Writing...", card titles, hints. */
     val label = roomStyle(14.sp, 24.sp)
 
     /** Pose pills in the menu. */

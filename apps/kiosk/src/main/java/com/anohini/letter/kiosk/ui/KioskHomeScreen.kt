@@ -21,18 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.core.CaptionEntry
-import com.anohini.letter.core.CaptionSource
-import com.anohini.letter.designsystem.CaptionRow
-import com.anohini.letter.designsystem.LetterCard
-import com.anohini.letter.designsystem.ProcessingSource
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.AnoDirector
-import java.time.Instant
-import java.time.ZoneId
 
 /** Outer margin of the portrait screen (a phone is about 410 dp wide). */
 private val PORTRAIT_OUTER_PADDING = 24.dp
@@ -40,17 +33,19 @@ private val PORTRAIT_OUTER_PADDING = 24.dp
 /** Outer margin of the landscape screen (a tablet is about 960 dp wide). */
 private val LANDSCAPE_OUTER_PADDING = 32.dp
 
-/** On a wide screen the caption keeps a readable line length, aligned to the start. */
+/** On a wide screen the card keeps a readable line length, aligned to the start. */
 private val LANDSCAPE_CAPTION_MAX_WIDTH = 720.dp
 
 enum class CameraAccess { PENDING, GRANTED, DENIED }
 
-/** User actions on the home screen. [onDebugCapture] is non-null only in debug builds. */
+/** User actions on the home screen. [onDebugCapture] and [onDebugFamilyMessage] are non-null only in debug builds. */
 data class KioskActions(
     val onPairAnotherPhone: () -> Unit,
     val onPairingDone: () -> Unit,
     val onDebugCapture: (() -> Unit)?,
-    val onShowBackground: (HomeBackground) -> Unit
+    val onShowBackground: (HomeBackground) -> Unit,
+    /** Debug builds only: shows a sample family message on the room card. */
+    val onDebugFamilyMessage: (() -> Unit)? = null
 )
 
 /**
@@ -68,7 +63,7 @@ fun KioskHomeScreen(
     faceMenu: FaceMenu? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, photos, cameraAccess, actions, faceMenu, director)
+        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }
@@ -91,11 +86,11 @@ internal fun debugTapModifier(onDebugCapture: (() -> Unit)?): Modifier =
  * symbol when there are none; ivory by day, Deep Indigo at night). Top to bottom: the
  * header (clock with a gold dot under it while a caption is being written, a discreet
  * menu, the pairing code when needed), open space where the photo shows through, and
- * the latest caption with its processing-route badge.
+ * the felt card with words for Teruko ([RoomCard]; never Ano's notes).
  *
  * The layout follows the screen shape ([kioskLayoutFor]): in portrait the pairing card
  * gets its own row under the clock; in landscape it sits beside the menu at the top-right
- * and the caption is width-limited so its lines stay readable.
+ * and the card is width-limited so its lines stay readable.
  */
 @Composable
 private fun KioskPhotoScreen(
@@ -126,8 +121,8 @@ private fun KioskPhotoScreen(
                 .padding(if (landscape) LANDSCAPE_OUTER_PADDING else PORTRAIT_OUTER_PADDING),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // The header takes only the space left after the caption area is measured,
-            // so the latest caption at the bottom is never pushed off screen. Whatever
+            // The header takes only the space left after the card is measured,
+            // so the card at the bottom is never pushed off screen. Whatever
             // the header does not use stays open: the photo shows through, or, with no
             // photos yet, the brand symbol rests there.
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -138,7 +133,8 @@ private fun KioskPhotoScreen(
                 modifier = if (landscape) Modifier.widthIn(max = LANDSCAPE_CAPTION_MAX_WIDTH) else Modifier,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CaptionArea(latest = state.latest, cameraAccess = cameraAccess)
+                // Words for Teruko, as in the room; Ano's notes are never shown on the kiosk.
+                RoomCard(message = currentRoomCardMessage(state, cameraAccess), isCaptioning = state.isCaptioning)
                 if (debugTap != null) DebugStatus(state = state, onPhoto = onPhoto)
             }
         }
@@ -171,36 +167,6 @@ private fun LayoutHeader(
     }
 }
 
-/** The latest caption, or a calm note; [maxLines] keeps the card compact (ellipsized). */
-@Composable
-internal fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess, maxLines: Int = Int.MAX_VALUE) {
-    when {
-        cameraAccess == CameraAccess.DENIED -> CalmNote(CAMERA_OFF_NOTE, maxLines)
-        latest != null -> CaptionRow(
-            timeLabel = Instant.ofEpochMilli(latest.capturedAtMillis)
-                .atZone(ZoneId.systemDefault())
-                .format(CLOCK_FORMAT),
-            text = latest.text,
-            source = latest.source.toProcessingSource(),
-            maxLines = maxLines
-        )
-        else -> CalmNote(FIRST_NOTE_OF_THE_DAY, maxLines)
-    }
-}
-
-@Composable
-private fun CalmNote(text: String, maxLines: Int) {
-    LetterCard {
-        Text(
-            text = text,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.brand.inkMuted
-        )
-    }
-}
-
 @Composable
 internal fun DebugStatus(
     state: KioskUiState,
@@ -217,9 +183,3 @@ internal fun DebugStatus(
         modifier = modifier.scrimIf(onPhoto, scrimColor(), horizontal = 8, vertical = 2)
     )
 }
-
-internal fun CaptionSource.toProcessingSource(): ProcessingSource =
-    when (this) {
-        CaptionSource.ON_DEVICE -> ProcessingSource.ON_DEVICE
-        CaptionSource.IN_CLOUD -> ProcessingSource.IN_CLOUD
-    }

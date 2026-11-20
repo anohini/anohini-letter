@@ -1,6 +1,7 @@
 package com.anohini.letter.kiosk
 
 import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.household.HouseholdState
 import com.anohini.letter.kiosk.pipeline.CaptureReason
 import com.anohini.letter.kiosk.pipeline.SendOutcome
@@ -18,7 +19,11 @@ data class KioskUiState(
     /** Last caption upload failure; cleared by the next successful upload. */
     val uploadError: String? = null,
     /** Debug line only: why the last caption was taken and whether it was sent. Never uploaded. */
-    val lastSend: String? = null
+    val lastSend: String? = null,
+    /** The last note sent to the family (time and route only), for "Ano told your family". */
+    val lastSent: SentNote? = null,
+    /** Words from the family for Teruko, if any. */
+    val familyMessage: KioskMessage? = null
 ) {
     val latest: CaptionEntry?
         get() = captions.firstOrNull()
@@ -40,6 +45,12 @@ fun KioskUiState.withError(message: String): KioskUiState =
 
 fun KioskUiState.withHousehold(household: HouseholdState): KioskUiState =
     copy(household = household)
+
+fun KioskUiState.withNoteSent(atMillis: Long, source: CaptionSource): KioskUiState =
+    copy(lastSent = SentNote(atMillis = atMillis, source = source))
+
+fun KioskUiState.withFamilyMessage(message: KioskMessage): KioskUiState =
+    copy(familyMessage = message)
 
 fun KioskUiState.withUploadFailed(message: String): KioskUiState =
     copy(uploadError = message)

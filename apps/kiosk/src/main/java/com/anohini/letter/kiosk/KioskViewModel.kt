@@ -158,6 +158,11 @@ class KioskViewModel(
             frame.recycle()
         }
 
+    /** Debug builds: shows the sample family message on the room card. */
+    fun showSampleFamilyMessage() {
+        _state.update { it.withFamilyMessage(SAMPLE_FAMILY_MESSAGE) }
+    }
+
     /** Applies an [AutoWriting] step on the main thread (the director is not thread-safe). */
     private fun driveAno(step: (AutoWriting) -> Pair<AutoWriting, AnoPose?>) {
         viewModelScope.launch(Dispatchers.Main) {
@@ -174,6 +179,7 @@ class KioskViewModel(
         if (outcome.send) {
             sendPolicy.recordSent(entry.text)
             upload(entry)
+            _state.update { it.withNoteSent(atMillis = wallClock(), source = entry.source) }
         }
         _state.update { it.withSendOutcome(reason, outcome) }
         return outcome.send

@@ -139,7 +139,8 @@ private fun KioskRoute(
             onPairAnotherPhone = viewModel::pairAnotherPhone,
             onPairingDone = viewModel::dismissExtraPairing,
             onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null,
-            onShowBackground = { background = it }
+            onShowBackground = { background = it },
+            onDebugFamilyMessage = if (BuildConfig.DEBUG) viewModel::showSampleFamilyMessage else null
         ),
         background = background,
         director = viewModel.ano,

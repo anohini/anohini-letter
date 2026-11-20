@@ -126,4 +126,19 @@ class KioskUiStateTest {
         val state = KioskUiState().withSendOutcome(CaptureReason.MANUAL, SendOutcome.NEW)
         assertEquals("Debug: tap to caption the next frame | last MANUAL: NEW (sent)", state.debugStatus())
     }
+
+    @Test
+    fun `a sent note is remembered with its time and route only`() {
+        val state = KioskUiState().withNoteSent(atMillis = 1_000L, source = CaptionSource.IN_CLOUD)
+        assertEquals(SentNote(atMillis = 1_000L, source = CaptionSource.IN_CLOUD), state.lastSent)
+    }
+
+    @Test
+    fun `a family message replaces the previous one`() {
+        val first = KioskMessage(from = "Haruto", text = "We won on Sunday!")
+        val second = KioskMessage(from = "Mika", text = "See you on Saturday.")
+        val state = KioskUiState().withFamilyMessage(first).withFamilyMessage(second)
+        assertEquals(second, state.familyMessage)
+        assertNull(KioskUiState().familyMessage)
+    }
 }
