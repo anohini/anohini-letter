@@ -19,8 +19,8 @@ class ClipGraphTest {
         graph.route(from, to).map { it.name }
 
     @Test
-    fun `the graph holds all 26 clips`() {
-        assertEquals(26, graph.clips.size)
+    fun `the graph holds all 27 clips`() {
+        assertEquals(27, graph.clips.size)
         assertEquals(graph.clips.size, graph.clips.map { it.name }.toSet().size)
     }
 
@@ -30,8 +30,8 @@ class ClipGraphTest {
     }
 
     @Test
-    fun `a pose has a hold clip exactly when it is holdable`() {
-        AnoPose.entries.forEach { pose ->
+    fun `a menu pose has a hold clip exactly when it is holdable`() {
+        AnoPose.entries.filter { it.inMenu }.forEach { pose ->
             val hold = graph.holdOf(pose)
             if (pose.holdable) assertNotNull(pose.name, hold) else assertNull(pose.name, hold)
         }
@@ -43,8 +43,8 @@ class ClipGraphTest {
     }
 
     @Test
-    fun `every pose can be reached from idle and can return to idle`() {
-        AnoPose.entries.filter { it != IDLE }.forEach { pose ->
+    fun `every menu pose can be reached from idle and can return to idle`() {
+        AnoPose.entries.filter { it.inMenu && it != IDLE }.forEach { pose ->
             assertTrue(pose.name, graph.route(IDLE, pose).isNotEmpty())
             assertTrue(pose.name, graph.route(pose, IDLE).isNotEmpty())
         }

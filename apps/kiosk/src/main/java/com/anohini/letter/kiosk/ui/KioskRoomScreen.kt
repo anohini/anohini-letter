@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.room.AnoDirector
+import com.anohini.letter.kiosk.room.RoomFade
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AnoState
 import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
@@ -84,7 +85,8 @@ internal fun KioskRoomScreen(
     actions: KioskActions,
     faceMenu: FaceMenu?,
     director: AnoDirector,
-    wallPhotoShown: Boolean = false
+    wallPhotoShown: Boolean = false,
+    roomFade: RoomFade? = null
 ) {
     val ano by director.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -100,7 +102,7 @@ internal fun KioskRoomScreen(
             .then(debugTapModifier(actions.onDebugCapture))
     ) {
         val infoMaxBottom = roomVideoFrame(maxWidth.value, maxHeight.value).infoMaxBottom.dp
-        AnoRoomVideo(director = director, modifier = Modifier.fillMaxSize())
+        AnoRoomVideo(director = director, modifier = Modifier.fillMaxSize(), fade = roomFade)
         RoomInfo(
             state = state,
             cameraAccess = cameraAccess,

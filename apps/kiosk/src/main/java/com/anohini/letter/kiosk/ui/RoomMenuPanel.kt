@@ -65,7 +65,7 @@ internal fun RoomMenuPanel(
                 .padding(start = PANEL_PADDING_START, end = PANEL_PADDING_END, top = PANEL_PADDING_VERTICAL, bottom = PANEL_PADDING_VERTICAL),
             verticalArrangement = Arrangement.spacedBy(PILL_GAP)
         ) {
-            AnoPose.entries.forEach { pose ->
+            AnoPose.entries.filter { it.inMenu }.forEach { pose ->
                 PosePill(pose = pose, mark = poseMarkFor(pose, ano), onClick = { onPose(pose) })
             }
             StitchedDivider(modifier = Modifier.padding(vertical = 8.dp))

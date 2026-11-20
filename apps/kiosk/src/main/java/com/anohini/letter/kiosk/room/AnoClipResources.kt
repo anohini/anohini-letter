@@ -34,7 +34,8 @@ internal val ANO_CLIP_RESOURCES: Map<String, Int> = mapOf(
     "ano_r13_to_d" to R.raw.ano_r13_to_d,
     "ano_d_to_r14" to R.raw.ano_d_to_r14,
     "ano_r14_hold" to R.raw.ano_r14_hold,
-    "ano_r14_to_d" to R.raw.ano_r14_to_d
+    "ano_r14_to_d" to R.raw.ano_r14_to_d,
+    "ano_r15_to_r17" to R.raw.ano_r15_to_r17
 )
 
 @RawRes

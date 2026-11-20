@@ -50,6 +50,10 @@ becomes visible on the terminal.
 - Ambient motions start only after 15 minutes without events, at most one
   every 20 minutes, and only between 09:00 and 18:00.
 - Rest and night override everything else until they end.
+- Night and morning follow the kiosk's night window (the clock, 19:00-06:00, the
+  same as the night theme) for now: night starts when the window starts, morning
+  when it ends. There is no darkness sensor; "first movement" in the morning is
+  not used yet.
 
 ## Open questions for the owner
 

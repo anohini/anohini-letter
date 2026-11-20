@@ -1,0 +1,80 @@
+package com.anohini.letter.kiosk.room
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+/** At night she reads by the lamp this long before she switches it off and leaves. */
+const val NIGHT_READING_MILLIS = 5_000L
+
+/** In the morning the empty day room shows this long before she walks in. */
+const val MORNING_EMPTY_MILLIS = 1_500L
+
+enum class RoomPhase { DAY, NIGHT }
+
+/**
+ * Night and morning in Ano's room (docs/ano-behavior.md):
+ * - night: the room fades through dark to her reading by the lamp ([NIGHT_CLIP]'s first
+ *   frame); after [NIGHT_READING_MILLIS] she switches the lamp off and leaves; the room
+ *   rests empty and dark.
+ * - morning: the room fades through dark to the empty day room ([MORNING_CLIP]'s first
+ *   frame); after [MORNING_EMPTY_MILLIS] she walks in, sits and stretches.
+ *
+ * [followWindow] reacts to changes of the night window only (a start at night is a
+ * change), so [night] and [morning] can also be called directly (debug) without the
+ * clock undoing them. A new sequence cancels one still running. Call from the main
+ * thread ([director] is not thread-safe); sequences run in [scope].
+ */
+class RoomNight(
+    private val director: AnoDirector,
+    private val fade: RoomFade,
+    private val scope: CoroutineScope,
+    private val readingMillis: Long = NIGHT_READING_MILLIS,
+    private val emptyMillis: Long = MORNING_EMPTY_MILLIS
+) {
+    private val _phase = MutableStateFlow(RoomPhase.DAY)
+    val phase: StateFlow<RoomPhase> = _phase.asStateFlow()
+
+    private var sequence: Job? = null
+
+    /** Good night: fade to her reading, then she leaves and the room stays dark. */
+    fun night() {
+        _phase.value = RoomPhase.NIGHT
+        run {
+            fade.through { director.cut(NIGHT_CLIP) }
+            delay(readingMillis)
+            if (director.state.value.target == NIGHT_CLIP.from) director.request(NIGHT_CLIP.to)
+        }
+    }
+
+    /** Good morning: fade to the empty day room, then she walks in and stretches. */
+    fun morning() {
+        _phase.value = RoomPhase.DAY
+        run {
+            fade.through { director.cut(MORNING_CLIP) }
+            delay(emptyMillis)
+            if (director.state.value.target == MORNING_CLIP.from) director.request(AnoPose.STRETCH)
+        }
+    }
+
+    /** Follows the night window ([windowNight]: true while it is night by the clock); runs until cancelled. */
+    suspend fun followWindow(windowNight: Flow<Boolean>) {
+        windowNight.distinctUntilChanged().collect { isNight ->
+            when {
+                isNight -> night()
+                _phase.value == RoomPhase.NIGHT -> morning()
+            }
+        }
+    }
+
+    private fun run(block: suspend () -> Unit) {
+        sequence?.cancel()
+        sequence = scope.launch { block() }
+    }
+}

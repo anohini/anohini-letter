@@ -18,6 +18,8 @@ import com.anohini.letter.kiosk.photos.PhotoSource
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AutoWriting
+import com.anohini.letter.kiosk.room.RoomFade
+import com.anohini.letter.kiosk.room.RoomNight
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -26,6 +28,7 @@ import com.anohini.letter.kiosk.pipeline.TierCooldown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +70,8 @@ class KioskViewModel(
     val frameRequests: FrameRequests<Bitmap> = FrameRequests(),
     /** Shared on-device tier cooldown; cleared when the kiosk returns to the foreground. */
     private val tierCooldown: TierCooldown? = null,
+    /** True while it is night by the clock; drives night and morning in Ano's room. Null: always day. */
+    nightWindow: Flow<Boolean>? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -84,6 +89,12 @@ class KioskViewModel(
     /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
     private var autoWriting = AutoWriting()
 
+    /** The fade through dark over the room (night and morning). */
+    val roomFade: RoomFade = RoomFade()
+
+    /** Night and morning in the room; runs on the main thread (viewModelScope), like the director. */
+    private val roomNight = RoomNight(ano, roomFade, viewModelScope)
+
     init {
         household?.let { session ->
             viewModelScope.launch { session.run() }
@@ -93,6 +104,17 @@ class KioskViewModel(
             launchPerHousehold(session) { householdId -> listenToPhotos(householdId) }
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
+        nightWindow?.let { window -> viewModelScope.launch { roomNight.followWindow(window) } }
+    }
+
+    /** Debug only: night in the room now (until "Morning now" or the end of the next night window). */
+    fun nightNow() {
+        roomNight.night()
+    }
+
+    /** Debug only: morning in the room now. */
+    fun morningNow() {
+        roomNight.morning()
     }
 
     /**

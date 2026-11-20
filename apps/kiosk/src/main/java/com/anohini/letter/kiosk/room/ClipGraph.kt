@@ -4,6 +4,8 @@ import com.anohini.letter.kiosk.room.AnoPose.AWAY
 import com.anohini.letter.kiosk.room.AnoPose.IDLE
 import com.anohini.letter.kiosk.room.AnoPose.LETTER_DONE
 import com.anohini.letter.kiosk.room.AnoPose.NAP
+import com.anohini.letter.kiosk.room.AnoPose.NIGHT
+import com.anohini.letter.kiosk.room.AnoPose.NIGHT_EMPTY
 import com.anohini.letter.kiosk.room.AnoPose.POINT_AT_PHOTO
 import com.anohini.letter.kiosk.room.AnoPose.STRETCH
 import com.anohini.letter.kiosk.room.AnoPose.TEA
@@ -75,6 +77,14 @@ val AnoClipGraph = ClipGraph(
         clip(IDLE, TEA), hold(TEA), clip(TEA, IDLE),
         clip(IDLE, POINT_AT_PHOTO), clip(POINT_AT_PHOTO, IDLE),
         clip(IDLE, LETTER_DONE), clip(LETTER_DONE, IDLE),
-        clip(IDLE, WATER_PLANT), hold(WATER_PLANT), clip(WATER_PLANT, IDLE)
+        clip(IDLE, WATER_PLANT), hold(WATER_PLANT), clip(WATER_PLANT, IDLE),
+        // Night (reached only by a cut): she switches the lamp off and leaves.
+        clip(NIGHT, NIGHT_EMPTY)
     )
 )
+
+/** Night: the room fades to her reading by the lamp; this clip then takes her out. */
+val NIGHT_CLIP: AnoClip = requireNotNull(AnoClipGraph.clipNamed("ano_r15_to_r17"))
+
+/** Morning: the room fades to the empty day room; this clip brings her in. */
+val MORNING_CLIP: AnoClip = requireNotNull(AnoClipGraph.clipNamed("ano_r09_to_d"))

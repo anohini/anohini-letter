@@ -2,15 +2,20 @@ package com.anohini.letter.kiosk.ui
 
 import android.graphics.Color as AndroidColor
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -26,10 +31,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPlaylist
-import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
+import com.anohini.letter.kiosk.room.ROOM_FADE_MILLIS
+import com.anohini.letter.kiosk.room.RoomFade
+import com.anohini.letter.kiosk.room.roomWallColor
 import com.anohini.letter.kiosk.room.RoomVideoFrame
 import com.anohini.letter.kiosk.room.roomVideoFrame
 import com.anohini.letter.kiosk.room.runRestTimer
@@ -40,20 +48,37 @@ import com.anohini.letter.kiosk.room.runRestTimer
  * transitions between poses run back to back without a gap.
  * The video fits the width and sits at the bottom ([roomVideoFrame]); the space above
  * is the room's wall color, and a gradient from that color over the top of the video
- * hides the seam, so it reads as one continuous wall. Dimmed at night like the photos.
+ * hides the seam, so it reads as one continuous wall; the night room has its own dark
+ * wall ([roomWallColor]). Day clips are dimmed at night like the photos (the night clips
+ * are dark already). [fade] fades the whole room through dark, so a cut is never seen.
  *
  * The player lives while this is on screen: it pauses when the activity stops, resumes
  * when it starts, and is released when the room is replaced by the photos. After a
  * rotation it starts again from the director's state (a rest shows the pose keyframe).
  */
 @Composable
-fun AnoRoomVideo(director: AnoDirector, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier = modifier.background(ROOM_WALL_COLOR)) {
+fun AnoRoomVideo(director: AnoDirector, modifier: Modifier = Modifier, fade: RoomFade? = null) {
+    val pose = director.state.collectAsState().value.current
+    val wall = roomWallColor(pose)
+    BoxWithConstraints(modifier = modifier.background(wall)) {
         val frame = roomVideoFrame(maxWidth.value, maxHeight.value)
         RoomPlayer(director = director, frame = frame)
-        SeamGradient(frame = frame)
-        if (MaterialTheme.brand.isNight) NightDim()
+        SeamGradient(frame = frame, wall = wall)
+        if (MaterialTheme.brand.isNight && !pose.isNight) NightDim()
+        fade?.let { FadeThroughDark(it) }
     }
+}
+
+/** The fade through dark over the whole room (wall and video). */
+@Composable
+private fun FadeThroughDark(fade: RoomFade) {
+    val dark by fade.dark.collectAsState()
+    val alpha by animateFloatAsState(
+        targetValue = if (dark) 1f else 0f,
+        animationSpec = tween(ROOM_FADE_MILLIS.toInt()),
+        label = "roomFade"
+    )
+    if (alpha > 0f) Box(modifier = Modifier.fillMaxSize().background(AnohiniColors.DeepIndigo.copy(alpha = alpha)))
 }
 
 @OptIn(UnstableApi::class)
@@ -105,11 +130,11 @@ private fun RoomPlayer(director: AnoDirector, frame: RoomVideoFrame) {
 
 /** Wall color fading into the top of the video, over the slight shadow under the cropped trim. */
 @Composable
-private fun SeamGradient(frame: RoomVideoFrame) {
+private fun SeamGradient(frame: RoomVideoFrame, wall: Color) {
     Box(
         modifier = Modifier
             .offset(x = frame.left.dp, y = frame.top.dp)
             .size(width = frame.width.dp, height = frame.seamHeight.dp)
-            .background(Brush.verticalGradient(listOf(ROOM_WALL_COLOR, Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(wall, Color.Transparent)))
     )
 }

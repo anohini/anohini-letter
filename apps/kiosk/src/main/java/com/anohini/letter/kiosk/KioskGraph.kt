@@ -20,6 +20,7 @@ import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
+import com.anohini.letter.kiosk.night.nightWindowFlow
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpRule
@@ -84,7 +85,9 @@ fun createKioskViewModel(context: Context): KioskViewModel {
             )
         },
         frameRequests = frameRequests,
-        tierCooldown = tierCooldown
+        tierCooldown = tierCooldown,
+        // Night and morning in Ano's room follow the night theme's clock window for now.
+        nightWindow = nightWindowFlow()
     )
 }
 

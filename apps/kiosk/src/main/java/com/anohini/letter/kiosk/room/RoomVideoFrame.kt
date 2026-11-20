@@ -9,6 +9,12 @@ import androidx.compose.ui.graphics.Color
  */
 val ROOM_WALL_COLOR = Color(0xFFECD4CC)
 
+/** The wall of the night room, sampled the same way from r15-to-r17 (every frame agrees). Not a brand token. */
+val ROOM_NIGHT_WALL_COLOR = Color(0xFF392F4A)
+
+/** The wall color to extend above the video while Ano is in [pose]. */
+fun roomWallColor(pose: AnoPose): Color = if (pose.isNight) ROOM_NIGHT_WALL_COLOR else ROOM_WALL_COLOR
+
 /** Clip size after the import crops the ceiling trim (724 x 1284, top 48 px dropped). */
 const val ROOM_CLIP_WIDTH = 724f
 const val ROOM_CLIP_HEIGHT = 1236f

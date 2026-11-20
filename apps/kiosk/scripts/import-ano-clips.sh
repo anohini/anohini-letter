@@ -27,6 +27,17 @@ QUADS_FILE="${SCRIPT_DIR}/../src/debug/assets/ano_photo_quads.csv"
 # Debug-only clips (test material for the photo composite), in play order.
 DEBUG_CLIPS=(D-to-r16a r16a-hold r16a-to-D D-to-r16b r16b-hold r16b-to-D)
 
+# Clips not imported yet: the wall-frame clips will be redone (the frame is too small).
+SKIPPED_CLIPS=(r09-to-r18 r18-to-r19 r19-to-r18 r18-to-r09)
+
+is_skipped_clip() {
+  local candidate
+  for candidate in "${SKIPPED_CLIPS[@]}"; do
+    [[ "${candidate}" == "$1" ]] && return 0
+  done
+  return 1
+}
+
 is_debug_clip() {
   local candidate
   for candidate in "${DEBUG_CLIPS[@]}"; do
@@ -51,6 +62,10 @@ for source in "${SOURCE_DIR}"/*.mp4; do
   name="ano_$(echo "${base}" | tr '[:upper:]' '[:lower:]' | tr '-' '_')"
   if [[ ! "${name}" =~ ^[a-z][a-z0-9_]*$ ]]; then
     echo "Skipping ${base}: not a valid raw resource name (${name})" >&2
+    continue
+  fi
+  if is_skipped_clip "${base}"; then
+    echo "Skipping ${base}: not imported yet"
     continue
   fi
   target="${TARGET_DIR}"

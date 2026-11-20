@@ -9,6 +9,9 @@ import androidx.media3.common.Player
 
 private const val TAG = "AnoPlaylist"
 
+/** The last frame of a clip (121 frames at 24 fps): where she rests when a pose has no hold clip. */
+private const val CLIP_LAST_FRAME_MS = 5_000L
+
 /**
  * Plays what [AnoDirector] decides. While clips follow each other, the playlist is kept
  * at [clip playing, clip queued], so transitions are gapless; a request replaces the
@@ -16,6 +19,7 @@ private const val TAG = "AnoPlaylist"
  * and stops there: the last frame (the pose keyframe) stays on screen while she rests.
  * Starting from rest inserts the clip after the stopped one and seeks to it, so the
  * rest frame stays until the new clip's first frame (the same keyframe) replaces it.
+ * A cut ([AnoDirector.cut]) replaces the playlist and shows the new clip's first frame.
  *
  * Call everything on the player's (main) thread.
  */
@@ -28,18 +32,18 @@ class AnoPlaylist(
     /** True while the player is stopped on a rest frame (ended, or paused on a keyframe at start). */
     private var atRest = false
 
+    /** The director's cut this player shows. */
+    private var shownCutId = 0
+
     /** Starts from the director's state (e.g. again after a rotation). */
     fun start() {
         val state = director.state.value
         player.addListener(this)
         player.volume = 0f
         player.repeatMode = Player.REPEAT_MODE_OFF
+        shownCutId = state.cutId
         if (state.resting) {
-            // The first frame of the pose's hold clip is the pose keyframe: show it, paused.
-            val restClip = AnoClipGraph.holdOf(state.playing.to) ?: state.playing
-            player.setMediaItems(listOfNotNull(mediaItem(restClip)))
-            player.playWhenReady = false
-            atRest = true
+            showRest(state)
         } else {
             player.setMediaItems(listOfNotNull(mediaItem(state.playing), state.next?.let(::mediaItem)))
             player.playWhenReady = true
@@ -64,6 +68,10 @@ class AnoPlaylist(
     /** Applies the director's state to the player; cheap and idempotent. */
     fun sync() {
         val state = director.state.value
+        if (state.cutId != shownCutId) {
+            applyCut(state)
+            return
+        }
         if (atRest && !state.resting) startFromRest(state.playing)
         queueNext(if (state.resting) null else state.next)
     }
@@ -86,6 +94,36 @@ class AnoPlaylist(
 
     override fun onPlayerError(error: PlaybackException) {
         Log.w(TAG, "Room video failed: ${error.errorCodeName}", error)
+    }
+
+    /**
+     * Shows the rest frame, paused: the first frame of the clip after a cut, else the
+     * first frame of the pose's hold clip (the pose keyframe), else the last frame of
+     * the clip she rests after.
+     */
+    private fun showRest(state: AnoState) {
+        val hold = AnoClipGraph.holdOf(state.current)
+        when {
+            state.restingAtStart -> player.setMediaItems(listOfNotNull(mediaItem(state.playing)))
+            hold != null -> player.setMediaItems(listOfNotNull(mediaItem(hold)))
+            else -> mediaItem(state.playing)?.let { player.setMediaItems(listOf(it), 0, CLIP_LAST_FRAME_MS) }
+        }
+        player.playWhenReady = false
+        atRest = true
+    }
+
+    /** A cut: replace everything with the new clip (paused on its first frame, or playing). */
+    private fun applyCut(state: AnoState) {
+        Log.d(TAG, "Cut to ${state.playing.name}")
+        shownCutId = state.cutId
+        if (state.resting) {
+            showRest(state)
+        } else {
+            player.setMediaItems(listOfNotNull(mediaItem(state.playing), state.next?.let(::mediaItem)))
+            player.playWhenReady = true
+            atRest = false
+        }
+        player.prepare()
     }
 
     private fun startFromRest(clip: AnoClip) {

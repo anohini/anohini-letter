@@ -26,6 +26,7 @@ import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.AnoDirector
+import com.anohini.letter.kiosk.room.RoomFade
 
 /** Outer margin of the portrait screen (a phone is about 410 dp wide). */
 private val PORTRAIT_OUTER_PADDING = 24.dp
@@ -47,7 +48,11 @@ data class KioskActions(
     /** Debug builds only: shows a sample family message on the room card. */
     val onDebugFamilyMessage: (() -> Unit)? = null,
     /** Debug builds only: plays the photo composite test (test pattern on the r16 clips). */
-    val onDebugPhotoComposite: (() -> Unit)? = null
+    val onDebugPhotoComposite: (() -> Unit)? = null,
+    /** Debug builds only: night in Ano's room now. */
+    val onDebugNight: (() -> Unit)? = null,
+    /** Debug builds only: morning in Ano's room now. */
+    val onDebugMorning: (() -> Unit)? = null
 )
 
 /**
@@ -62,10 +67,11 @@ fun KioskHomeScreen(
     actions: KioskActions,
     background: HomeBackground,
     director: AnoDirector,
-    faceMenu: FaceMenu? = null
+    faceMenu: FaceMenu? = null,
+    roomFade: RoomFade? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director)
+        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director, roomFade = roomFade)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }

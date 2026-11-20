@@ -167,10 +167,13 @@ private fun KioskHome(
             onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null,
             onShowBackground = onShowBackground,
             onDebugFamilyMessage = if (BuildConfig.DEBUG) viewModel::showSampleFamilyMessage else null,
-            onDebugPhotoComposite = if (photoCompositeTest != null) onOpenPhotoTest else null
+            onDebugPhotoComposite = if (photoCompositeTest != null) onOpenPhotoTest else null,
+            onDebugNight = if (BuildConfig.DEBUG) viewModel::nightNow else null,
+            onDebugMorning = if (BuildConfig.DEBUG) viewModel::morningNow else null
         ),
         background = background,
         director = viewModel.ano,
+        roomFade = viewModel.roomFade,
         faceMenu = faceMenu
     )
 }

@@ -84,4 +84,16 @@ class SettingsEntriesTest {
         entries.last().onClick()
         assertEquals(1, tested)
     }
+
+    @Test
+    fun `debug builds can start night and morning, at the end`() {
+        var nights = 0
+        var mornings = 0
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugNight = { nights++ }, onDebugMorning = { mornings++ }), null) {}
+        assertEquals(listOf("Night now", "Morning now"), labels(entries).takeLast(2))
+        entries[entries.size - 2].onClick()
+        entries.last().onClick()
+        assertEquals(1, nights)
+        assertEquals(1, mornings)
+    }
 }
