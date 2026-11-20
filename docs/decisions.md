@@ -79,6 +79,11 @@ settled; raise a question with the owner before changing any of them.
 - **Idle screen is a photo frame, never a black screen** (decided
   2026-11-16). The terminal reads as a picture frame in the room, not as
   a camera. Clock, weather, and a family message overlay the photos.
+- **Kiosk UI theme: hand-sewn embroidery** (owner, 2026-11-20). Every UI
+  element on the home terminal should look hand-stitched into fabric: the
+  clock in hand-embroidered satin-stitch numerals, the card as felt with a
+  running stitch, route marks as embroidered patches. Hand-made and slightly
+  uneven, never geometric or printed. New UI elements follow this theme.
 - **The kiosk does not show Ano's notes** (owner, 2026-11-20). Teruko does
   not need to read about what she herself is doing, and showing notes about
   her on her own screen feels like being watched (visitors could read them
