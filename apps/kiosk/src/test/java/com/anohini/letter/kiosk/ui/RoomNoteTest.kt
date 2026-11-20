@@ -54,36 +54,36 @@ class RoomNoteTest {
     }
 
     @Test
-    fun `beads are described in words`() {
-        assertEquals("On-device", noteBeadDescription(NoteBead.ON_DEVICE))
-        assertEquals("In the cloud", noteBeadDescription(NoteBead.IN_CLOUD))
-        assertEquals("Writing a note", noteBeadDescription(NoteBead.WRITING))
-        assertNull(noteBeadDescription(NoteBead.NONE))
+    fun `the stitched route word names where the note was written`() {
+        assertEquals("On device", routeWordText(NoteRoute.ON_DEVICE))
+        assertEquals("On cloud", routeWordText(NoteRoute.CLOUD))
+        assertNull(routeWordText(NoteRoute.NONE))
+    }
+
+    @Test
+    fun `TalkBack hears where the note was written`() {
+        assertEquals("Written on this device", routeWordDescription(NoteRoute.ON_DEVICE))
+        assertEquals("Written in the cloud", routeWordDescription(NoteRoute.CLOUD))
+        assertNull(routeWordDescription(NoteRoute.NONE))
+        assertEquals("Writing a note", WRITING_DESCRIPTION)
     }
 
     @Test
     fun `the header shows the time and route of the latest caption`() {
         val note = roomNoteFor(entry(CaptionSource.IN_CLOUD), CameraAccess.GRANTED, zone)
-        assertEquals(NoteHeader(label = "10:42", bead = NoteBead.IN_CLOUD), noteHeaderFor(note, isCaptioning = false))
+        assertEquals(NoteHeader(timeLabel = "10:42", writing = false, route = NoteRoute.CLOUD), noteHeaderFor(note, isCaptioning = false))
     }
 
     @Test
-    fun `while a note is written the header says so with the writing bead`() {
+    fun `while a note is written the route stays the last note's route`() {
         val note = roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone)
-        assertEquals(NoteHeader(label = WRITING_A_NOTE, bead = NoteBead.WRITING), noteHeaderFor(note, isCaptioning = true))
+        assertEquals(NoteHeader(timeLabel = "10:42", writing = true, route = NoteRoute.ON_DEVICE), noteHeaderFor(note, isCaptioning = true))
     }
 
     @Test
-    fun `a calm note has an empty header until a note is written`() {
+    fun `a calm note has no time and no route, and can still show writing`() {
         val calm = roomNoteFor(null, CameraAccess.GRANTED, zone)
-        assertEquals(NoteHeader(label = null, bead = NoteBead.NONE), noteHeaderFor(calm, isCaptioning = false))
-        assertEquals(NoteBead.WRITING, noteHeaderFor(calm, isCaptioning = true).bead)
-    }
-
-    @Test
-    fun `the captioning flag never changes the note text`() {
-        val note = roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone)
-        assertEquals(note.text, roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone).text)
-        assertTrue(noteHeaderFor(note, true).label != note.text)
+        assertEquals(NoteHeader(timeLabel = null, writing = false, route = NoteRoute.NONE), noteHeaderFor(calm, isCaptioning = false))
+        assertEquals(NoteHeader(timeLabel = null, writing = true, route = NoteRoute.NONE), noteHeaderFor(calm, isCaptioning = true))
     }
 }

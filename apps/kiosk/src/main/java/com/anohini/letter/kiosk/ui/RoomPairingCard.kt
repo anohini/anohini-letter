@@ -54,7 +54,7 @@ internal fun RoomPairingCard(code: PairingCode, modifier: Modifier = Modifier, o
                         style = RoomType.pairingCode,
                         color = FeltInk,
                         maxLines = 1,
-                        modifier = Modifier.semantics { contentDescription = "Pairing code ${text.toCharArray().joinToString(" ")}" }
+                        modifier = Modifier.semantics { contentDescription = "Pairing code ${text.filter { it.isDigit() }.toList().joinToString(" ")}" }
                     )
                 }
                 onDone?.let { FeltPillButton(label = "Done", onClick = it) }

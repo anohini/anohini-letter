@@ -37,50 +37,58 @@ fun roomNoteFor(latest: CaptionEntry?, cameraAccess: CameraAccess, zone: ZoneId 
 
 private fun calmNote(text: String) = RoomNote(text = text, timeLabel = null, source = null, calm = true)
 
-/** Shown in place of the note's time while a caption is written. */
-const val WRITING_A_NOTE = "Writing a note\u2026"
+/** Shown after the note's time while a caption is written. */
+const val WRITING_LABEL = "Writing\u2026"
 
-/** The bead at the note card's top-right. */
-enum class NoteBead {
-    NONE,
-
-    /** Gold: the note was written on this device. */
-    ON_DEVICE,
-
-    /** Silver: the note was written in the cloud. */
-    IN_CLOUD,
-
-    /** Gold, gently pulsing: a note is being written now. */
-    WRITING
-}
-
-/** The note card's first line: a small label at the start and the bead at the end. */
-data class NoteHeader(val label: String?, val bead: NoteBead)
+/** What TalkBack says for the writing indicator. */
+const val WRITING_DESCRIPTION = "Writing a note"
 
 /**
- * While a caption is written the header says so (and the bead pulses); otherwise it shows
- * the note's time and route. Only the header changes with the captioning flag, never
- * the note text, and the card reserves the header line either way, so nothing moves.
+ * Where the shown note was written. The note card tells it twice: its running stitch is
+ * sewn in that thread, and the word is embroidered into its top-right corner.
+ */
+enum class NoteRoute {
+    NONE,
+
+    /** Warm Gold thread: written on this device. */
+    ON_DEVICE,
+
+    /** Soft Silver thread: written in the cloud. */
+    CLOUD
+}
+
+/**
+ * The note card's first line: the note's time (and, while a caption is written, a small
+ * "Writing..." after it) at the start, the route patch of the shown note at the end.
+ */
+data class NoteHeader(val timeLabel: String?, val writing: Boolean, val route: NoteRoute)
+
+/**
+ * The route always shows the shown note's route; captioning only adds the small
+ * writing indicator on the same line. The card reserves the line, so nothing moves.
  */
 fun noteHeaderFor(note: RoomNote, isCaptioning: Boolean): NoteHeader =
-    if (isCaptioning) {
-        NoteHeader(label = WRITING_A_NOTE, bead = NoteBead.WRITING)
-    } else {
-        NoteHeader(label = note.timeLabel, bead = note.source.toNoteBead())
-    }
+    NoteHeader(timeLabel = note.timeLabel, writing = isCaptioning, route = note.source.toNoteRoute())
 
-private fun ProcessingSource?.toNoteBead(): NoteBead =
+private fun ProcessingSource?.toNoteRoute(): NoteRoute =
     when (this) {
-        ProcessingSource.ON_DEVICE -> NoteBead.ON_DEVICE
-        ProcessingSource.IN_CLOUD -> NoteBead.IN_CLOUD
-        null -> NoteBead.NONE
+        ProcessingSource.ON_DEVICE -> NoteRoute.ON_DEVICE
+        ProcessingSource.IN_CLOUD -> NoteRoute.CLOUD
+        null -> NoteRoute.NONE
     }
 
-/** Accessibility text of the bead, which replaces the worded route badge in the room. */
-fun noteBeadDescription(bead: NoteBead): String? =
-    when (bead) {
-        NoteBead.ON_DEVICE -> "On-device"
-        NoteBead.IN_CLOUD -> "In the cloud"
-        NoteBead.WRITING -> "Writing a note"
-        NoteBead.NONE -> null
+/** The embroidered route word. */
+fun routeWordText(route: NoteRoute): String? =
+    when (route) {
+        NoteRoute.ON_DEVICE -> "On device"
+        NoteRoute.CLOUD -> "On cloud"
+        NoteRoute.NONE -> null
+    }
+
+/** What TalkBack says for the route word. */
+fun routeWordDescription(route: NoteRoute): String? =
+    when (route) {
+        NoteRoute.ON_DEVICE -> "Written on this device"
+        NoteRoute.CLOUD -> "Written in the cloud"
+        NoteRoute.NONE -> null
     }

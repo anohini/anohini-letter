@@ -33,8 +33,8 @@ that nothing is happening.
 | Note kept (same situation, not sent) | Puts the pen down | `r04-to-D` | Ano noted it, nothing sent |
 | Family photo or words arrive | Lifts the photo and shows it; the family line shows on the card | `D-to-r16a/b`, `r16a/b-hold`, `r16a/b-to-D` | Something arrived from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
-| Night, after the room goes dark | Writes the day's letter, then sleeps | `r04` clips, then `r08` | The day is being written up |
-| Morning, first movement | Wakes with a stretch | `r08-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
+| Room goes dark (night) | The room turns to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark | fade to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
+| Morning, first movement | The room turns to day (empty), Ano walks in from the right, sits and stretches | fade to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
 | Daily letter sent (morning) | Holds up the envelope | `D-to-r13`, `r13-to-D` | Yesterday's letter reached the family |
 | Camera off (permission denied) | Is away from the desk | `D-to-r09`, `r09-hold` | Ano cannot see now |
 | Long quiet afternoon (ambient) | Tea, the plant, the window, in turn | `r10`, `r14`, `r07` | Nothing is happening, life goes on |

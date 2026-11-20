@@ -90,7 +90,8 @@ internal data class FeltShape(val cornerRadius: Dp, val openEnd: Boolean = false
 
 /**
  * A raised felt patch: soft drop shadow, the felt texture (mirrored tiles, so the tile
- * edges never show a seam), an optional dashed Warm Gold stitch inset from the edge, and
+ * edges never show a seam), an optional dashed stitch ([stitchColor], Warm Gold unless
+ * the felt says otherwise) inset from the edge, and
  * at night the same Deep Indigo veil as the room ([NightDim]), so it dims with her.
  *
  * [onClick] makes the whole patch a button, with its ripple inside the felt; pressed, it
@@ -103,6 +104,7 @@ internal fun FeltPatch(
     elevation: Dp,
     modifier: Modifier = Modifier,
     stitched: Boolean = false,
+    stitchColor: Color = AnohiniColors.WarmGold,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
@@ -124,7 +126,7 @@ internal fun FeltPatch(
             .shadow(shownElevation, shape.shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape.shape)
             .background(brush)
-            .then(if (felt == Felt.IVORY_LIGHT) Modifier.background(AnohiniColors.PaperRaised.copy(alpha = LIGHT_FELT_ALPHA)) else Modifier)
+            .then(feltTint(felt)?.let { Modifier.background(it) } ?: Modifier)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
@@ -134,12 +136,19 @@ internal fun FeltPatch(
             )
             .drawWithContent {
                 drawContent()
-                if (stitched) drawStitch(shape)
+                if (stitched) drawStitch(shape, stitchColor)
                 if (night) drawRect(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA))
             },
         content = content
     )
 }
+
+/** The tint laid over the felt texture, if any. */
+private fun feltTint(felt: Felt): Color? =
+    when (felt) {
+        Felt.IVORY_LIGHT -> AnohiniColors.PaperRaised.copy(alpha = LIGHT_FELT_ALPHA)
+        Felt.IVORY, Felt.INDIGO -> null
+    }
 
 @Composable
 private fun rememberFeltBrush(felt: Felt): Brush {
@@ -149,13 +158,13 @@ private fun rememberFeltBrush(felt: Felt): Brush {
     return remember(image) { ShaderBrush(ImageShader(image, TileMode.Mirror, TileMode.Mirror)) }
 }
 
-/** Running stitch: short round-capped Warm Gold dashes, inset from the felt's edge. */
-private fun DrawScope.drawStitch(shape: FeltShape) {
+/** Running stitch: short round-capped dashes in [color], inset from the felt's edge. */
+private fun DrawScope.drawStitch(shape: FeltShape, color: Color) {
     val inset = STITCH_INSET.toPx()
     // An open end runs the stitch past the edge, so it disappears under the screen edge.
     val right = if (shape.openEnd) size.width + shape.cornerRadius.toPx() else size.width - inset
     drawRoundRect(
-        color = AnohiniColors.WarmGold,
+        color = color,
         topLeft = Offset(inset, inset),
         size = Size(right - inset, size.height - 2 * inset),
         cornerRadius = CornerRadius((shape.cornerRadius.toPx() - inset).coerceAtLeast(0f)),

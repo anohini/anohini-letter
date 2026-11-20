@@ -16,6 +16,8 @@ import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoSource
 import com.anohini.letter.kiosk.room.AnoDirector
+import com.anohini.letter.kiosk.room.AnoPose
+import com.anohini.letter.kiosk.room.AutoWriting
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -79,6 +81,9 @@ class KioskViewModel(
     /** Ano's clip state machine for the room video; kept here so it survives rotation. */
     val ano: AnoDirector = AnoDirector()
 
+    /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
+    private var autoWriting = AutoWriting()
+
     init {
         household?.let { session ->
             viewModelScope.launch { session.run() }
@@ -125,16 +130,19 @@ class KioskViewModel(
     fun onFrameCaptured(frame: Bitmap, reason: CaptureReason) {
         val capturedAtMillis = wallClock()
         _state.update { it.captioningStarted() }
+        driveAno { it.onCaptioningStarted(ano.state.value.target) }
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val entry = captionAndDiscard(frame, capturedAtMillis)
                 _state.update { it.withCaption(entry) }
-                decideAndSend(reason, entry)
+                val sent = decideAndSend(reason, entry)
+                driveAno { it.onNoteFinished(ano.state.value.target, sent) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Caption failed ($reason)", e)
                 _state.update { it.withError(describe(e)) }
+                driveAno { it.onNoteFinished(ano.state.value.target, sent = false) }
             } finally {
                 gate.finish()
             }
@@ -150,8 +158,17 @@ class KioskViewModel(
             frame.recycle()
         }
 
-    /** SAME captions stay on the kiosk screen but are not uploaded. */
-    private suspend fun decideAndSend(reason: CaptureReason, entry: CaptionEntry) {
+    /** Applies an [AutoWriting] step on the main thread (the director is not thread-safe). */
+    private fun driveAno(step: (AutoWriting) -> Pair<AutoWriting, AnoPose?>) {
+        viewModelScope.launch(Dispatchers.Main) {
+            val (next, request) = step(autoWriting)
+            autoWriting = next
+            request?.let(ano::request)
+        }
+    }
+
+    /** SAME captions stay on the kiosk screen but are not uploaded. Returns whether it was sent. */
+    private suspend fun decideAndSend(reason: CaptureReason, entry: CaptionEntry): Boolean {
         val outcome = changeCheck.decide(reason, sendPolicy.lastSentText(), entry.text)
         Log.i(TAG, "Caption $reason -> $outcome")
         if (outcome.send) {
@@ -159,6 +176,7 @@ class KioskViewModel(
             upload(entry)
         }
         _state.update { it.withSendOutcome(reason, outcome) }
+        return outcome.send
     }
 
     /**
