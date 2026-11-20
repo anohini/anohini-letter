@@ -5,8 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,9 +21,48 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.kiosk.R
+
+/** Minimum height of any felt button: at least the 48 dp touch target. */
+internal val FELT_PILL_MIN_HEIGHT = 48.dp
+private val FELT_PILL_ELEVATION = 2.dp
+private val FELT_PILL_PADDING_HORIZONTAL = 24.dp
+private val FELT_PILL_PADDING_VERTICAL = 8.dp
+
+/**
+ * A felt pill button. [emphasized] is the Deep Indigo felt with ivory text (a dialog's
+ * main action); otherwise the lighter ivory felt with Deep Indigo text.
+ */
+@Composable
+internal fun FeltPillButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    emphasized: Boolean = false
+) {
+    FeltPatch(
+        felt = if (emphasized) Felt.INDIGO else Felt.IVORY_LIGHT,
+        shape = FeltShape(FELT_PILL_MIN_HEIGHT / 2),
+        elevation = FELT_PILL_ELEVATION,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = FELT_PILL_MIN_HEIGHT)
+    ) {
+        Text(
+            text = label,
+            style = RoomType.menuSetting,
+            color = if (emphasized) AnohiniColors.WarmIvory else FeltInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = FELT_PILL_PADDING_HORIZONTAL, vertical = FELT_PILL_PADDING_VERTICAL)
+        )
+    }
+}
 
 private val CORD_LENGTH = 22.dp
 private val CORD_WIDTH = 4.5.dp
@@ -29,21 +71,28 @@ private val CORD_TWIST_STEP = 2.4.dp
 private val CORD_TWIST_WIDTH = 0.8.dp
 private const val CORD_TWIST_ALPHA = 0.22f
 
-/** Ripple stays on the felt button's body (218 of 256 source pixels), not its shadow. */
-private val BUTTON_RIPPLE_SHAPE = RoundedCornerShape(18.dp)
+/**
+ * The felt menu button's image and touch target; the felt body is 218 of its 256 source
+ * pixels, about 51 dp, and starts [FELT_MENU_BUTTON_BODY_TOP] below the target's top.
+ */
+internal val FELT_MENU_BUTTON_SIZE = 60.dp
+internal val FELT_MENU_BUTTON_BODY_TOP = FELT_MENU_BUTTON_SIZE * 19 / 256
+
+/** Ripple stays on the felt button's body, not its shadow. */
+private val BUTTON_RIPPLE_SHAPE = RoundedCornerShape(16.dp)
 
 /**
- * The room's menu button at the top-right: an ivory felt button with a gold stitch and
- * three short Deep Indigo cords sewn on it. Opens Ano's motions and the settings.
+ * The kiosk's menu button (room and photo frame alike), [FELT_MENU_BUTTON_SIZE] square: an
+ * ivory felt button with a gold stitch and three short Deep Indigo cords sewn on it.
  */
 @Composable
-internal fun RoomMenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FeltMenuButton(onClick: () -> Unit, onClickLabel: String, description: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(MENU_TOUCH_TARGET)
+            .size(FELT_MENU_BUTTON_SIZE)
             .clip(BUTTON_RIPPLE_SHAPE)
-            .clickable(onClickLabel = "Open Ano's motions and settings", role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Ano's motions" },
+            .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         Image(painter = painterResource(R.drawable.felt_button), contentDescription = null, modifier = Modifier.fillMaxSize())

@@ -116,7 +116,7 @@ private fun PhotoImage(bitmap: ImageBitmap, scale: ContentScale, modifier: Modif
 
 /** The ID of the photo on screen; advances every [SLIDE_INTERVAL_MILLIS]. */
 @Composable
-private fun rememberSlideshow(photos: List<HomePhoto>): String? {
+internal fun rememberSlideshow(photos: List<HomePhoto>): String? {
     val ids = photos.map { it.id }
     var currentId by remember { mutableStateOf<String?>(null) }
     var knownIds by remember { mutableStateOf(emptyList<String>()) }

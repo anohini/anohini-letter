@@ -1,12 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -16,27 +10,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.brand
 
 /**
- * Large enough to hit from arm's length, while the dots themselves stay small and quiet.
- * The scrim backdrop (paper by day, indigo at night) and ink dots keep the button
- * legible on any family photo.
- */
-internal val MENU_TOUCH_TARGET = 64.dp
-private val MENU_DOT_SIZE = 6.dp
-
-/**
- * Discreet three-dot menu for the person setting up the terminal (photo background).
- * Lists [settingsEntries]; face items open their dialog here. The room background
- * uses the drawer instead ([KioskRoomScreen]).
+ * The photo frame's menu for the person setting up the terminal: the felt menu button
+ * ([FeltMenuButton]) with a dropdown of [settingsEntries]; face items open their dialog
+ * here. The room background uses its felt panel instead ([KioskRoomScreen]).
  */
 @Composable
 fun KioskMenuButton(
@@ -49,17 +29,8 @@ fun KioskMenuButton(
     var dialog by remember { mutableStateOf<FaceDialog?>(null) }
     val entries = settingsEntries(background, actions, faceMenu) { dialog = it }
     Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(MENU_TOUCH_TARGET)
-                .clip(CircleShape)
-                .background(scrimColor())
-                .clickable(onClickLabel = "Open menu", role = Role.Button) { expanded = true }
-                .semantics { contentDescription = "Menu" },
-            contentAlignment = Alignment.Center
-        ) {
-            MenuDots()
-        }
+        // The same felt button as in Ano's room; its felt reads on any photo without a scrim.
+        FeltMenuButton(onClick = { expanded = true }, onClickLabel = "Open menu", description = "Menu")
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             entries.forEach { entry ->
                 MenuItem(entry.label) {
@@ -88,18 +59,4 @@ private fun MenuItem(label: String, onClick: () -> Unit) {
         },
         onClick = onClick
     )
-}
-
-@Composable
-private fun MenuDots() {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(3) {
-            Box(
-                modifier = Modifier
-                    .size(MENU_DOT_SIZE)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.brand.ink)
-            )
-        }
-    }
 }

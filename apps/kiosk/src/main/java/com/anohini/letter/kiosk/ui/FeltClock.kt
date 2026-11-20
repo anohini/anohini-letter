@@ -1,7 +1,7 @@
 package com.anohini.letter.kiosk.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -14,9 +14,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.kiosk.R
 import java.time.format.DateTimeFormatter
@@ -26,34 +24,35 @@ import java.util.Locale
 val ROOM_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 /**
- * The room's clock: HH:mm embroidered in Deep Indigo thread (one image per glyph, fixed
- * advance, [glyphHeight] tall), the date centred under it, and the gold "Writing a note"
- * dot under that while a caption is written. Refreshed at the top of every minute.
+ * The room's clock at the top-left: HH:mm embroidered in Deep Indigo thread (one image per
+ * glyph, fixed advance, [glyphHeight] tall) with the date under it, both left-aligned.
+ * The stitched digits (not their transparent canvases) line up with the date's left edge
+ * and, at [topAlignTo] below the block's top, with the top of the menu button's felt.
+ * Refreshed at the top of every minute; its size never changes.
  */
 @Composable
-internal fun FeltClockBlock(glyphHeight: Dp, isCaptioning: Boolean, modifier: Modifier = Modifier) {
+internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, modifier: Modifier = Modifier) {
     val now = rememberCurrentMinute()
+    val capTop = glyphHeight * GLYPH_CAP_TOP / GLYPH_CANVAS_HEIGHT
     Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        // Offsets only shift the drawing; the block's layout size stays the same.
+        modifier = modifier.offset(x = -(glyphHeight * GLYPH_LEFT_INSET / GLYPH_CANVAS_HEIGHT), y = topAlignTo - capTop),
+        horizontalAlignment = Alignment.Start
     ) {
         EmbroideredTime(glyphs = clockGlyphs(now.toLocalTime()), text = now.format(CLOCK_FORMAT), glyphHeight = glyphHeight)
         Text(
             text = now.format(ROOM_DATE_FORMAT),
             style = RoomType.date,
             color = AnohiniColors.DeepIndigo,
-            textAlign = TextAlign.Center
+            modifier = Modifier.offset(x = glyphHeight * GLYPH_LEFT_INSET / GLYPH_CANVAS_HEIGHT)
         )
-        // The camera never hides what it is doing: the dot lights while a caption is written.
-        if (isCaptioning) CaptioningIndicator(onPhoto = false)
     }
 }
 
 @Composable
 private fun EmbroideredTime(glyphs: List<ClockGlyph>, text: String, glyphHeight: Dp) {
     // Read as one piece of text ("10:42"), not as five images.
-    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = text }) {
+    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = "Time $text" }) {
         glyphs.forEach { glyph ->
             Image(
                 bitmap = ImageBitmap.imageResource(glyph.drawable()),

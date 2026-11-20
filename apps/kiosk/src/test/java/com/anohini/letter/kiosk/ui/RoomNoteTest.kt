@@ -54,8 +54,36 @@ class RoomNoteTest {
     }
 
     @Test
-    fun `route beads are described in words`() {
-        assertEquals("On-device", beadDescription(ProcessingSource.ON_DEVICE))
-        assertEquals("In the cloud", beadDescription(ProcessingSource.IN_CLOUD))
+    fun `beads are described in words`() {
+        assertEquals("On-device", noteBeadDescription(NoteBead.ON_DEVICE))
+        assertEquals("In the cloud", noteBeadDescription(NoteBead.IN_CLOUD))
+        assertEquals("Writing a note", noteBeadDescription(NoteBead.WRITING))
+        assertNull(noteBeadDescription(NoteBead.NONE))
+    }
+
+    @Test
+    fun `the header shows the time and route of the latest caption`() {
+        val note = roomNoteFor(entry(CaptionSource.IN_CLOUD), CameraAccess.GRANTED, zone)
+        assertEquals(NoteHeader(label = "10:42", bead = NoteBead.IN_CLOUD), noteHeaderFor(note, isCaptioning = false))
+    }
+
+    @Test
+    fun `while a note is written the header says so with the writing bead`() {
+        val note = roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone)
+        assertEquals(NoteHeader(label = WRITING_A_NOTE, bead = NoteBead.WRITING), noteHeaderFor(note, isCaptioning = true))
+    }
+
+    @Test
+    fun `a calm note has an empty header until a note is written`() {
+        val calm = roomNoteFor(null, CameraAccess.GRANTED, zone)
+        assertEquals(NoteHeader(label = null, bead = NoteBead.NONE), noteHeaderFor(calm, isCaptioning = false))
+        assertEquals(NoteBead.WRITING, noteHeaderFor(calm, isCaptioning = true).bead)
+    }
+
+    @Test
+    fun `the captioning flag never changes the note text`() {
+        val note = roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone)
+        assertEquals(note.text, roomNoteFor(entry(CaptionSource.ON_DEVICE), CameraAccess.GRANTED, zone).text)
+        assertTrue(noteHeaderFor(note, true).label != note.text)
     }
 }

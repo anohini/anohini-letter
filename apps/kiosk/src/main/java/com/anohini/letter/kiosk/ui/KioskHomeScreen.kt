@@ -68,7 +68,7 @@ fun KioskHomeScreen(
     faceMenu: FaceMenu? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director)
+        HomeBackground.ROOM -> KioskRoomScreen(state, photos, cameraAccess, actions, faceMenu, director)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }

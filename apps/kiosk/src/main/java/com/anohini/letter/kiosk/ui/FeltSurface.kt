@@ -1,17 +1,22 @@
 package com.anohini.letter.kiosk.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,49 +35,24 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.anohini.letter.designsystem.AnohiniColors
-import com.anohini.letter.designsystem.ProcessingSource
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
 
-/**
- * Text face of the room UI (date, note, menu): rounded, medium weight.
- *
- * The owner chose Zen Maru Gothic (SIL OFL 1.1). Its font files go in
- * apps/kiosk/src/main/res/font (with the OFL text under src/main/assets/licenses); this
- * value then becomes `FontFamily(Font(R.font.zen_maru_gothic_medium, FontWeight.Medium), ...)`.
- * Until the files are there, the platform sans renders every room style.
- */
-internal val RoomFont: FontFamily = FontFamily.Default
-
-/** Type of the room UI, all on [RoomFont]. Sized for reading from across a living room. */
-internal object RoomType {
-    val date = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp)
-    val note = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 31.sp)
-    val noteTime = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
-    val menuItem = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 24.sp)
-    val menuSetting = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 21.sp)
-    val menuHint = TextStyle(fontFamily = RoomFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp)
-}
-
 /** The felt the room UI is cut from. */
 internal enum class Felt {
-    /** Warm ivory flocked felt: the note card and the menu panel. */
+    /** Warm ivory flocked felt: the note card, the pairing card, the menu panel, dialogs. */
     IVORY,
 
-    /** The same felt lifted towards raised paper: menu pills on the panel. */
+    /** The same felt lifted towards raised paper: pills on a felt panel. */
     IVORY_LIGHT,
 
-    /** Deep Indigo felt: the pose Ano is in. */
+    /** Deep Indigo felt: the pose Ano is in, a dialog's main button. */
     INDIGO
 }
 
@@ -86,6 +66,14 @@ private const val LIGHT_FELT_ALPHA = 0.45f
 
 /** Shadow tint: a soft Deep Indigo, never black, so the felt sits on the warm wall. */
 private const val FELT_SHADOW_ALPHA = 0.45f
+
+/** Pressed felt sinks in: its shadow shrinks to this share and it scales down a touch. */
+private const val PRESSED_ELEVATION_SHARE = 0.25f
+private const val PRESSED_SCALE = 0.98f
+private const val PRESS_MILLIS = 100
+
+/** A disabled felt button is faded to this alpha. */
+private const val DISABLED_ALPHA = 0.5f
 
 /**
  * Felt cut to a rounded shape with [cornerRadius]. With [openEnd] the end corners are
@@ -104,7 +92,9 @@ internal data class FeltShape(val cornerRadius: Dp, val openEnd: Boolean = false
  * A raised felt patch: soft drop shadow, the felt texture (mirrored tiles, so the tile
  * edges never show a seam), an optional dashed Warm Gold stitch inset from the edge, and
  * at night the same Deep Indigo veil as the room ([NightDim]), so it dims with her.
- * [onClick] makes the whole patch a button, with its ripple inside the felt.
+ *
+ * [onClick] makes the whole patch a button, with its ripple inside the felt; pressed, it
+ * sinks in (smaller shadow, slightly smaller). [enabled] false fades it and ignores taps.
  */
 @Composable
 internal fun FeltPatch(
@@ -114,18 +104,34 @@ internal fun FeltPatch(
     modifier: Modifier = Modifier,
     stitched: Boolean = false,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val brush = rememberFeltBrush(felt)
     val night = MaterialTheme.brand.isNight
     val shadowColor = AnohiniColors.DeepIndigo.copy(alpha = FELT_SHADOW_ALPHA)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val shownElevation by animateDpAsState(if (pressed) elevation * PRESSED_ELEVATION_SHARE else elevation, tween(PRESS_MILLIS), label = "feltElevation")
+    val scale by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, tween(PRESS_MILLIS), label = "feltScale")
     Box(
         modifier = modifier
-            .shadow(elevation, shape.shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else DISABLED_ALPHA
+            }
+            .shadow(shownElevation, shape.shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape.shape)
             .background(brush)
             .then(if (felt == Felt.IVORY_LIGHT) Modifier.background(AnohiniColors.PaperRaised.copy(alpha = LIGHT_FELT_ALPHA)) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = ripple(), enabled = enabled, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
             .drawWithContent {
                 drawContent()
                 if (stitched) drawStitch(shape)
@@ -153,16 +159,12 @@ private fun DrawScope.drawStitch(shape: FeltShape) {
         topLeft = Offset(inset, inset),
         size = Size(right - inset, size.height - 2 * inset),
         cornerRadius = CornerRadius((shape.cornerRadius.toPx() - inset).coerceAtLeast(0f)),
-        style = stitchStroke()
+        style = Stroke(width = STITCH_WIDTH.toPx(), cap = StrokeCap.Round, pathEffect = stitchDashes())
     )
 }
 
-private fun DrawScope.stitchStroke(): Stroke =
-    Stroke(
-        width = STITCH_WIDTH.toPx(),
-        cap = StrokeCap.Round,
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(STITCH_DASH.toPx(), STITCH_GAP.toPx()))
-    )
+private fun DrawScope.stitchDashes(): PathEffect =
+    PathEffect.dashPathEffect(floatArrayOf(STITCH_DASH.toPx(), STITCH_GAP.toPx()))
 
 /** A straight running stitch across the felt, between sections. */
 @Composable
@@ -174,28 +176,9 @@ internal fun StitchedDivider(modifier: Modifier = Modifier) {
             end = Offset(size.width, size.height / 2),
             strokeWidth = STITCH_WIDTH.toPx(),
             cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(STITCH_DASH.toPx(), STITCH_GAP.toPx()))
+            pathEffect = stitchDashes()
         )
     }
-}
-
-/** The bead's canvas; its body is about 72% of it (46 of 64 source pixels). */
-internal val BEAD_SIZE = 20.dp
-
-/** A sewn bead: gold for on-device work (the sun, at home), silver for the cloud (the moon). */
-@Composable
-internal fun Bead(gold: Boolean, contentDescription: String?, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(if (gold) R.drawable.felt_bead_gold else R.drawable.felt_bead_silver),
-        contentDescription = contentDescription,
-        modifier = modifier.size(BEAD_SIZE)
-    )
-}
-
-/** The route bead of a caption, described in words for accessibility. */
-@Composable
-internal fun RouteBead(source: ProcessingSource, modifier: Modifier = Modifier) {
-    Bead(gold = source == ProcessingSource.ON_DEVICE, contentDescription = beadDescription(source), modifier = modifier)
 }
 
 /** Text on ivory felt: always Deep Indigo, day and night (the felt itself never turns dark). */

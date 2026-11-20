@@ -11,14 +11,24 @@ const val DIGIT_ADVANCE = 360
 /** The colon's two knots sit on a narrower canvas. */
 const val COLON_ADVANCE = 160
 
-/**
- * The clock's glyph canvas is this share of the screen height on a phone; the stitched
- * digits themselves (cap height 384 of 480) come out a little smaller.
- */
-const val CLOCK_HEIGHT_FRACTION = 0.10f
+/** Transparent rows above the stitched digits in every glyph image (source pixels). */
+const val GLYPH_CAP_TOP = 48
 
-/** The whole clock never takes more than this share of the content width. */
-const val CLOCK_MAX_WIDTH_FRACTION = 0.8f
+/**
+ * Transparent columns before the body of a "0" (source pixels). The clock is shifted
+ * left by this much, so the stitched digits, not their canvases, line up with the date.
+ */
+const val GLYPH_LEFT_INSET = 30
+
+/**
+ * The clock's glyph canvas is this share of the screen height on a phone, at the
+ * top-left beside the menu button; the stitched digits themselves (cap height 384 of
+ * 480) come out a little smaller.
+ */
+const val CLOCK_HEIGHT_FRACTION = 0.08f
+
+/** The whole clock never takes more than this share of the width it is given. */
+const val CLOCK_MAX_WIDTH_FRACTION = 0.9f
 
 /**
  * One embroidered image of the room clock. Each is drawn as a whole canvas next to the
@@ -48,7 +58,7 @@ private val CLOCK_ADVANCE = 4 * DIGIT_ADVANCE + COLON_ADVANCE
 /**
  * Height of the glyph canvases (any unit, e.g. dp): [CLOCK_HEIGHT_FRACTION] of
  * [screenHeight], reduced when the clock would be wider than
- * [CLOCK_MAX_WIDTH_FRACTION] of [contentWidth].
+ * [CLOCK_MAX_WIDTH_FRACTION] of [contentWidth] (the width beside the menu button).
  */
 fun clockGlyphHeight(screenHeight: Float, contentWidth: Float): Float {
     val byHeight = screenHeight * CLOCK_HEIGHT_FRACTION

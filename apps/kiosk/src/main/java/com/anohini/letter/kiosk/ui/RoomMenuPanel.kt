@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -23,30 +24,31 @@ import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AnoState
 
-private val PANEL_CORNER = 28.dp
-private val PANEL_ELEVATION = 10.dp
-private val PANEL_PADDING_START = 22.dp
-private val PANEL_PADDING_END = 14.dp
-private val PANEL_PADDING_VERTICAL = 20.dp
+private val PANEL_CORNER = 32.dp
+private val PANEL_ELEVATION = 12.dp
+private val PANEL_PADDING_START = 24.dp
+private val PANEL_PADDING_END = 16.dp
+private val PANEL_PADDING_VERTICAL = 24.dp
 private val PILL_GAP = 8.dp
 private val PILL_ELEVATION = 2.dp
-private val POSE_PILL_MIN_HEIGHT = 52.dp
-private val SETTING_PILL_MIN_HEIGHT = 44.dp
-private val PILL_PADDING_HORIZONTAL = 20.dp
+private val POSE_PILL_MIN_HEIGHT = 56.dp
+private val PILL_PADDING_HORIZONTAL = 24.dp
 private val PILL_PADDING_VERTICAL = 8.dp
 
 /**
  * The room menu: a felt panel hanging from under the menu button, flush with the screen
  * edge. Ano's poses first (the pose she is in is the Deep Indigo pill with a gold bead; a
  * requested pose she has not reached yet carries a gold bead; one-shot poses say they play
- * once), then, under a stitched divider, the [settings] as smaller pills. Only as tall as
- * its content, up to [maxHeight]; it scrolls beyond that.
+ * once), then, under a stitched divider, the [settings] as smaller pills and, in debug
+ * builds, the read-only [debugStatus] line. Only as tall as its content, up to
+ * [maxHeight]; it scrolls beyond that.
  */
 @Composable
 internal fun RoomMenuPanel(
     ano: AnoState,
     onPose: (AnoPose) -> Unit,
     settings: List<MenuEntry>,
+    debugStatus: String?,
     maxHeight: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -68,6 +70,7 @@ internal fun RoomMenuPanel(
             }
             StitchedDivider(modifier = Modifier.padding(vertical = 8.dp))
             settings.forEach { entry -> SettingPill(entry) }
+            debugStatus?.let { DebugLine(it) }
         }
     }
 }
@@ -75,31 +78,38 @@ internal fun RoomMenuPanel(
 @Composable
 private fun PosePill(pose: AnoPose, mark: PoseMark, onClick: () -> Unit) {
     val current = mark == PoseMark.CURRENT
+    val state = poseStateDescription(mark)
     MenuPill(
         felt = if (current) Felt.INDIGO else Felt.IVORY_LIGHT,
         minHeight = POSE_PILL_MIN_HEIGHT,
         onClick = onClick,
-        modifier = Modifier.semantics { selected = current }
+        modifier = Modifier.semantics {
+            selected = current
+            if (state != null) stateDescription = state
+        }
     ) {
         Column(modifier = Modifier.weight(1f)) {
             PillText(pose.label, RoomType.menuItem, if (current) AnohiniColors.WarmIvory else FeltInk)
             if (!pose.holdable) {
-                PillText("Plays once", RoomType.menuHint, if (current) AnohiniColors.SoftSilver else FeltInkMuted)
+                PillText("Plays once", RoomType.menuSmall, if (current) AnohiniColors.SoftSilver else FeltInkMuted)
             }
         }
-        when (mark) {
-            PoseMark.CURRENT -> Bead(gold = true, contentDescription = null)
-            PoseMark.PENDING -> Bead(gold = true, contentDescription = "On her way")
-            PoseMark.NONE -> Unit
-        }
+        // Decorative: the pill's state description says what the bead means.
+        if (mark != PoseMark.NONE) Bead(gold = true, contentDescription = null)
     }
 }
 
 @Composable
 private fun SettingPill(entry: MenuEntry) {
-    MenuPill(felt = Felt.IVORY_LIGHT, minHeight = SETTING_PILL_MIN_HEIGHT, onClick = entry.onClick) {
+    MenuPill(felt = Felt.IVORY_LIGHT, minHeight = FELT_PILL_MIN_HEIGHT, onClick = entry.onClick) {
         PillText(entry.label, RoomType.menuSetting, FeltInk, Modifier.weight(1f))
     }
+}
+
+/** Debug builds: the last send decision and problems, read-only, at the foot of the menu. */
+@Composable
+private fun DebugLine(text: String) {
+    PillText(text, RoomType.menuSmall, FeltInkMuted, Modifier.padding(horizontal = PILL_PADDING_HORIZONTAL, vertical = 8.dp))
 }
 
 @Composable

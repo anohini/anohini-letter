@@ -29,4 +29,11 @@ class PoseMarkTest {
         director.request(AnoPose.NAP)
         assertEquals(mapOf(AnoPose.IDLE to PoseMark.CURRENT, AnoPose.NAP to PoseMark.PENDING), marks())
     }
+
+    @Test
+    fun `pills tell TalkBack the pose state`() {
+        assertEquals("Current pose", poseStateDescription(PoseMark.CURRENT))
+        assertEquals("On her way", poseStateDescription(PoseMark.PENDING))
+        assertEquals(null, poseStateDescription(PoseMark.NONE))
+    }
 }

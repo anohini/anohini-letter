@@ -57,8 +57,8 @@ class ClockGlyphsTest {
 
     @Test
     fun `a narrow screen limits the clock by its width`() {
-        val height = clockGlyphHeight(screenHeight = 918f, contentWidth = 300f)
+        val height = clockGlyphHeight(screenHeight = 918f, contentWidth = 200f)
         val width = height * clockAdvance(clockGlyphs(LocalTime.NOON)) / GLYPH_CANVAS_HEIGHT
-        assertEquals(300f * CLOCK_MAX_WIDTH_FRACTION, width, 0.01f)
+        assertEquals(200f * CLOCK_MAX_WIDTH_FRACTION, width, 0.01f)
     }
 }

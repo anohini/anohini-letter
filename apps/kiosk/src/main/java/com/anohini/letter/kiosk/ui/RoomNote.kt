@@ -37,9 +37,50 @@ fun roomNoteFor(latest: CaptionEntry?, cameraAccess: CameraAccess, zone: ZoneId 
 
 private fun calmNote(text: String) = RoomNote(text = text, timeLabel = null, source = null, calm = true)
 
-/** Accessibility text of the route bead, which replaces the worded badge in the room. */
-fun beadDescription(source: ProcessingSource): String =
-    when (source) {
-        ProcessingSource.ON_DEVICE -> "On-device"
-        ProcessingSource.IN_CLOUD -> "In the cloud"
+/** Shown in place of the note's time while a caption is written. */
+const val WRITING_A_NOTE = "Writing a note\u2026"
+
+/** The bead at the note card's top-right. */
+enum class NoteBead {
+    NONE,
+
+    /** Gold: the note was written on this device. */
+    ON_DEVICE,
+
+    /** Silver: the note was written in the cloud. */
+    IN_CLOUD,
+
+    /** Gold, gently pulsing: a note is being written now. */
+    WRITING
+}
+
+/** The note card's first line: a small label at the start and the bead at the end. */
+data class NoteHeader(val label: String?, val bead: NoteBead)
+
+/**
+ * While a caption is written the header says so (and the bead pulses); otherwise it shows
+ * the note's time and route. Only the header changes with the captioning flag, never
+ * the note text, and the card reserves the header line either way, so nothing moves.
+ */
+fun noteHeaderFor(note: RoomNote, isCaptioning: Boolean): NoteHeader =
+    if (isCaptioning) {
+        NoteHeader(label = WRITING_A_NOTE, bead = NoteBead.WRITING)
+    } else {
+        NoteHeader(label = note.timeLabel, bead = note.source.toNoteBead())
+    }
+
+private fun ProcessingSource?.toNoteBead(): NoteBead =
+    when (this) {
+        ProcessingSource.ON_DEVICE -> NoteBead.ON_DEVICE
+        ProcessingSource.IN_CLOUD -> NoteBead.IN_CLOUD
+        null -> NoteBead.NONE
+    }
+
+/** Accessibility text of the bead, which replaces the worded route badge in the room. */
+fun noteBeadDescription(bead: NoteBead): String? =
+    when (bead) {
+        NoteBead.ON_DEVICE -> "On-device"
+        NoteBead.IN_CLOUD -> "In the cloud"
+        NoteBead.WRITING -> "Writing a note"
+        NoteBead.NONE -> null
     }

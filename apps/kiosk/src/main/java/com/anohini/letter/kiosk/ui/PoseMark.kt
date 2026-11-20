@@ -19,3 +19,11 @@ fun poseMarkFor(pose: AnoPose, ano: AnoState): PoseMark =
         ano.isPending && pose == ano.target -> PoseMark.PENDING
         else -> PoseMark.NONE
     }
+
+/** What TalkBack says about a pose pill's state, after its label. */
+fun poseStateDescription(mark: PoseMark): String? =
+    when (mark) {
+        PoseMark.CURRENT -> "Current pose"
+        PoseMark.PENDING -> "On her way"
+        PoseMark.NONE -> null
+    }
