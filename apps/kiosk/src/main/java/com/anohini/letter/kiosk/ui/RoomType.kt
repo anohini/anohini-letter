@@ -35,9 +35,6 @@ internal object RoomType {
     /** Small labels: the note's time or "Writing a note...", card titles, hints. */
     val label = roomStyle(14.sp, 24.sp)
 
-    /** The note card's route word while it is text ("On device", "On cloud"). */
-    val routeWord = roomStyle(14.sp, 24.sp)
-
     /** Pose pills in the menu. */
     val menuItem = roomStyle(20.sp, 24.sp)
 

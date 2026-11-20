@@ -81,8 +81,10 @@ daughter-in-law the default carer.
 
 ## 4. Promises
 
-1. The person being looked after is in charge (Ano can be told to rest; Ano
-   leaves private scenes out).
+1. Not watched, but living together: Ano lives alongside the person rather
+   than watching her, and her privacy stays with her (Ano can be told to
+   rest; Ano leaves private scenes out). Owner, 2026-11-20: "in charge" was
+   too strong.
 2. The usual takes one line; only changes stand out.
 3. No worrying words. No medical, safety, mood, or facial-expression
    judgments; Ano describes what happened, softly ("seems to").
@@ -239,5 +241,5 @@ The 09:00 notice appears only briefly; it is not the climax.
    Kenichi's phone shows Ano's letter ("She looked at the photo Haruto sent
    for a while... the cat came to the veranda again.").
 5. Kenichi calls: "The cat came again?" The conversation starts.
-6. Teruko is in charge: she tells Ano to rest during the Obon visit.
+6. Teruko's privacy stays hers: she tells Ano to rest during the Obon visit.
 7. Close: how the hybrid design works; "Words, not video."

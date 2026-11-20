@@ -54,13 +54,6 @@ class RoomNoteTest {
     }
 
     @Test
-    fun `the stitched route word names where the note was written`() {
-        assertEquals("On device", routeWordText(NoteRoute.ON_DEVICE))
-        assertEquals("On cloud", routeWordText(NoteRoute.CLOUD))
-        assertNull(routeWordText(NoteRoute.NONE))
-    }
-
-    @Test
     fun `TalkBack hears where the note was written`() {
         assertEquals("Written on this device", routeWordDescription(NoteRoute.ON_DEVICE))
         assertEquals("Written in the cloud", routeWordDescription(NoteRoute.CLOUD))

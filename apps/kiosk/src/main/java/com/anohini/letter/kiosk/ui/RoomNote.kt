@@ -77,14 +77,6 @@ private fun ProcessingSource?.toNoteRoute(): NoteRoute =
         null -> NoteRoute.NONE
     }
 
-/** The embroidered route word. */
-fun routeWordText(route: NoteRoute): String? =
-    when (route) {
-        NoteRoute.ON_DEVICE -> "On device"
-        NoteRoute.CLOUD -> "On cloud"
-        NoteRoute.NONE -> null
-    }
-
 /** What TalkBack says for the route word. */
 fun routeWordDescription(route: NoteRoute): String? =
     when (route) {
