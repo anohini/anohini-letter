@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -68,9 +67,9 @@ private const val MENU_PANEL_START_SCALE = 0.8f
 private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
 
 /**
- * Ano's room: her video ([AnoRoomVideo]) with the wall around it, and everything else on
- * the wall where it never covers her ([roomInfoArea]: above her head, or beside her when
- * the screen lies sideways): the embroidered clock and date at the top-left, the felt
+ * Ano's room (portrait only): her video ([AnoRoomVideo]) with the wall above it, and
+ * everything else on that wall, above her head (down to
+ * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock and date at the top-left, the felt
  * menu button at the top-right (flush with the clock), the pairing code when needed, and
  * the latest caption as a felt note with the family's current photo dropped on it.
  *
@@ -100,9 +99,17 @@ internal fun KioskRoomScreen(
             .background(ROOM_WALL_COLOR)
             .then(debugTapModifier(actions.onDebugCapture))
     ) {
-        val area = roomInfoArea(maxWidth.value, maxHeight.value, roomVideoFrame(maxWidth.value, maxHeight.value))
+        val infoMaxBottom = roomVideoFrame(maxWidth.value, maxHeight.value).infoMaxBottom.dp
         AnoRoomVideo(director = director, modifier = Modifier.fillMaxSize())
-        RoomInfo(state = state, photos = photos, cameraAccess = cameraAccess, actions = actions, area = area, screenHeight = maxHeight.value)
+        RoomInfo(
+            state = state,
+            photos = photos,
+            cameraAccess = cameraAccess,
+            actions = actions,
+            infoMaxBottom = infoMaxBottom,
+            screenWidth = maxWidth,
+            screenHeight = maxHeight
+        )
         FeltMenuButton(
             onClick = { menuOpen = true },
             onClickLabel = "Open Ano's motions and settings",
@@ -134,17 +141,17 @@ private fun RoomInfo(
     photos: List<HomePhoto>,
     cameraAccess: CameraAccess,
     actions: KioskActions,
-    area: RoomInfoArea,
-    screenHeight: Float
+    infoMaxBottom: Dp,
+    screenWidth: Dp,
+    screenHeight: Dp
 ) {
-    // Above Ano the clock shares the top row with the menu button; beside her it has the wall to itself.
-    val besideButton = if (area.beside) 0.dp else FELT_MENU_BUTTON_SIZE + CLOCK_BUTTON_GAP
-    val clockWidth = area.width - 2 * ROOM_OUTER_PADDING.value - besideButton.value
+    // The clock shares the top row with the menu button.
+    val besideButton = FELT_MENU_BUTTON_SIZE + CLOCK_BUTTON_GAP
+    val clockWidth = screenWidth - ROOM_OUTER_PADDING * 2 - besideButton
     Column(
         modifier = Modifier
-            .offset(x = area.left.dp)
-            .width(area.width.dp)
-            .heightIn(max = area.maxBottom.dp)
+            .fillMaxWidth()
+            .heightIn(max = infoMaxBottom)
             // Below the status bar and any display cutout; the wall behind stays edge to edge.
             .windowInsetsPadding(topContentInsets())
             .padding(ROOM_OUTER_PADDING),
@@ -152,7 +159,7 @@ private fun RoomInfo(
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             FeltClockBlock(
-                glyphHeight = clockGlyphHeight(screenHeight, clockWidth).dp,
+                glyphHeight = clockGlyphHeight(screenHeight.value, clockWidth.value).dp,
                 topAlignTo = FELT_MENU_BUTTON_BODY_TOP,
                 modifier = Modifier.weight(1f)
             )
@@ -174,7 +181,7 @@ private fun RoomInfo(
                 )
             }
         }
-        NoteWithPrint(state, photos, cameraAccess, limitBottom = area.maxBottom.dp)
+        NoteWithPrint(state, photos, cameraAccess, limitBottom = infoMaxBottom)
     }
 }
 

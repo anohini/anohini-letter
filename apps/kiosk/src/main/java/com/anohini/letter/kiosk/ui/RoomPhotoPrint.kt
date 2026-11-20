@@ -19,6 +19,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -63,7 +64,7 @@ private val PRINT_PAPER = Color.White
  * The family's current photo as a small printed photo dropped on the note card: white
  * border, tilted a few degrees (stable per photo), soft shadow. A new photo drops in
  * (scale 1.04 to 1 with a fade). Nothing when there are no photos. Dimmed at night like
- * the room. It is drawn over the card, never part of its layout.
+ * the room (border included). It is drawn over the card, never part of its layout.
  */
 @Composable
 internal fun RoomPhotoPrint(photo: HomePhoto?, cardWidth: Dp, maxHeight: Dp, modifier: Modifier = Modifier) {
@@ -88,17 +89,22 @@ private fun PrintOf(photo: HomePhoto, cardWidth: Dp, maxHeight: Dp) {
     val size = printSize(cardWidth.value, aspect, PRINT_BORDER.value, maxHeight.value) ?: return
     val bitmap = rememberPrintBitmap(photo) ?: return
     val shadowColor = AnohiniColors.DeepIndigo.copy(alpha = PRINT_SHADOW_ALPHA)
+    val night = MaterialTheme.brand.isNight
     Box(
         modifier = Modifier
             .size(size.width.dp, size.height.dp)
             .rotate(printTiltDegrees(photo.id))
             .shadow(PRINT_ELEVATION, RectangleShape, ambientColor = shadowColor, spotColor = shadowColor)
             .background(PRINT_PAPER)
+            // At night the whole print, border included, dims with the room.
+            .drawWithContent {
+                drawContent()
+                if (night) drawRect(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA))
+            }
             .padding(PRINT_BORDER)
     ) {
         // Family photos are shown, never described: they are personal, not interface.
         Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        if (MaterialTheme.brand.isNight) NightDim()
     }
 }
 

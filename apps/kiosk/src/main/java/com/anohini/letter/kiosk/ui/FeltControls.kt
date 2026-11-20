@@ -2,6 +2,7 @@ package com.anohini.letter.kiosk.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
 
 /** Minimum height of any felt button: at least the 48 dp touch target. */
@@ -78,6 +81,9 @@ private const val CORD_TWIST_ALPHA = 0.22f
 internal val FELT_MENU_BUTTON_SIZE = 60.dp
 internal val FELT_MENU_BUTTON_BODY_TOP = FELT_MENU_BUTTON_SIZE * 19 / 256
 
+/** The felt body's share of the button image (218 of 256 source pixels). */
+private const val BUTTON_BODY_SHARE = 218f / 256f
+
 /** Ripple stays on the felt button's body, not its shadow. */
 private val BUTTON_RIPPLE_SHAPE = RoundedCornerShape(16.dp)
 
@@ -96,8 +102,18 @@ internal fun FeltMenuButton(onClick: () -> Unit, onClickLabel: String, descripti
         contentAlignment = Alignment.Center
     ) {
         Image(painter = painterResource(R.drawable.felt_button), contentDescription = null, modifier = Modifier.fillMaxSize())
+        val night = MaterialTheme.brand.isNight
         Canvas(modifier = Modifier.fillMaxSize()) {
             listOf(-1, 0, 1).forEach { row -> drawCord(centerY = center.y + row * CORD_GAP.toPx()) }
+        }
+        // At night the button dims with the room (the veil stays on its felt body).
+        if (night) {
+            Box(
+                modifier = Modifier
+                    .size(FELT_MENU_BUTTON_SIZE * BUTTON_BODY_SHARE)
+                    .clip(BUTTON_RIPPLE_SHAPE)
+                    .background(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA))
+            )
         }
     }
 }

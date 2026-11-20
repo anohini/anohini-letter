@@ -12,15 +12,12 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- Lock Task (screen pinning) is the kiosk mechanism. No Device Owner.
-             Follows the device orientation (and the user's rotation lock): portrait
-             for a phone on a stand, landscape for a larger tablet. Rotation recreates
-             the activity on purpose: the ViewModel survives, the camera is rebound
-             for the new display rotation, and the layout is chosen from the screen shape. -->
+             Portrait only (docs/decisions.md): Ano's room is a portrait video. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:lockTaskMode="if_whitelisted"
-            android:screenOrientation="fullUser">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
