@@ -175,11 +175,7 @@ private fun LayoutHeader(
 @Composable
 internal fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess, maxLines: Int = Int.MAX_VALUE) {
     when {
-        cameraAccess == CameraAccess.DENIED -> CalmNote(
-            "Camera access is off, so no notes are being written. " +
-                "It can be turned on in Settings whenever you are ready.",
-            maxLines
-        )
+        cameraAccess == CameraAccess.DENIED -> CalmNote(CAMERA_OFF_NOTE, maxLines)
         latest != null -> CaptionRow(
             timeLabel = Instant.ofEpochMilli(latest.capturedAtMillis)
                 .atZone(ZoneId.systemDefault())
@@ -188,7 +184,7 @@ internal fun CaptionArea(latest: CaptionEntry?, cameraAccess: CameraAccess, maxL
             source = latest.source.toProcessingSource(),
             maxLines = maxLines
         )
-        else -> CalmNote("The first note of the day will appear here.", maxLines)
+        else -> CalmNote(FIRST_NOTE_OF_THE_DAY, maxLines)
     }
 }
 
@@ -222,7 +218,7 @@ internal fun DebugStatus(
     )
 }
 
-private fun CaptionSource.toProcessingSource(): ProcessingSource =
+internal fun CaptionSource.toProcessingSource(): ProcessingSource =
     when (this) {
         CaptionSource.ON_DEVICE -> ProcessingSource.ON_DEVICE
         CaptionSource.IN_CLOUD -> ProcessingSource.IN_CLOUD
