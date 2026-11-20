@@ -183,16 +183,22 @@ Should (if time allows): "Ano told your family" on the frame; renaming Ano;
 **Ano's illustration** (below).
 Later: questions to Ano.
 
-### Ano's illustration (proposal, 2026-11-20)
+### Ano's illustration (agreed with the owner, 2026-11-20)
 
 Each daily letter may carry one small hand-drawn picture that Ano "drew" of
 the day: Teruko resting on the sofa, coming back from the field. Words stay
 the letter; the picture only warms it.
 
-- **Drawn from words, never from the camera.** The on-device model picks one
-  scene line from the finished letter ("Teruko resting on the sofa with
-  tea"). Only that line goes to the cloud image model, together with
+- **Drawn from words, never from the camera.** The on-device model reads the
+  finished letter and writes the scene as structured output (place, what
+  Teruko is doing, up to three objects, time of day; for example sofa /
+  resting with tea / cup, cushion / afternoon). The app checks it (no bath,
+  dressing or bedroom; otherwise no picture) and builds the image prompt
+  from a fixed template: the house style, the calm-expression rule, and the
+  scene. Only that prompt goes to the cloud image model, together with
   Teruko's illustrated character. No camera image is used or sent.
+  Why the template: the style and the promises stay the same every day, and
+  the small on-device model only has to describe the scene.
 - **Cloud, shown as cloud.** On-device models produce text only, so the
   picture is generated in the cloud and carries the silver route badge.
 - **Likeness without photos.** Once, with Teruko's consent, the family
