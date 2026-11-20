@@ -27,6 +27,11 @@ settled; raise a question with the owner before changing any of them.
   uppercase with wide letter spacing (`SectionLabel`); body text never is.
   Why: a geometric sans matches the wordmark's thin lines and wide letters
   without retyping the wordmark itself (the logo is always the vector asset).
+  Kiosk room text uses **Zen Maru Gothic** (SIL OFL 1.1, owner 2026-11-20)
+  for its rounded, hand-made feel: the date, the card, the menu, the pairing
+  card and dialogs (Medium and Bold, bundled in `apps/kiosk`). The clock uses
+  embroidered digit images, not a font. The family app keeps Jost/platform
+  sans for now.
 - **Kiosk night theme 19:00-06:00 on Deep Indigo** (owner, 2026-11-18).
   From 19:00 to 06:00 local time the kiosk switches to a Deep Indigo ground
   with Warm Ivory text, Soft Silver secondary text, indigo scrims, and

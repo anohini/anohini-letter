@@ -76,6 +76,18 @@ function (handles the window crossing midnight; start == end turns night off).
   timeline day labels ("TODAY"), card titles ("THIS WEEK"), the time on a
   caption, the kiosk's "PAIR A FAMILY PHONE". Never body text or captions.
   Status lines such as "Writing a note" stay in sentence case.
+- **Zen Maru Gothic** (rounded, SIL OFL 1.1, The Zen Maru Gothic Project
+  Authors) for the kiosk's felt room UI: the date, the room card, the menu,
+  the pairing card and dialogs. Medium for body text, greetings and small
+  labels; Bold for the card's main line, pills, titles, the date and the
+  pairing code. Files: `apps/kiosk/src/main/res/font/zen_maru_gothic_medium.ttf`
+  and `zen_maru_gothic_bold.ttf` (unmodified, with Japanese glyphs, about
+  3.8 MB each), license at `apps/kiosk/src/main/assets/licenses/zen-maru-gothic-OFL.txt`.
+  Every room style comes from one small scale, `RoomType` (`RoomType.kt`);
+  the face is the single `RoomFont` value there. The family app keeps
+  Jost/platform sans for now.
+- **The kiosk clock is not type**: HH:mm is composed from embroidered digit
+  images (fixed advance, narrower colon) in `apps/kiosk/src/main/res/drawable-nodpi`.
 - Never type the ANOHINI wordmark in any font; use the vector assets.
 
 Two scales:
