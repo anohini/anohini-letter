@@ -232,8 +232,9 @@ settled; raise a question with the owner before changing any of them.
   `anohini-square-indigo.png` launcher icon). Ano leans on the window sill,
   chin on her hand, sleepy half-closed eyes, an envelope on the sill. Android
   uses a round window (adaptive icon with a monochrome layer); iOS uses a
-  rounded-square window. Home (kiosk) has a Deep Indigo felt frame, Family a
-  Warm Ivory one, so the two apps differ when both are installed. Art lives
+  rounded-square window. Home (kiosk) shows Ano chin on hand in a Warm Gold
+  felt frame; Family shows Ano handing a letter in a Soft Silver one (gold =
+  on the device, silver = through the cloud, as in the route badge). Art lives
   in `anohini-docs/images/ano/icon-1/`.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
