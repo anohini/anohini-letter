@@ -68,7 +68,7 @@ fun KioskHomeScreen(
     faceMenu: FaceMenu? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, screenshotOnlyPhotos(photos), cameraAccess, actions, faceMenu, director)
+        HomeBackground.ROOM -> KioskRoomScreen(state, photos, cameraAccess, actions, faceMenu, director)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }
@@ -223,13 +223,3 @@ internal fun CaptionSource.toProcessingSource(): ProcessingSource =
         CaptionSource.ON_DEVICE -> ProcessingSource.ON_DEVICE
         CaptionSource.IN_CLOUD -> ProcessingSource.IN_CLOUD
     }
-
-// SCREENSHOT-ONLY temporary patch: never commit.
-@Composable
-private fun screenshotOnlyPhotos(real: List<HomePhoto>): List<HomePhoto> {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    return androidx.compose.runtime.remember {
-        val id = ctx.resources.getIdentifier("placeholder_print", "raw", ctx.packageName)
-        if (id == 0) real else listOf(HomePhoto("placeholder-1", ctx.resources.openRawResource(id).readBytes(), 724, 542, 0L))
-    }
-}
