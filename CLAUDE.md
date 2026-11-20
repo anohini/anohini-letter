@@ -27,7 +27,7 @@ the family reads a text timeline and sends photos back to the home frame.
 
 | Path | What |
 | --- | --- |
-| `apps/kiosk` | Home terminal app (`com.anohini.letter.kiosk`, label "Anohini Letter Home") |
+| `apps/kiosk` | Home terminal app (`com.anohini.letter.kiosk`, label "LetterHome") |
 | `apps/family` | Family app (`com.anohini.letter.family`, label "Anohini Letter") |
 | `apps/verify` | Minimal verification app (`com.anohini.letter.verify`, label "Anohini Letter Verify") - proves on-device captioning; not a product app |
 | `shared/designsystem` | Material 3 theme on Anohini brand tokens + shared components |

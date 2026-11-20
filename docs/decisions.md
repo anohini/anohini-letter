@@ -195,8 +195,8 @@ settled; raise a question with the owner before changing any of them.
   incremental** - only media added since the last scan timestamp
   (decided 2026-11-16).
 - **App names/labels**: family = "Anohini Letter", kiosk =
-  "Anohini Letter Home" ("Home", not "Kiosk" - confirmed 2026-11-16),
-  verify = "Anohini Letter Verify". Package names:
+  "LetterHome" (changed 2026-11-20 from "Anohini Letter Home", which the
+  launcher truncated; "Home", not "Kiosk" - confirmed 2026-11-16), verify = "Anohini Letter Verify". Package names:
   `com.anohini.letter.family`, `com.anohini.letter.kiosk`,
   `com.anohini.letter.verify` (all under the Anohini namespace; an early
   `com.haptlab.*` package for the verification app was renamed).
