@@ -179,8 +179,31 @@ side, and carries things in both directions. Every arrow below is concrete.
    morning, I can see when Ano is looking, and one press makes Ano rest for a
    while.
 
-Should (if time allows): "Ano told your family" on the frame; renaming Ano.
+Should (if time allows): "Ano told your family" on the frame; renaming Ano;
+**Ano's illustration** (below).
 Later: questions to Ano.
+
+### Ano's illustration (proposal, 2026-11-20)
+
+Each daily letter may carry one small hand-drawn picture that Ano "drew" of
+the day: Teruko resting on the sofa, coming back from the field. Words stay
+the letter; the picture only warms it.
+
+- **Drawn from words, never from the camera.** The on-device model picks one
+  scene line from the finished letter ("Teruko resting on the sofa with
+  tea"). Only that line goes to the cloud image model, together with
+  Teruko's illustrated character. No camera image is used or sent.
+- **Cloud, shown as cloud.** On-device models produce text only, so the
+  picture is generated in the cloud and carries the silver route badge.
+- **Likeness without photos.** Once, with Teruko's consent, the family
+  creates her illustrated character from one photo; the family confirms it.
+  Daily pictures use the character, never the photo again.
+- **Same promises.** Calm, content expressions only; no mood, health or
+  tiredness drawn; only scenes the letter mentions; never bath, dressing or
+  bedroom.
+- **Style.** A warm picture-diary drawing: thin hand-drawn ink line, soft
+  marker colouring, round face with dot eyes and pink cheeks, plenty of
+  white paper. Original to Anohini; no living artist's style is copied.
 
 Dropped from the earlier draft: the "I'm fine" button (Teruko does nothing;
 her morning movement already says it) and a separate "is it working"
