@@ -75,4 +75,13 @@ class SettingsEntriesTest {
         entries.last().onClick()
         assertEquals(1, shownMessages)
     }
+
+    @Test
+    fun `debug builds can play the photo composite test, last`() {
+        var tested = 0
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugPhotoComposite = { tested++ }), null) {}
+        assertEquals("Test photo composite", entries.last().label)
+        entries.last().onClick()
+        assertEquals(1, tested)
+    }
 }

@@ -45,7 +45,9 @@ data class KioskActions(
     val onDebugCapture: (() -> Unit)?,
     val onShowBackground: (HomeBackground) -> Unit,
     /** Debug builds only: shows a sample family message on the room card. */
-    val onDebugFamilyMessage: (() -> Unit)? = null
+    val onDebugFamilyMessage: (() -> Unit)? = null,
+    /** Debug builds only: plays the photo composite test (test pattern on the r16 clips). */
+    val onDebugPhotoComposite: (() -> Unit)? = null
 )
 
 /**

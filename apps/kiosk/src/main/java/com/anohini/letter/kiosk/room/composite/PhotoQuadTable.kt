@@ -1,0 +1,88 @@
+package com.anohini.letter.kiosk.room.composite
+
+/** The photo fades in (and out) over this many frames where a run of quads starts (ends) mid-clip. */
+const val FADE_FRAMES = 8
+
+/**
+ * The grey picture area in one frame. [keyRgb] is its colour (0xRRGGBB, the median of
+ * the grey). When [keyed] is false the print is dissolving in or out and its picture is
+ * not grey yet: draw by the quad alone, without the key.
+ */
+data class QuadFrame(val quad: Quad, val confidence: Float, val keyRgb: Int, val keyed: Boolean)
+
+/**
+ * Per-clip, per-frame picture quads, as tracked offline by
+ * apps/kiosk/scripts/track-photo-quads.py. A null frame has no picture area in view.
+ */
+class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
+
+    fun frameCount(clip: String): Int = clips[clip]?.size ?: 0
+
+    fun frame(clip: String, index: Int): QuadFrame? = clips[clip]?.getOrNull(index)
+
+    /**
+     * How much of the photo shows in frame [index] of [clip]: 0 without a quad, rising
+     * over [FADE_FRAMES] frames where a run of quads starts mid-clip, falling over the
+     * last [FADE_FRAMES] where it ends mid-clip, 1 otherwise. A run touching the clip's
+     * start or end continues from (or into) the neighbouring clip, so it does not fade.
+     */
+    fun fadeAt(clip: String, index: Int): Float {
+        val frames = clips[clip] ?: return 0f
+        if (frames.getOrNull(index) == null) return 0f
+        var start = index
+        while (start > 0 && frames[start - 1] != null) start--
+        var end = index
+        while (end < frames.lastIndex && frames[end + 1] != null) end++
+        val fadeIn = if (start == 0) 1f else (index - start + 1).toFloat() / FADE_FRAMES
+        val fadeOut = if (end == frames.lastIndex) 1f else (end - index + 1).toFloat() / FADE_FRAMES
+        return minOf(fadeIn, fadeOut, 1f)
+    }
+}
+
+private const val HEADER = "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed"
+private const val COLUMNS = 15
+
+/**
+ * Parses the CSV written by track-photo-quads.py. Lines starting with `#` are comments.
+ * Frames of a clip must be listed in order from 0. Throws [IllegalArgumentException]
+ * (with the line number) on anything malformed.
+ */
+fun parsePhotoQuads(text: String): PhotoQuadTable {
+    val lines = text.lineSequence()
+        .withIndex()
+        .filter { (_, line) -> line.isNotBlank() && !line.trimStart().startsWith("#") }
+        .toList()
+    require(lines.firstOrNull()?.value?.trim() == HEADER) { "Photo quads: missing header '$HEADER'" }
+    val clips = linkedMapOf<String, List<QuadFrame?>>()
+    lines.drop(1).forEach { (lineIndex, line) ->
+        val lineNumber = lineIndex + 1
+        val fields = line.split(',').map { it.trim() }
+        require(fields.size == COLUMNS) { "Photo quads line $lineNumber: expected $COLUMNS columns, got ${fields.size}" }
+        val clip = fields[0]
+        val frame = fields[1].toIntOrNull()
+        val known = clips[clip].orEmpty()
+        require(clip.isNotEmpty() && frame == known.size) { "Photo quads line $lineNumber: frame $frame of '$clip' out of order" }
+        clips[clip] = known + parseFrame(fields, lineNumber)
+    }
+    return PhotoQuadTable(clips.toMap())
+}
+
+private fun parseFrame(fields: List<String>, lineNumber: Int): QuadFrame? {
+    if (fields[3].isEmpty()) return null
+    fun number(index: Int): Double =
+        fields[index].toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: throw IllegalArgumentException("Photo quads line $lineNumber: column ${index + 1} is not a number")
+    fun channel(index: Int): Int =
+        fields[index].toIntOrNull()?.takeIf { it in 0..255 }
+            ?: throw IllegalArgumentException("Photo quads line $lineNumber: column ${index + 1} is not a colour channel")
+    val confidence = number(2).toFloat()
+    require(confidence in 0f..1f) { "Photo quads line $lineNumber: confidence out of range" }
+    val corners = (0 until 4).map { Point(number(3 + it * 2), number(4 + it * 2)) }
+    val key = (channel(11) shl 16) or (channel(12) shl 8) or channel(13)
+    val keyed = when (fields[14]) {
+        "1" -> true
+        "0" -> false
+        else -> throw IllegalArgumentException("Photo quads line $lineNumber: keyed must be 0 or 1")
+    }
+    return QuadFrame(Quad(corners[0], corners[1], corners[2], corners[3]), confidence, key, keyed)
+}

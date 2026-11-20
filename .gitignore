@@ -16,3 +16,4 @@ google-services.json
 firebase/node_modules/
 *-debug.log
 firebase/.firebase/
+__pycache__/

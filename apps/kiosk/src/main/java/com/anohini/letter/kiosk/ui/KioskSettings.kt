@@ -8,8 +8,8 @@ data class MenuEntry(val label: String, val onClick: () -> Unit)
 
 /**
  * The settings for the person setting up the terminal, in menu order: the background
- * toggle, pairing, face items (when face names are on), and "Caption now" and "Show a
- * family message" (debug only).
+ * toggle, pairing, face items (when face names are on), and "Caption now", "Show a
+ * family message" and "Test photo composite" (debug only).
  * Face items call [openFaceDialog]; the caller hosts the dialog and closes its own menu.
  */
 fun settingsEntries(
@@ -22,7 +22,8 @@ fun settingsEntries(
     MenuEntry("Pair another phone", actions.onPairAnotherPhone)
 ) + faceEntries(faceMenu, openFaceDialog) + listOfNotNull(
     actions.onDebugCapture?.let { MenuEntry("Caption now", it) },
-    actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) }
+    actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) },
+    actions.onDebugPhotoComposite?.let { MenuEntry("Test photo composite", it) }
 )
 
 private fun backgroundToggle(background: HomeBackground, show: (HomeBackground) -> Unit): MenuEntry =

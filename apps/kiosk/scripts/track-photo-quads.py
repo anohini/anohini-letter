@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""Tracks the flat grey picture area of a print (or frame) through Ano's clips.
+
+For every frame of each clip, finds the near-grey picture area, fits a quadrilateral to
+it and writes one CSV row per frame: the 4 corners (video pixels, origin top-left,
+pixel centres, order TL, TR, BR, BL), a confidence, and the key colour (median of the
+grey pixels). Frames without a usable grey area get empty corner fields.
+
+The clips are read as imported into the app (already cropped and re-encoded by
+import-ano-clips.sh), so the quads match exactly what the device decodes.
+
+Method, per frame:
+  1. Key: pixels within GREY_TOLERANCE of the target grey on every channel and with a
+     channel spread (max - min) of at most SPREAD_TOLERANCE, in the lower half only.
+  2. The largest 4-connected component of keyed pixels.
+  3. Its convex hull, the minimum-area enclosing rotated rectangle, then each side is
+     refitted to the component's boundary pixels near it (so perspective is followed)
+     and adjacent sides are intersected into 4 corners.
+  4. Too little grey (MIN_AREA) or a poor fill of the quad (MIN_FILL): no quad.
+  5. Grey touching the bottom edge of the video (the print slides out of view): the
+     bottom corners are placed along the side edges at the height-to-width ratio of the
+     nearest unclipped frame, so the picture slides out instead of being squashed.
+Then, per clip: corner order is kept continuous from frame to frame (starting from the
+most confident frame); gaps of up to MAX_GAP frames are interpolated and runs shorter
+than MIN_RUN dropped; corners are smoothed with a small centred filter inside each run
+of visible frames, to remove jitter. Finally, the clips cross-dissolve the print in and
+out (its picture is not grey yet, so it cannot be keyed): up to DISSOLVE_FRAMES frames
+before a run that starts mid-clip, and after one that ends mid-clip without sliding off
+the bottom edge, get keyed = 0 and a quad from a looser key near the run's first / last
+quad (or that quad itself when the looser key finds nothing clean). The app draws those
+frames by the quad alone (no key) while it fades the photo in or out.
+
+Requires Python 3 with Pillow (no numpy) and ffmpeg on PATH.
+
+Usage:
+  apps/kiosk/scripts/track-photo-quads.py OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]
+The clip name in the CSV is the file name without extension (the raw resource name).
+"""
+
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from collections import deque
+
+from PIL import Image, ImageChops
+
+GREY = 127
+# Wide in brightness: the clips cross-dissolve the print in and out (grey about 157) and
+# the picture darkens to about 90 as she tilts it away. Saturation stays low throughout.
+GREY_TOLERANCE = 46
+SPREAD_TOLERANCE = 16
+MIN_AREA = 600
+MIN_FILL = 0.6
+SIDE_BAND_PX = 6.0
+SIDE_REFIT_PX = 2.0
+SMOOTH_WEIGHTS = (1, 2, 3, 2, 1)
+MAX_GAP = 3
+MIN_RUN = 4
+DISSOLVE_FRAMES = 6
+UNKEYED_CONFIDENCE = 0.3
+# Dissolving print: a looser key (the picture is a blend of grey and what was there),
+# searched only near the run's first (last) quad, and kept only if it is clean.
+DISSOLVE_GREY_TOLERANCE = 80
+DISSOLVE_SPREAD_TOLERANCE = 26
+DISSOLVE_SEARCH_MARGIN = 60
+DISSOLVE_MIN_FILL = 0.85
+DISSOLVE_MIN_AREA_RATIO = 0.4
+
+
+def extract_frames(clip, directory):
+    pattern = os.path.join(directory, "f%04d.png")
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", clip, "-vsync", "0", pattern],
+        check=True,
+    )
+    return sorted(os.path.join(directory, name) for name in os.listdir(directory) if name.endswith(".png"))
+
+
+def grey_mask(image, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE):
+    """L-mode mask (255 = near grey) of the lower half of [image]; returns (mask, top offset)."""
+    width, height = image.size
+    top = height // 2
+    lower = image.crop((0, top, width, height)).convert("RGB")
+    r, g, b = lower.split()
+    grey = Image.new("L", lower.size, GREY)
+    far = ImageChops.lighter(
+        ImageChops.lighter(ImageChops.difference(r, grey), ImageChops.difference(g, grey)),
+        ImageChops.difference(b, grey),
+    )
+    spread = ImageChops.difference(ImageChops.lighter(ImageChops.lighter(r, g), b), ImageChops.darker(ImageChops.darker(r, g), b))
+    near = far.point(lambda v: 255 if v <= tolerance else 0)
+    flat = spread.point(lambda v: 255 if v <= spread_tolerance else 0)
+    return ImageChops.multiply(near, flat), top
+
+
+def largest_component(mask):
+    width, height = mask.size
+    data = bytearray(mask.tobytes())
+    best = []
+    for start in range(len(data)):
+        if data[start] != 255:
+            continue
+        data[start] = 1
+        component = []
+        queue = deque([start])
+        while queue:
+            index = queue.popleft()
+            component.append(index)
+            x = index % width
+            for neighbour, ok in (
+                (index - 1, x > 0),
+                (index + 1, x < width - 1),
+                (index - width, index >= width),
+                (index + width, index + width < len(data)),
+            ):
+                if ok and data[neighbour] == 255:
+                    data[neighbour] = 1
+                    queue.append(neighbour)
+        if len(component) > len(best):
+            best = component
+    return best
+
+
+def boundary_points(component, width):
+    members = set(component)
+    points = []
+    for index in component:
+        x = index % width
+        neighbours = (index - 1 if x > 0 else -1, index + 1 if x < width - 1 else -1, index - width, index + width)
+        if any(n not in members for n in neighbours):
+            points.append((x, index // width))
+    return points
+
+
+def convex_hull(points):
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def min_area_rect(hull):
+    """Corners of the minimum-area rectangle enclosing [hull] (rotating calipers over hull edges)."""
+    best = None
+    for i in range(len(hull)):
+        x0, y0 = hull[i]
+        x1, y1 = hull[(i + 1) % len(hull)]
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length == 0:
+            continue
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        us = [p[0] * ux + p[1] * uy for p in hull]
+        vs = [-p[0] * uy + p[1] * ux for p in hull]
+        area = (max(us) - min(us)) * (max(vs) - min(vs))
+        if best is None or area < best[0]:
+            best = (area, ux, uy, min(us), max(us), min(vs), max(vs))
+    _, ux, uy, u0, u1, v0, v1 = best
+
+    def point(u, v):
+        return (u * ux - v * uy, u * uy + v * ux)
+
+    return [point(u0, v0), point(u1, v0), point(u1, v1), point(u0, v1)]
+
+
+def fit_line(points):
+    """Total least squares line through [points]: (point on line, unit direction)."""
+    n = len(points)
+    mx = sum(p[0] for p in points) / n
+    my = sum(p[1] for p in points) / n
+    sxx = sum((p[0] - mx) ** 2 for p in points)
+    syy = sum((p[1] - my) ** 2 for p in points)
+    sxy = sum((p[0] - mx) * (p[1] - my) for p in points)
+    angle = 0.5 * math.atan2(2 * sxy, sxx - syy)
+    return (mx, my), (math.cos(angle), math.sin(angle))
+
+
+def distance_to_line(p, line):
+    (px, py), (dx, dy) = line
+    return abs((p[0] - px) * dy - (p[1] - py) * dx)
+
+
+def intersect(a, b):
+    (ax, ay), (adx, ady) = a
+    (bx, by), (bdx, bdy) = b
+    det = adx * bdy - ady * bdx
+    if abs(det) < 1e-9:
+        return None
+    t = ((bx - ax) * bdy - (by - ay) * bdx) / det
+    return (ax + t * adx, ay + t * ady)
+
+
+def refine_quad(rect, boundary):
+    """Refits each rectangle side to the boundary pixels near it; falls back to the rectangle side."""
+    lines = []
+    for i in range(4):
+        a, b = rect[i], rect[(i + 1) % 4]
+        length = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        side = (a, ((b[0] - a[0]) / length, (b[1] - a[1]) / length))
+        near = [p for p in boundary if distance_to_line(p, side) <= SIDE_BAND_PX]
+        line = side
+        if len(near) >= 8:
+            line = fit_line(near)
+            close = [p for p in near if distance_to_line(p, line) <= SIDE_REFIT_PX]
+            if len(close) >= 8:
+                line = fit_line(close)
+        lines.append(line)
+    corners = [intersect(lines[(i + 3) % 4], lines[i]) for i in range(4)]
+    if any(c is None for c in corners):
+        return rect
+    # A refit that moved a corner far from the rectangle is not trusted.
+    if any(math.hypot(c[0] - r[0], c[1] - r[1]) > 3 * SIDE_BAND_PX for c, r in zip(corners, rect)):
+        return rect
+    return corners
+
+
+def polygon_area(quad):
+    return abs(sum(quad[i][0] * quad[(i + 1) % 4][1] - quad[(i + 1) % 4][0] * quad[i][1] for i in range(4))) / 2
+
+
+def order_top_left_first(quad):
+    """Clockwise in image space (y down), starting from the corner nearest the top-left."""
+    cx = sum(p[0] for p in quad) / 4
+    cy = sum(p[1] for p in quad) / 4
+    clockwise = sorted(quad, key=lambda p: math.atan2(p[1] - cy, p[0] - cx))
+    start = min(range(4), key=lambda i: clockwise[i][0] + clockwise[i][1])
+    return clockwise[start:] + clockwise[:start]
+
+
+def median(values):
+    ordered = sorted(values)
+    return ordered[len(ordered) // 2]
+
+
+def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, region=None):
+    """The picture quad in one frame, or None. [region] (left, top, right, bottom) limits the search."""
+    image = Image.open(path).convert("RGB")
+    mask, top = grey_mask(image, tolerance, spread_tolerance)
+    width = mask.size[0]
+    if region is not None:
+        keep = Image.new("L", mask.size, 0)
+        left, upper, right, lower = (int(v) for v in region)
+        keep.paste(255, (max(0, left), max(0, upper - top), min(width, right), max(0, min(mask.size[1], lower - top))))
+        mask = ImageChops.multiply(mask, keep)
+    component = largest_component(mask)
+    if len(component) < MIN_AREA:
+        return None
+    boundary = [(x, y + top) for x, y in boundary_points(component, width)]
+    rect = min_area_rect(convex_hull(boundary))
+    quad = order_top_left_first(refine_quad(rect, boundary))
+    area = polygon_area(quad)
+    fill = len(component) / area if area > 0 else 0.0
+    if fill < MIN_FILL:
+        return None
+    pixels = image.load()
+    sample = component[:: max(1, len(component) // 2000)]
+    colours = [pixels[i % width, i // width + top] for i in sample]
+    key = tuple(median([c[k] for c in colours]) for k in range(3))
+    clipped = any(i // width + top >= image.size[1] - 1 for i in component)
+    return {"quad": quad, "confidence": min(1.0, fill), "key": key, "clipped": clipped}
+
+
+def rotation_cost(a, b):
+    return sum(math.hypot(p[0] - q[0], p[1] - q[1]) for p, q in zip(a, b))
+
+
+def keep_order_continuous(results):
+    """Rotates each quad's corner order to stay closest to its neighbour's, from the most confident frame out."""
+    visible = [i for i, r in enumerate(results) if r]
+    if not visible:
+        return results
+    anchor = max(visible, key=lambda i: results[i]["confidence"])
+    for step in (1, -1):
+        previous = results[anchor]["quad"]
+        i = anchor + step
+        while 0 <= i < len(results):
+            if results[i]:
+                quad = results[i]["quad"]
+                rotations = [quad[k:] + quad[:k] for k in range(4)]
+                best = min(rotations, key=lambda q: rotation_cost(q, previous))
+                results[i] = dict(results[i], quad=best)
+                previous = best
+            i += step
+    return results
+
+
+def side_ratio(quad):
+    """Mean side length (TL-BL, TR-BR) over the top width (TL-TR)."""
+    tl, tr, br, bl = quad
+    top = math.hypot(tr[0] - tl[0], tr[1] - tl[1]) or 1.0
+    return (math.hypot(bl[0] - tl[0], bl[1] - tl[1]) + math.hypot(br[0] - tr[0], br[1] - tr[1])) / 2 / top
+
+
+def extend_clipped(results):
+    """Rebuilds the bottom corners of quads cut by the bottom edge from the nearest unclipped frame's ratio."""
+    unclipped = [i for i, r in enumerate(results) if r and not r["clipped"]]
+    if not unclipped:
+        return results
+    extended = list(results)
+    for i, result in enumerate(results):
+        if not result or not result["clipped"]:
+            continue
+        nearest = min(unclipped, key=lambda j: abs(j - i))
+        ratio = side_ratio(results[nearest]["quad"])
+        tl, tr, br, bl = result["quad"]
+        top = math.hypot(tr[0] - tl[0], tr[1] - tl[1])
+
+        def along(start, end):
+            length = math.hypot(end[0] - start[0], end[1] - start[1]) or 1.0
+            scale = ratio * top / length
+            return (start[0] + (end[0] - start[0]) * scale, start[1] + (end[1] - start[1]) * scale)
+
+        extended[i] = dict(result, quad=[tl, tr, along(tr, br), along(tl, bl)])
+    return extended
+
+
+def smooth(results):
+    """Centred weighted average of each corner over SMOOTH_WEIGHTS, inside runs of visible frames."""
+    half = len(SMOOTH_WEIGHTS) // 2
+    smoothed = []
+    for i, result in enumerate(results):
+        if not result:
+            smoothed.append(None)
+            continue
+        total = 0.0
+        sums = [[0.0, 0.0] for _ in range(4)]
+        for offset in range(-half, half + 1):
+            j = i + offset
+            if not (0 <= j < len(results)) or not results[j]:
+                continue
+            # Stay inside this run: stop at a gap between i and j.
+            span = range(min(i, j), max(i, j) + 1)
+            if any(not results[k] for k in span):
+                continue
+            weight = SMOOTH_WEIGHTS[offset + half]
+            total += weight
+            for corner in range(4):
+                sums[corner][0] += weight * results[j]["quad"][corner][0]
+                sums[corner][1] += weight * results[j]["quad"][corner][1]
+        quad = [(s[0] / total, s[1] / total) for s in sums]
+        smoothed.append(dict(result, quad=quad))
+    return smoothed
+
+
+def runs(results):
+    """(start, end) inclusive index pairs of consecutive visible frames."""
+    spans, start = [], None
+    for i, result in enumerate(results + [None]):
+        if result and start is None:
+            start = i
+        elif not result and start is not None:
+            spans.append((start, i - 1))
+            start = None
+    return spans
+
+
+def fill_gaps(results):
+    """Linearly interpolates quads across gaps of at most MAX_GAP frames."""
+    filled = list(results)
+    spans = runs(results)
+    for (_, end), (start, _) in zip(spans, spans[1:]):
+        gap = start - end - 1
+        if gap > MAX_GAP:
+            continue
+        a, b = results[end], results[start]
+        for k in range(1, gap + 1):
+            t = k / (gap + 1)
+            quad = [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(a["quad"], b["quad"])]
+            filled[end + k] = dict(a, quad=quad, confidence=min(a["confidence"], b["confidence"]))
+    return filled
+
+
+def drop_short_runs(results):
+    dropped = list(results)
+    for start, end in runs(results):
+        if end - start + 1 < MIN_RUN:
+            for i in range(start, end + 1):
+                dropped[i] = None
+    return dropped
+
+
+def dissolve_frame(path, anchor):
+    """The dissolving print near [anchor] (a tracked result) with the looser key, or a copy of [anchor]."""
+    xs = [p[0] for p in anchor["quad"]]
+    ys = [p[1] for p in anchor["quad"]]
+    region = (min(xs) - DISSOLVE_SEARCH_MARGIN, min(ys) - DISSOLVE_SEARCH_MARGIN,
+              max(xs) + DISSOLVE_SEARCH_MARGIN, max(ys) + DISSOLVE_SEARCH_MARGIN)
+    found = track_frame(path, DISSOLVE_GREY_TOLERANCE, DISSOLVE_SPREAD_TOLERANCE, region)
+    clean = (
+        found is not None
+        and found["confidence"] >= DISSOLVE_MIN_FILL
+        and polygon_area(found["quad"]) >= DISSOLVE_MIN_AREA_RATIO * polygon_area(anchor["quad"])
+    )
+    chosen = dict(found, quad=nearest_rotation(found["quad"], anchor["quad"])) if clean else anchor
+    return dict(chosen, keyed=False, confidence=UNKEYED_CONFIDENCE)
+
+
+def nearest_rotation(quad, reference):
+    rotations = [quad[k:] + quad[:k] for k in range(4)]
+    return min(rotations, key=lambda q: rotation_cost(q, reference))
+
+
+def add_dissolves(results, frames):
+    """Unkeyed frames around runs that start or end mid-clip (see the module doc)."""
+    marked = [dict(r, keyed=True) if r else None for r in results]
+    for start, end in runs(results):
+        for i in range(max(0, start - DISSOLVE_FRAMES), start):
+            if marked[i] is None:
+                marked[i] = dissolve_frame(frames[i], results[start])
+        if results[end]["clipped"]:
+            continue
+        for i in range(end + 1, min(len(results), end + 1 + DISSOLVE_FRAMES)):
+            if marked[i] is None:
+                marked[i] = dissolve_frame(frames[i], results[end])
+    return marked
+
+
+def track_clip(clip):
+    with tempfile.TemporaryDirectory() as directory:
+        frames = extract_frames(clip, directory)
+        results = [track_frame(path) for path in frames]
+        tracked = drop_short_runs(fill_gaps(extend_clipped(keep_order_continuous(results))))
+        return add_dissolves(smooth(tracked), frames)
+
+
+def write_csv(output, tracks):
+    with open(output, "w", encoding="utf-8") as out:
+        out.write("# Grey picture quads per frame, written by apps/kiosk/scripts/track-photo-quads.py. Do not edit.\n")
+        out.write("# Video pixels (origin top-left, y down); corners TL, TR, BR, BL; empty corners: no quad.\n")
+        out.write("# keyed = 0: the print is dissolving in or out; draw by the quad alone, without the grey key.\n")
+        out.write("clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed\n")
+        for name, results in tracks:
+            for index, result in enumerate(results):
+                if not result:
+                    out.write(f"{name},{index},0" + "," * 12 + "\n")
+                    continue
+                corners = ",".join(f"{x:.2f},{y:.2f}" for x, y in result["quad"])
+                key = ",".join(str(int(v)) for v in result["key"])
+                keyed = 1 if result["keyed"] else 0
+                out.write(f"{name},{index},{result['confidence']:.3f},{corners},{key},{keyed}\n")
+
+
+def main(argv):
+    if len(argv) < 3:
+        print(__doc__.strip().splitlines()[-3], file=sys.stderr)
+        print("usage: track-photo-quads.py OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]", file=sys.stderr)
+        return 2
+    output, clips = argv[1], argv[2:]
+    tracks = []
+    for clip in clips:
+        name = os.path.splitext(os.path.basename(clip))[0]
+        results = track_clip(clip)
+        visible = sum(1 for r in results if r)
+        print(f"{name}: {visible}/{len(results)} frames with a quad", file=sys.stderr)
+        tracks.append((name, results))
+    write_csv(output, tracks)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

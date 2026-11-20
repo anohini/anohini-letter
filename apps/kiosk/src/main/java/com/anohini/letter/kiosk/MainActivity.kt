@@ -9,13 +9,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -23,6 +27,7 @@ import com.anohini.letter.designsystem.AnohiniTheme
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
+import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.ui.CameraAccess
 import com.anohini.letter.kiosk.ui.FaceMenu
 import com.anohini.letter.kiosk.ui.HomeBackground
@@ -131,6 +136,27 @@ private fun KioskRoute(
     val state by viewModel.state.collectAsState()
     val photos by viewModel.photos.collectAsState()
     val faceMenu = viewModel.faces?.let { rememberFaceMenu(it) }
+    // Debug builds only: the photo composite test covers the screen while it plays.
+    var photoTestOpen by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        KioskHome(state, photos, cameraAccess, viewModel, faceMenu, background, { background = it }) {
+            photoTestOpen = true
+        }
+        photoCompositeTest?.takeIf { photoTestOpen }?.invoke { photoTestOpen = false }
+    }
+}
+
+@Composable
+private fun KioskHome(
+    state: KioskUiState,
+    photos: List<HomePhoto>,
+    cameraAccess: CameraAccess,
+    viewModel: KioskViewModel,
+    faceMenu: FaceMenu?,
+    background: HomeBackground,
+    onShowBackground: (HomeBackground) -> Unit,
+    onOpenPhotoTest: () -> Unit
+) {
     KioskHomeScreen(
         state = state,
         photos = photos,
@@ -139,8 +165,9 @@ private fun KioskRoute(
             onPairAnotherPhone = viewModel::pairAnotherPhone,
             onPairingDone = viewModel::dismissExtraPairing,
             onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null,
-            onShowBackground = { background = it },
-            onDebugFamilyMessage = if (BuildConfig.DEBUG) viewModel::showSampleFamilyMessage else null
+            onShowBackground = onShowBackground,
+            onDebugFamilyMessage = if (BuildConfig.DEBUG) viewModel::showSampleFamilyMessage else null,
+            onDebugPhotoComposite = if (photoCompositeTest != null) onOpenPhotoTest else null
         ),
         background = background,
         director = viewModel.ano,

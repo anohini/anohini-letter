@@ -56,6 +56,8 @@ dependencies {
     // Ano's room video: gapless clip playlist (ExoPlayer) rendered with center crop (PlayerView).
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    // GL video effect: a photo composited into a tracked grey picture area of a clip.
+    implementation(libs.media3.effect)
     // Camera frames for non-AI motion detection (ImageAnalysis only, no preview).
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
