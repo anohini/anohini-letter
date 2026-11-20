@@ -74,6 +74,19 @@ settled; raise a question with the owner before changing any of them.
 - **Idle screen is a photo frame, never a black screen** (decided
   2026-11-16). The terminal reads as a picture frame in the room, not as
   a camera. Clock, weather, and a family message overlay the photos.
+- **The kiosk does not show Ano's notes** (owner, 2026-11-20). Teruko does
+  not need to read about what she herself is doing, and showing notes about
+  her on her own screen feels like being watched (visitors could read them
+  too). The kiosk card shows only words meant for her: family words
+  ("From Haruto: ..."), a greeting, and "Ano told your family" after a note
+  goes out. What Ano is doing is shown by her motion (writing, holding up the
+  envelope), not by text. The notes and their route badges live in the
+  family app.
+- **Family photos hang on the wall in a frame** (owner, 2026-11-20). Ano
+  carries a framed photo in from off-screen, hangs it on the wall and goes
+  back to her desk; every 5-10 minutes she takes it down, carries it out and
+  brings the next one. Holding the photo was dropped because it blocked her
+  other motions.
 - **Kiosk is portrait only** (owner, 2026-11-20): Ano's room is a portrait
   video. Supersedes "the kiosk follows the device orientation" (owner,
   2026-11-18), which had itself replaced the first portrait-only decision.
