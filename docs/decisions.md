@@ -194,7 +194,8 @@ settled; raise a question with the owner before changing any of them.
 - **Scan policy: first scan covers the last month; later scans are
   incremental** - only media added since the last scan timestamp
   (decided 2026-11-16).
-- **App names/labels**: family = "Anohini Letter", kiosk =
+- **App names/labels**: family = "Letter" (changed 2026-11-20 from
+  "Anohini Letter", which the launcher truncated), kiosk =
   "LetterHome" (changed 2026-11-20 from "Anohini Letter Home", which the
   launcher truncated; "Home", not "Kiosk" - confirmed 2026-11-16), verify = "Anohini Letter Verify". Package names:
   `com.anohini.letter.family`, `com.anohini.letter.kiosk`,
