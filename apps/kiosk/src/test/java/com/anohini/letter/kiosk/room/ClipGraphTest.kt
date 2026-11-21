@@ -19,8 +19,8 @@ class ClipGraphTest {
         graph.route(from, to).map { it.name }
 
     @Test
-    fun `the graph holds all 30 motion-2 clips`() {
-        assertEquals(30, graph.clips.size)
+    fun `the graph holds all 28 motion-2 clips`() {
+        assertEquals(28, graph.clips.size)
         assertEquals(graph.clips.size, graph.clips.map { it.name }.toSet().size)
     }
 
@@ -63,13 +63,41 @@ class ClipGraphTest {
     }
 
     @Test
-    fun `writing to letter done uses the direct clip`() {
-        assertEquals(listOf("ano_r04_to_r13"), route(WRITE_LETTER, LETTER_DONE))
+    fun `letter done is the posting motion, not a pose with clips`() {
+        assertEquals(listOf("ano_r04_post_to_d"), graph.motionOf(LETTER_DONE)?.map { it.name })
+        assertTrue(graph.clips.none { it.from == LETTER_DONE || it.to == LETTER_DONE })
+        assertNull(graph.motionOf(WRITE_LETTER))
     }
 
     @Test
-    fun `letter done to writing goes through idle`() {
-        assertEquals(listOf("ano_r13_to_d", "ano_d_to_r04"), route(LETTER_DONE, WRITE_LETTER))
+    fun `the posting clip goes from writing to idle in 10 s and is never on a route`() {
+        val post = requireNotNull(graph.clipNamed("ano_r04_post_to_d"))
+        assertEquals(WRITE_LETTER, post.from)
+        assertEquals(IDLE, post.to)
+        assertEquals(241, post.frameCount)
+        assertTrue(post.planOnly)
+        // A kept note puts the pen down.
+        assertEquals(listOf("ano_r04_to_d"), route(WRITE_LETTER, IDLE))
+        val withoutPenDown = graph.onlyAvailable { it != "ano_r04_to_d" }
+        assertTrue(withoutPenDown.route(WRITE_LETTER, IDLE).isEmpty())
+    }
+
+    @Test
+    fun `without the posting clip there is no posting motion`() {
+        assertNull(graph.onlyAvailable { it != "ano_r04_post_to_d" }.motionOf(LETTER_DONE))
+        assertEquals(listOf("ano_r04_post_to_d"), graph.onlyAvailable { true }.motionOf(LETTER_DONE)?.map { it.name })
+    }
+
+    @Test
+    fun `the 5 s clips have 121 frames`() {
+        graph.clips.filter { it.name != "ano_r04_post_to_d" }.forEach { assertEquals(it.name, 121, it.frameCount) }
+    }
+
+    @Test
+    fun `step out goes to the empty room and back`() {
+        assertEquals(listOf("ano_d_to_r09"), route(IDLE, AnoPose.AWAY))
+        assertEquals("ano_r09_hold", graph.holdOf(AnoPose.AWAY)?.name)
+        assertEquals(listOf("ano_r09_to_d"), route(AnoPose.AWAY, IDLE))
     }
 
     @Test

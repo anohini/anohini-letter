@@ -6,7 +6,7 @@ import kotlin.math.floor
 /** Ano's clips are 24 fps. */
 const val CLIP_FRAME_RATE = 24.0
 
-/** Frames in each of Ano's clips (5 s at 24 fps, plus the closing keyframe). */
+/** Frames in most of Ano's clips (5 s at 24 fps, plus the closing keyframe); a 10 s clip has 241. */
 const val CLIP_FRAME_COUNT = 121
 
 private const val MICROS_PER_SECOND = 1_000_000.0
@@ -18,6 +18,10 @@ private const val MICROS_PER_SECOND = 1_000_000.0
  */
 fun clipDurationUs(frameCount: Int, frameRate: Double = CLIP_FRAME_RATE): Long =
     ceil(frameCount * 1000.0 / frameRate).toLong() * 1000L
+
+/** Where the last of [frameCount] frames shows, in milliseconds from the clip's start (5000 for 121 frames). */
+fun lastFramePositionMs(frameCount: Int, frameRate: Double = CLIP_FRAME_RATE): Long =
+    ((frameCount - 1) * 1000.0 / frameRate).toLong()
 
 /** A clip in a timeline: its raw resource name and how many frames it has. */
 data class TimelineClip(val name: String, val frameCount: Int = CLIP_FRAME_COUNT) {

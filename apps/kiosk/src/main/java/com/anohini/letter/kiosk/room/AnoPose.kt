@@ -23,7 +23,12 @@ enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolea
     NAP("r08", "Nap", holdable = true),
     AWAY("r09", "Step out", holdable = true),
     TEA("r10", "Tea", holdable = true),
-    LETTER_DONE("r13", "Letter done", holdable = false),
+    /**
+     * Posting the sent letter: a motion, not a place ([ClipGraph.motionOf]). She writes (if
+     * she is not writing yet), posts the letter into the mailbox and returns to [IDLE].
+     * Reached only by the app (a sent note).
+     */
+    LETTER_DONE("r04", "Post the letter", holdable = false, inMenu = false),
     WATER_PLANT("r14", "Water the plant", holdable = true),
 
     /** Looking at the family photo on the wall, hands behind her back (only with a photo hung). */

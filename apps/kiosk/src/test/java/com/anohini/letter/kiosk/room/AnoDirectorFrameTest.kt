@@ -78,7 +78,7 @@ class AnoDirectorFrameTest {
         director.request(requireNotNull(done))
         assertEquals(listOf(AnoPose.WRITE_LETTER, AnoPose.LETTER_DONE), state.deferred)
         assertEquals(
-            listOf("ano_d_to_r09b", "ano_r09b_to_r18c", "ano_r18c_to_r19", "ano_d_to_r04", "ano_r04_to_r13", "ano_r13_to_d"),
+            listOf("ano_d_to_r09b", "ano_r09b_to_r18c", "ano_r18c_to_r19", "ano_d_to_r04", "ano_r04_post_to_d"),
             playUntilRest()
         )
         assertEquals(IDLE, state.current)

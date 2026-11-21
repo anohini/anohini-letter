@@ -15,6 +15,21 @@ class ClipTimelineTest {
     }
 
     @Test
+    fun `a 241-frame clip (10 s) lasts 10042 ms and ends on its frame at 10 s`() {
+        assertEquals(10_042_000L, clipDurationUs(241))
+        assertEquals(10_042_000L, TimelineClip("post", 241).durationUs)
+        assertEquals(10_000L, lastFramePositionMs(241))
+        assertEquals(5_000L, lastFramePositionMs(121))
+    }
+
+    @Test
+    fun `a clip after a long one starts one long period later`() {
+        val long = ClipTimeline(listOf(TimelineClip("post", 241), TimelineClip("idle", 121)), frameRate = 24.0)
+        assertEquals(ClipFrame("post", 240), long.frameAt(10_000_000))
+        assertEquals(ClipFrame("idle", 0, position = 1), long.frameAt(10_042_000))
+    }
+
+    @Test
     fun `the first frame is at zero`() {
         assertEquals(ClipFrame("lift", 0), timeline.frameAt(0))
     }

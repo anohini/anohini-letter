@@ -3,8 +3,9 @@ package com.anohini.letter.kiosk.room
 /**
  * Ano writes while the kiosk writes a note (pure; no Android). When captioning starts and
  * she is idle (target [AnoPose.IDLE]), she is asked to write a letter; when the note is
- * finished she is asked to finish: [AnoPose.LETTER_DONE] (then idle, by itself) if the
- * note was sent to the family, a plain return to [AnoPose.IDLE] otherwise.
+ * finished she is asked to finish: [AnoPose.LETTER_DONE] (she posts the letter into the
+ * mailbox and returns to the desk) if the note was sent to the family, a plain return to
+ * [AnoPose.IDLE] (she puts the pen down) otherwise.
  *
  * Only what this started is ended: a pose picked from the menu (including writing
  * itself) is never changed. [AnoDirector] handles clip boundaries and latest-request-wins.

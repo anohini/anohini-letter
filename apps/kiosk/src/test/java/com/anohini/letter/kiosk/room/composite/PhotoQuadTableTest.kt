@@ -76,8 +76,8 @@ class PhotoQuadTableTest {
     }
 
     @Test
-    fun `fade rises over the first frames of a run that starts mid clip`() {
-        val rows = List(2) { empty("lift", it) } + List(10) { row("lift", it + 2) }
+    fun `fade rises over the first frames of a run that dissolves in mid clip`() {
+        val rows = List(2) { empty("lift", it) } + List(2) { row("lift", it + 2, keyed = 0) } + List(8) { row("lift", it + 4) }
         val t = table(*rows.toTypedArray())
         assertEquals(0f, t.fadeAt("lift", 1), 0f)
         assertEquals(1f / FADE_FRAMES, t.fadeAt("lift", 2), 1e-6f)
@@ -87,13 +87,24 @@ class PhotoQuadTableTest {
     }
 
     @Test
-    fun `fade falls over the last frames of a run that ends mid clip`() {
-        val rows = List(10) { row("lower", it) } + List(2) { empty("lower", it + 10) }
+    fun `fade falls over the last frames of a run that dissolves out mid clip`() {
+        val rows = List(8) { row("lower", it) } + List(2) { row("lower", it + 8, keyed = 0) } + List(2) { empty("lower", it + 10) }
         val t = table(*rows.toTypedArray())
         assertEquals(1f, t.fadeAt("lower", 0), 0f)
         assertEquals(1f / FADE_FRAMES, t.fadeAt("lower", 9), 1e-6f)
         assertEquals(2f / FADE_FRAMES, t.fadeAt("lower", 8), 1e-6f)
         assertEquals(0f, t.fadeAt("lower", 10), 0f)
+    }
+
+    @Test
+    fun `a run that starts or ends keyed mid clip shows at once`() {
+        // A frame turning into (out of) view: its grey is there from the first (to the last) frame.
+        val rows = List(2) { empty("turn", it) } + List(6) { row("turn", it + 2) } + List(2) { empty("turn", it + 8) }
+        val t = table(*rows.toTypedArray())
+        assertEquals(0f, t.fadeAt("turn", 1), 0f)
+        assertEquals(1f, t.fadeAt("turn", 2), 0f)
+        assertEquals(1f, t.fadeAt("turn", 7), 0f)
+        assertEquals(0f, t.fadeAt("turn", 8), 0f)
     }
 
     @Test

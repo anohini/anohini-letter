@@ -6,12 +6,10 @@ import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.anohini.letter.kiosk.room.composite.lastFramePositionMs
 import com.anohini.letter.kiosk.room.frame.WallFrame
 
 private const val TAG = "AnoPlaylist"
-
-/** The last frame of a clip (121 frames at 24 fps): where she rests when a pose has no hold clip. */
-private const val CLIP_LAST_FRAME_MS = 5_000L
 
 /**
  * Plays what [AnoDirector] decides. While clips follow each other, the playlist is kept
@@ -121,7 +119,8 @@ class AnoPlaylist(
         when {
             state.restingAtStart -> place(listOf(state.playing), 0L, stage.wallFrame.value, fresh)
             hold != null -> place(listOf(hold), 0L, stage.wallFrame.value, fresh)
-            else -> place(listOf(state.playing), CLIP_LAST_FRAME_MS, stage.frameAtClipStart, fresh)
+            // The last frame of the clip: where she rests when a pose has no hold clip.
+            else -> place(listOf(state.playing), lastFramePositionMs(state.playing.frameCount), stage.frameAtClipStart, fresh)
         }
         player.playWhenReady = false
         atRest = true

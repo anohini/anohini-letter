@@ -23,6 +23,19 @@ class RoomSequenceTest {
     )
 
     @Test
+    fun `a 10 s clip keeps the clips after it in step`() {
+        val post = clip("ano_r04_post_to_d")
+        assertEquals(241, post.frameCount)
+        val sequence = RoomSequence(clips = listOf(post, clip("ano_idle")))
+        assertEquals(240, requireNotNull(sequence.at(10_000_000)).index)
+        val after = requireNotNull(sequence.at(10_042_000))
+        assertEquals("ano_idle", after.clip.name)
+        assertEquals(0, after.index)
+        // Dropping the played long clip keeps the next one at its time.
+        assertEquals(after, sequence.dropPlayed(1).at(10_042_000)?.copy(position = 1))
+    }
+
+    @Test
     fun `no overlay and no composite before the frame is hung`() {
         val walk = requireNotNull(firstHang.at(0))
         assertEquals("ano_d_to_r09b", walk.clip.name)

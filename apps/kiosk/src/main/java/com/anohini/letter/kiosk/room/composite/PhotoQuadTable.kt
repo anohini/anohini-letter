@@ -1,6 +1,6 @@
 package com.anohini.letter.kiosk.room.composite
 
-/** The photo fades in (and out) over this many frames where a run of quads starts (ends) mid-clip. */
+/** The photo fades in (and out) over this many frames where a print dissolves in (out) mid-clip. */
 const val FADE_FRAMES = 8
 
 /**
@@ -32,10 +32,13 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
 
     /**
      * How much of the photo shows in frame [index] of [clip]: 0 without a quad, rising
-     * over [FADE_FRAMES] frames where a run of quads starts mid-clip, falling over the
-     * last [FADE_FRAMES] where it ends mid-clip, 1 otherwise. A run touching the clip's
-     * start or end continues from (or into) the neighbouring clip, and one starting
-     * (ending) at the edge of the video slides in (out) of view, so neither fades.
+     * over [FADE_FRAMES] frames where a run of quads starts mid-clip with the print
+     * dissolving in (unkeyed frames), falling over the last [FADE_FRAMES] where it ends
+     * mid-clip dissolving out, 1 otherwise. A run touching the clip's start or end
+     * continues from (or into) the neighbouring clip, one starting (ending) at the edge of
+     * the video slides in (out) of view, and one starting (ending) keyed has its grey there
+     * from the first (to the last) frame (a frame turning into or out of view), so none of
+     * those fades.
      */
     fun fadeAt(clip: String, index: Int): Float {
         val frames = clips[clip] ?: return 0f
@@ -44,10 +47,13 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
         while (start > 0 && frames[start - 1] != null) start--
         var end = index
         while (end < frames.lastIndex && frames[end + 1] != null) end++
-        val fadeIn = if (start == 0 || frames[start]?.edgeCut == true) 1f else (index - start + 1).toFloat() / FADE_FRAMES
-        val fadeOut = if (end == frames.lastIndex || frames[end]?.edgeCut == true) 1f else (end - index + 1).toFloat() / FADE_FRAMES
+        val fadeIn = if (start == 0 || !frames[start].dissolves()) 1f else (index - start + 1).toFloat() / FADE_FRAMES
+        val fadeOut = if (end == frames.lastIndex || !frames[end].dissolves()) 1f else (end - index + 1).toFloat() / FADE_FRAMES
         return minOf(fadeIn, fadeOut, 1f)
     }
+
+    /** True for the dissolving print at a run's end: unkeyed and not cut by the edge of the video. */
+    private fun QuadFrame?.dissolves(): Boolean = this != null && !keyed && !edgeCut
 }
 
 private const val HEADER = "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge"

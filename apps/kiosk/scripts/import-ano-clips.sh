@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s) from the anohini-docs repo
+# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s; r04-post-to-D is 10 s) from the anohini-docs repo
 # into apps/kiosk/src/main/res/raw, re-encoded without audio and with faststart, and
 # tracks the grey picture of the wall frame where it moves in the video.
 # Rerun it whenever clips are added or replaced: no code change is needed for a clip whose
@@ -19,8 +19,9 @@
 # - The room is motion-2 (images/ano/motion-2/clips): no window, a nail on the wall, the
 #   family photo in a frame. A listed clip missing from the docs repo is skipped (it is
 #   still being made); a raw clip no longer listed is removed.
-# - The frame clips (the frame is in the video) are tracked over the whole frame
-#   (--search-top 0) into src/main/assets/ano_wall_frame_quads.csv.
+# - The frame clips (the frame is in the video) are tracked in wall-frame mode (the whole
+#   frame searched, no dissolves, pieces of grey split by Ano joined; see
+#   track-photo-quads.py) into src/main/assets/ano_wall_frame_quads.csv.
 # - The photo-show clips of motion-1 (r16a / r16b, Ano holding up a print) are debug-only
 #   test material for the photo composite: src/debug/res/raw and
 #   src/debug/assets/ano_photo_quads.csv.
@@ -40,12 +41,11 @@ DEBUG_QUADS_FILE="${SCRIPT_DIR}/../src/debug/assets/ano_photo_quads.csv"
 # the clip graph in ClipGraph.kt (Motion2Clips).
 MOTION2_CLIPS=(
   idle
-  D-to-r04 r04-hold r04-to-D r04-to-r13
+  D-to-r04 r04-hold r04-to-D r04-post-to-D
   D-to-r06 r06-to-D
   D-to-r08 r08-hold r08-to-D
   D-to-r09 r09-hold r09-to-D
   D-to-r10 r10-hold r10-to-D
-  D-to-r13 r13-to-D
   D-to-r14 r14-hold r14-to-D
   r15-to-r17
   D-to-r09b
@@ -132,7 +132,7 @@ for existing in "${TARGET_DIR}"/ano_*.mp4; do
 done
 
 if (( ${#frame_clips[@]} > 0 )); then
-  python3 "${SCRIPT_DIR}/track-photo-quads.py" --search-top 0 "${WALL_FRAME_QUADS_FILE}" "${frame_clips[@]}"
+  python3 "${SCRIPT_DIR}/track-photo-quads.py" --wall-frame "${WALL_FRAME_QUADS_FILE}" "${frame_clips[@]}"
   echo "Wall frame quads written to ${WALL_FRAME_QUADS_FILE}" >&2
 fi
 if (( ${#debug_clips[@]} > 0 )); then

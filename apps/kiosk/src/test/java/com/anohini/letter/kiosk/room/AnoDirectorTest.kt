@@ -133,12 +133,62 @@ class AnoDirectorTest {
     }
 
     @Test
-    fun `writing then letter done uses the direct clip and rests at idle`() {
+    fun `a sent letter is posted from writing and she rests at idle`() {
         restAt(WRITE_LETTER)
         director.request(LETTER_DONE)
-        assertEquals("ano_r04_to_r13", state.playing.name)
-        assertEquals(listOf("ano_r13_to_d"), playUntilRest())
+        assertEquals("ano_r04_post_to_d", state.playing.name)
+        assertEquals(IDLE, state.target)
+        assertTrue(playUntilRest().isEmpty())
         assertEquals(IDLE, state.current)
+    }
+
+    @Test
+    fun `a letter sent while she is still sitting down to write is posted after the writing clip`() {
+        director.request(WRITE_LETTER)
+        assertEquals("ano_d_to_r04", state.playing.name)
+        director.request(LETTER_DONE)
+        assertEquals("ano_d_to_r04", state.playing.name)
+        assertEquals("ano_r04_post_to_d", state.next?.name)
+        assertEquals(listOf("ano_r04_post_to_d"), playUntilRest())
+        assertEquals(IDLE, state.current)
+    }
+
+    @Test
+    fun `a letter sent during the writing hold is posted after it`() {
+        restAt(WRITE_LETTER)
+        director.restTimerFired()
+        assertEquals("ano_r04_hold", state.playing.name)
+        director.request(LETTER_DONE)
+        assertEquals(listOf("ano_r04_post_to_d"), playUntilRest())
+    }
+
+    @Test
+    fun `from idle the letter is written briefly and then posted (the morning letter)`() {
+        director.request(LETTER_DONE)
+        assertEquals("ano_d_to_r04", state.playing.name)
+        assertEquals(listOf("ano_r04_post_to_d"), playUntilRest())
+        assertEquals(IDLE, state.current)
+    }
+
+    @Test
+    fun `a kept note still puts the pen down`() {
+        restAt(WRITE_LETTER)
+        director.request(IDLE)
+        assertEquals("ano_r04_to_d", state.playing.name)
+    }
+
+    @Test
+    fun `without the posting clip a request for letter done is ignored`() {
+        val withoutPost = AnoDirector(AnoClipGraph.onlyAvailable { it != "ano_r04_post_to_d" })
+        withoutPost.request(LETTER_DONE)
+        assertTrue(withoutPost.state.value.resting)
+        assertEquals(IDLE, withoutPost.state.value.target)
+        assertTrue(withoutPost.state.value.deferred.isEmpty())
+    }
+
+    @Test
+    fun `letter done is not in the menu`() {
+        assertFalse(LETTER_DONE in director.reachablePoses())
     }
 
     @Test

@@ -87,7 +87,8 @@ class AnoDirector(
     /**
      * Asks Ano to go to [pose]. Replaces any earlier request or plan; a no-op when it is
      * already the target. Deferred while she cannot reach it from where she is but can
-     * from the desk; ignored when she could not reach it at all.
+     * from the desk; ignored when she could not reach it at all. A pose that is a motion
+     * ([ClipGraph.motionOf], e.g. posting the letter) plays its clips like a plan.
      */
     fun request(pose: AnoPose) {
         val now = _state.value
@@ -102,6 +103,7 @@ class AnoDirector(
     }
 
     private fun requested(now: AnoState, pose: AnoPose): AnoState {
+        graph.motionOf(pose)?.let { return planned(now, it) }
         val toward = decide(now.nextFrom, pose, emptyList())
         return when {
             !now.resting -> now.copy(target = pose, next = toward, plan = emptyList())
@@ -110,8 +112,11 @@ class AnoDirector(
         }
     }
 
-    private fun canReach(from: AnoPose, pose: AnoPose): Boolean =
-        pose == from || graph.route(from, pose, ::usable).isNotEmpty()
+    /** True if she can get to [pose] from [from]; for a motion, to where its first clip starts. */
+    private fun canReach(from: AnoPose, pose: AnoPose): Boolean {
+        val entry = graph.motionOf(pose)?.first()?.from ?: pose
+        return entry == from || graph.route(from, entry, ::usable).isNotEmpty()
+    }
 
     /** Applies the first deferred request if its time has come (see the class doc). */
     private fun withDeferred(state: AnoState): AnoState {
@@ -132,10 +137,14 @@ class AnoDirector(
     fun requestPlan(clips: List<AnoClip>) {
         require(clips.isNotEmpty()) { "A plan needs at least one clip" }
         require(clips.zipWithNext().all { (a, b) -> a.to == b.from }) { "Plan clips must chain" }
-        val now = _state.value
+        _state.value = planned(_state.value, clips)
+    }
+
+    /** [now] with the plan [clips] asked for (see [requestPlan]). */
+    private fun planned(now: AnoState, clips: List<AnoClip>): AnoState {
         val target = clips.last().to
         val toward = decide(now.nextFrom, target, clips)
-        _state.value = when {
+        return when {
             !now.resting -> now.copy(target = target, next = toward, plan = clips)
             toward != null -> started(toward, target, clips, now.cutId, now.deferred)
             else -> now.copy(target = target, plan = clips)

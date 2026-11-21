@@ -23,7 +23,7 @@ class AutoWritingTest {
     }
 
     @Test
-    fun `a sent note ends with letter done`() {
+    fun `a sent note ends with posting the letter`() {
         val (state, request) = AutoWriting(active = true).onNoteFinished(stateAt(WRITE_LETTER), sent = true)
         assertEquals(LETTER_DONE, request)
         assertFalse(state.active)
@@ -57,18 +57,20 @@ class AutoWritingTest {
     }
 
     @Test
-    fun `with the real director a sent note plays writing, letter done, then idle`() {
+    fun `with the real director a sent note plays writing, then she posts the letter`() {
         val director = AnoDirector()
         val (writing, start) = AutoWriting().onCaptioningStarted(director.state.value)
         start?.let(director::request)
         assertEquals(WRITE_LETTER, director.state.value.target)
+        assertEquals("ano_d_to_r04", director.state.value.playing.name)
         val (_, end) = writing.onNoteFinished(director.state.value, sent = true)
         end?.let(director::request)
-        assertEquals(LETTER_DONE, director.state.value.target)
+        assertEquals(IDLE, director.state.value.target)
+        assertEquals("ano_r04_post_to_d", director.state.value.next?.name)
     }
 
     @Test
-    fun `a note finished while writing still waits behind the wall frame ends with letter done`() {
+    fun `a note sent while writing still waits behind the wall frame ends with posting the letter`() {
         val (state, request) = AutoWriting(active = true).onNoteFinished(stateAt(IDLE, deferred = listOf(WRITE_LETTER)), sent = true)
         assertEquals(LETTER_DONE, request)
         assertFalse(state.active)

@@ -37,7 +37,7 @@ data class RoomSequence(
     val wallClips: WallFrameClips? = null,
     val withdrawn: Set<String> = emptySet()
 ) {
-    val timeline: ClipTimeline = ClipTimeline(clips.map { TimelineClip(it.name) }, startPositionUs = startPositionUs)
+    val timeline: ClipTimeline = ClipTimeline(clips.map { TimelineClip(it.name, it.frameCount) }, startPositionUs = startPositionUs)
 
     /** The frame of the room at [presentationTimeUs], or null outside the sequence. */
     fun at(presentationTimeUs: Long): RoomFrameRef? {
@@ -78,7 +78,7 @@ data class RoomSequence(
         val dropped = clips.take(count)
         return copy(
             clips = clips.drop(count),
-            startPositionUs = startPositionUs - dropped.sumOf { TimelineClip(it.name).durationUs },
+            startPositionUs = startPositionUs - dropped.sumOf { TimelineClip(it.name, it.frameCount).durationUs },
             frameAtStart = frameBefore(count)
         )
     }

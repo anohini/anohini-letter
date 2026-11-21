@@ -34,10 +34,18 @@ starts (ends) at the edge of the video, get keyed = 0 and a quad from a looser k
 quad (or that quad itself when the looser key finds nothing clean). The app draws those
 frames by the quad alone (no key) while it fades the photo in or out.
 
+Wall-frame mode (--wall-frame, for the clips that carry, hang and take down the wall
+frame): the whole frame is searched (as --search-top 0); the frame's picture never
+dissolves, so no frame is unkeyed (a quad drawn without the key would cover Ano where she
+is in front of it); and Ano often splits the grey into pieces as she carries the frame
+past her head and body, so the other pieces of the same grey near the largest one join it
+(step 2) and a lower fill is accepted (WALL_FRAME_MIN_FILL): the app keys the photo onto
+the grey only, so she stays in front of it.
+
 Requires Python 3 with Pillow (no numpy) and ffmpeg on PATH.
 
 Usage:
-  apps/kiosk/scripts/track-photo-quads.py [--search-top FRACTION] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]
+  apps/kiosk/scripts/track-photo-quads.py [--search-top FRACTION | --wall-frame] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]
 The clip name in the CSV is the file name without extension (the raw resource name).
 """
 
@@ -78,6 +86,14 @@ DISSOLVE_MIN_FILL = 0.85
 DISSOLVE_MIN_AREA_RATIO = 0.4
 # Default search region: the lower half (prints are held at the desk).
 DEFAULT_SEARCH_TOP = 0.5
+# Wall-frame mode: a piece of grey joins the largest one if it has at least JOIN_MIN_PART
+# pixels, its key is within JOIN_KEY_TOLERANCE of the largest one's on every channel, and
+# it lies within the largest one's bounds grown by JOIN_MARGIN_RATIO of their larger side
+# (her head is narrower than the picture). The fill counts every joined pixel.
+JOIN_MIN_PART = 150
+JOIN_KEY_TOLERANCE = 8
+JOIN_MARGIN_RATIO = 0.5
+WALL_FRAME_MIN_FILL = 0.45
 
 
 def extract_frames(clip, directory):
@@ -106,10 +122,11 @@ def grey_mask(image, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE
     return ImageChops.multiply(near, flat), top
 
 
-def largest_component(mask):
+def components(mask, min_size=1):
+    """The 4-connected components of [mask] (pixel indices) with at least [min_size] pixels, largest first."""
     width, height = mask.size
     data = bytearray(mask.tobytes())
-    best = []
+    found = []
     for start in range(len(data)):
         if data[start] != 255:
             continue
@@ -129,9 +146,41 @@ def largest_component(mask):
                 if ok and data[neighbour] == 255:
                     data[neighbour] = 1
                     queue.append(neighbour)
-        if len(component) > len(best):
-            best = component
-    return best
+        if len(component) >= min_size:
+            found.append(component)
+    return sorted(found, key=len, reverse=True)
+
+
+def median_key(pixels, component, width, top):
+    """The median colour of [component] (sampled)."""
+    sample = component[:: max(1, len(component) // 2000)]
+    colours = [pixels[i % width, i // width + top] for i in sample]
+    return tuple(median([c[k] for c in colours]) for k in range(3))
+
+
+def bounds(component, width):
+    xs = [i % width for i in component]
+    ys = [i // width for i in component]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def joined_pieces(parts, pixels, width, top):
+    """The largest piece of grey with the other pieces of the same grey near it (wall-frame mode)."""
+    largest = parts[0]
+    key = median_key(pixels, largest, width, top)
+    left, upper, right, lower = bounds(largest, width)
+    margin = JOIN_MARGIN_RATIO * max(right - left, lower - upper)
+    joined = list(largest)
+    for part in parts[1:]:
+        if len(part) < JOIN_MIN_PART:
+            break
+        p_left, p_upper, p_right, p_lower = bounds(part, width)
+        near = (p_left >= left - margin and p_right <= right + margin
+                and p_upper >= upper - margin and p_lower <= lower + margin)
+        same = all(abs(a - b) <= JOIN_KEY_TOLERANCE for a, b in zip(median_key(pixels, part, width, top), key))
+        if near and same:
+            joined.extend(part)
+    return joined
 
 
 def boundary_points(component, width):
@@ -257,8 +306,10 @@ def median(values):
     return ordered[len(ordered) // 2]
 
 
-def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, region=None, search_top=DEFAULT_SEARCH_TOP):
-    """The picture quad in one frame, or None. [region] (left, top, right, bottom) limits the search."""
+def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, region=None,
+                search_top=DEFAULT_SEARCH_TOP, wall_frame=False):
+    """The picture quad in one frame, or None. [region] (left, top, right, bottom) limits the search;
+    [wall_frame]: pieces of the same grey join and a lower fill is accepted (see the module doc)."""
     image = Image.open(path).convert("RGB")
     mask, top = grey_mask(image, tolerance, spread_tolerance, search_top)
     width = mask.size[0]
@@ -267,20 +318,19 @@ def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANC
         left, upper, right, lower = (int(v) for v in region)
         keep.paste(255, (max(0, left), max(0, upper - top), min(width, right), max(0, min(mask.size[1], lower - top))))
         mask = ImageChops.multiply(mask, keep)
-    component = largest_component(mask)
-    if len(component) < MIN_AREA:
+    parts = components(mask, JOIN_MIN_PART if wall_frame else MIN_AREA)
+    if not parts or len(parts[0]) < MIN_AREA:
         return None
+    pixels = image.load()
+    component = joined_pieces(parts, pixels, width, top) if wall_frame else parts[0]
     boundary = [(x, y + top) for x, y in boundary_points(component, width)]
     rect = min_area_rect(convex_hull(boundary))
     quad = order_top_left_first(refine_quad(rect, boundary))
     area = polygon_area(quad)
     fill = len(component) / area if area > 0 else 0.0
-    if fill < MIN_FILL:
+    if fill < (WALL_FRAME_MIN_FILL if wall_frame else MIN_FILL):
         return None
-    pixels = image.load()
-    sample = component[:: max(1, len(component) // 2000)]
-    colours = [pixels[i % width, i // width + top] for i in sample]
-    key = tuple(median([c[k] for c in colours]) for k in range(3))
+    key = median_key(pixels, component, width, top)
     edges = cut_edges(component, width, top, image.size[1])
     return {"quad": quad, "confidence": min(1.0, fill), "key": key, "clipped": bool(edges), "edges": edges}
 
@@ -488,12 +538,15 @@ def add_dissolves(results, frames, search_top):
     return marked
 
 
-def track_clip(clip, search_top=DEFAULT_SEARCH_TOP):
+def track_clip(clip, search_top=DEFAULT_SEARCH_TOP, wall_frame=False):
     with tempfile.TemporaryDirectory() as directory:
         frames = extract_frames(clip, directory)
-        results = [track_frame(path, search_top=search_top) for path in frames]
-        tracked = drop_short_runs(fill_gaps(extend_clipped(keep_order_continuous(results))))
-        return add_dissolves(smooth(tracked), frames, search_top)
+        results = [track_frame(path, search_top=search_top, wall_frame=wall_frame) for path in frames]
+        tracked = smooth(drop_short_runs(fill_gaps(extend_clipped(keep_order_continuous(results)))))
+        if wall_frame:
+            # The frame's picture never dissolves: every quad is keyed.
+            return [dict(r, keyed=True) if r else None for r in tracked]
+        return add_dissolves(tracked, frames, search_top)
 
 
 def write_csv(output, tracks):
@@ -518,7 +571,12 @@ def write_csv(output, tracks):
 def main(argv):
     args = argv[1:]
     search_top = DEFAULT_SEARCH_TOP
-    if args[:1] == ["--search-top"]:
+    wall_frame = False
+    if args[:1] == ["--wall-frame"]:
+        wall_frame = True
+        search_top = 0.0
+        args = args[1:]
+    elif args[:1] == ["--search-top"]:
         if len(args) < 2:
             return usage()
         search_top = float(args[1])
@@ -532,7 +590,7 @@ def main(argv):
     tracks = []
     for clip in clips:
         name = os.path.splitext(os.path.basename(clip))[0]
-        results = track_clip(clip, search_top)
+        results = track_clip(clip, search_top, wall_frame)
         visible = sum(1 for r in results if r)
         print(f"{name}: {visible}/{len(results)} frames with a quad", file=sys.stderr)
         tracks.append((name, results))
@@ -541,7 +599,7 @@ def main(argv):
 
 
 def usage():
-    print("usage: track-photo-quads.py [--search-top FRACTION] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]", file=sys.stderr)
+    print("usage: track-photo-quads.py [--search-top FRACTION | --wall-frame] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]", file=sys.stderr)
     return 2
 
 

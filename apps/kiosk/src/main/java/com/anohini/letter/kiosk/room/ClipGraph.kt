@@ -13,6 +13,7 @@ import com.anohini.letter.kiosk.room.AnoPose.STRETCH
 import com.anohini.letter.kiosk.room.AnoPose.TEA
 import com.anohini.letter.kiosk.room.AnoPose.WATER_PLANT
 import com.anohini.letter.kiosk.room.AnoPose.WRITE_LETTER
+import com.anohini.letter.kiosk.room.composite.CLIP_FRAME_COUNT
 
 /** How the wall frame appears in a clip. */
 enum class FrameUse {
@@ -28,9 +29,18 @@ enum class FrameUse {
 
 /**
  * One video clip: it starts on the [from] keyframe and ends on the [to] keyframe.
- * A clip with `from == to` is a hold loop. [name] is the raw resource name (res/raw).
+ * A clip with `from == to` is a hold loop. [name] is the raw resource name (res/raw);
+ * [frameCount] its frames at 24 fps (121 for 5 s). A [planOnly] clip is never on a route:
+ * it plays only when asked for by name (a plan, or the motion of a pose: [ClipGraph.motionOf]).
  */
-data class AnoClip(val from: AnoPose, val to: AnoPose, val name: String, val frameUse: FrameUse = FrameUse.NONE) {
+data class AnoClip(
+    val from: AnoPose,
+    val to: AnoPose,
+    val name: String,
+    val frameUse: FrameUse = FrameUse.NONE,
+    val frameCount: Int = CLIP_FRAME_COUNT,
+    val planOnly: Boolean = false
+) {
     val isHold: Boolean get() = from == to
 }
 
@@ -38,8 +48,12 @@ data class AnoClip(val from: AnoPose, val to: AnoPose, val name: String, val fra
  * Poses are nodes and clips are edges; holds are self-loops. Routes are the shortest
  * chains of transition clips (breadth-first, in declaration order) among the [usable]
  * clips, so a new direct clip only needs a new entry in the clip list.
+ *
+ * A pose in [motions] is not a place but a motion: an exact chain of clips (by name) that
+ * ends in another pose, e.g. posting the letter (writing, then back to the desk). Asking
+ * for it plays the chain ([motionOf]).
  */
-class ClipGraph(val clips: List<AnoClip>) {
+class ClipGraph(val clips: List<AnoClip>, private val motions: Map<AnoPose, List<String>> = emptyMap()) {
 
     private val transitionsFrom: Map<AnoPose, List<AnoClip>> =
         clips.filterNot { it.isHold }.groupBy { it.from }
@@ -49,11 +63,19 @@ class ClipGraph(val clips: List<AnoClip>) {
     fun clipNamed(name: String): AnoClip? = clips.firstOrNull { it.name == name }
 
     /** The same graph with only the clips that are [available] (e.g. imported). */
-    fun onlyAvailable(available: (String) -> Boolean): ClipGraph = ClipGraph(clips.filter { available(it.name) })
+    fun onlyAvailable(available: (String) -> Boolean): ClipGraph = ClipGraph(clips.filter { available(it.name) }, motions)
+
+    /** The clips [pose] stands for when it is a motion; null for a plain pose, or while one of them is missing. */
+    fun motionOf(pose: AnoPose): List<AnoClip>? {
+        val names = motions[pose] ?: return null
+        val chain = names.map { clipNamed(it) ?: return null }
+        return chain.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * The transition clips from [from] to [to]; empty when they are the same pose or
      * unreachable. By default only clips without the frame are used ([FrameUse.NONE]).
+     * [AnoClip.planOnly] clips are never used.
      */
     fun route(from: AnoPose, to: AnoPose, usable: (AnoClip) -> Boolean = { it.frameUse == FrameUse.NONE }): List<AnoClip> {
         if (from == to) return emptyList()
@@ -62,7 +84,7 @@ class ClipGraph(val clips: List<AnoClip>) {
         while (queue.isNotEmpty() && to !in arrivedBy) {
             val pose = queue.removeFirst()
             transitionsFrom[pose].orEmpty()
-                .filter { usable(it) && it.to != from && it.to !in arrivedBy }
+                .filter { !it.planOnly && usable(it) && it.to != from && it.to !in arrivedBy }
                 .forEach { clip ->
                     arrivedBy[clip.to] = clip
                     queue.addLast(clip.to)
@@ -91,22 +113,27 @@ private fun toFrameOnWall(from: AnoPose, frameUse: FrameUse): AnoClip =
 
 private fun AnoPose.resourceId(): String = keyframe.lowercase()
 
+/** Posting the letter: she folds it, posts it into the mailbox and returns to the desk (10 s). */
+private const val POST_LETTER_CLIP = "ano_r04_post_to_d"
+private const val POST_LETTER_FRAMES = 241
+
 /**
- * The motion-2 clips (Kling 4.0, 9:16, 5 s; apps/kiosk/scripts/import-ano-clips.sh lists
- * the same names). The app plays the ones that are imported ([ClipGraph.onlyAvailable]);
+ * The motion-2 clips (Kling 4.0, 9:16, 5 s, the posting 10 s; apps/kiosk/scripts/import-ano-clips.sh
+ * lists the same names). The app plays the ones that are imported ([ClipGraph.onlyAvailable]);
  * a pose whose clips are not there yet is simply unreachable. Motion-1 clips are not
  * mixed in: their room still has the window.
  */
 val AnoClipGraph = ClipGraph(
     listOf(
         hold(IDLE),
+        // A kept note ends with r04-to-D (she puts the pen down); a sent one with the posting
+        // (LETTER_DONE, a motion: writing, then r04-post-to-D, which no route uses).
         clip(IDLE, WRITE_LETTER), hold(WRITE_LETTER), clip(WRITE_LETTER, IDLE),
-        clip(WRITE_LETTER, LETTER_DONE),
+        AnoClip(WRITE_LETTER, IDLE, POST_LETTER_CLIP, frameCount = POST_LETTER_FRAMES, planOnly = true),
         clip(IDLE, STRETCH), clip(STRETCH, IDLE),
         clip(IDLE, NAP), hold(NAP), clip(NAP, IDLE),
         clip(IDLE, AWAY), hold(AWAY), clip(AWAY, IDLE),
         clip(IDLE, TEA), hold(TEA), clip(TEA, IDLE),
-        clip(IDLE, LETTER_DONE), clip(LETTER_DONE, IDLE),
         clip(IDLE, WATER_PLANT), hold(WATER_PLANT), clip(WATER_PLANT, IDLE),
         // Night (reached only by a cut): she switches the lamp off and leaves.
         clip(NIGHT, NIGHT_EMPTY),
@@ -121,7 +148,8 @@ val AnoClipGraph = ClipGraph(
         fromFrameOnWall(LOOK_AT_PHOTO, FrameUse.HUNG),
         hold(LOOK_AT_PHOTO, FrameUse.HUNG),
         toFrameOnWall(LOOK_AT_PHOTO, FrameUse.HUNG)
-    )
+    ),
+    motions = mapOf(LETTER_DONE to listOf(POST_LETTER_CLIP))
 )
 
 /** Night: the room fades to her reading by the lamp; this clip then takes her out. */

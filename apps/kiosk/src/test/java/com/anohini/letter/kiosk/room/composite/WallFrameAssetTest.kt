@@ -31,12 +31,15 @@ class WallFrameAssetTest {
     }
 
     @Test
-    fun `a frame carried in at the side slides in without a fade`() {
+    fun `the frame's picture never dissolves, so the photo shows wherever the grey is`() {
         assumeTrue(quads.exists())
         val table = parsePhotoQuads(quads.readText())
-        val first = (0 until 121).first { table.frame("ano_r09b_to_r18c", it) != null }
-        assertTrue(requireNotNull(table.frame("ano_r09b_to_r18c", first)).edgeCut)
-        assertEquals(1f, table.fadeAt("ano_r09b_to_r18c", first), 0f)
+        table.clipNames.forEach { clip ->
+            (0 until table.frameCount(clip)).filter { table.frame(clip, it) != null }.forEach { index ->
+                assertTrue("$clip $index keyed", requireNotNull(table.frame(clip, index)).keyed)
+                assertEquals("$clip $index fade", 1f, table.fadeAt(clip, index), 0f)
+            }
+        }
     }
 
     @Test
