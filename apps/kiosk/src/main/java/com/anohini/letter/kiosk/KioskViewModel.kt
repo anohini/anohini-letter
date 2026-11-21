@@ -15,11 +15,22 @@ import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoSource
+import com.anohini.letter.kiosk.photos.decodeSampled
+import com.anohini.letter.kiosk.room.AnoClipGraph
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AutoWriting
+import com.anohini.letter.kiosk.room.ClipGraph
 import com.anohini.letter.kiosk.room.RoomFade
 import com.anohini.letter.kiosk.room.RoomNight
+import com.anohini.letter.kiosk.room.RoomPhase
+import com.anohini.letter.kiosk.room.RoomScenes
+import com.anohini.letter.kiosk.room.RoomScenesState
+import com.anohini.letter.kiosk.room.RoomStage
+import com.anohini.letter.kiosk.room.RoomVideoSetup
+import com.anohini.letter.kiosk.room.frame.WallFrameClips
+import com.anohini.letter.kiosk.room.frame.WallFrameRunner
+import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -36,12 +47,20 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private const val TAG = "KioskViewModel"
+
+/** The family photo on the wall is decoded about this large (the frame's picture is about 500 x 360 video pixels). */
+private const val WALL_PHOTO_DECODE_PX = 1024
 
 /** Wait before re-attaching the photo listener after an error (e.g. offline at start). */
 private const val PHOTO_RETRY_DELAY_MILLIS = 30_000L
@@ -72,6 +91,14 @@ class KioskViewModel(
     private val tierCooldown: TierCooldown? = null,
     /** True while it is night by the clock; drives night and morning in Ano's room. Null: always day. */
     nightWindow: Flow<Boolean>? = null,
+    /** Ano's clips that are imported (the motion-2 graph limited to them). */
+    clipGraph: ClipGraph = AnoClipGraph,
+    /** Raw clips by name, for the room video. Null: no room video (tests). */
+    clipResources: ((String) -> Int?)? = null,
+    /** Loads the room video's GL effects (off the main thread). Null: the video plays without them. */
+    loadScenes: (suspend (RoomStage) -> RoomScenes?)? = null,
+    /** Debug builds: placeholder pictures hung in the room instead of the family's photos (never a real photo in tests). */
+    wallPictures: List<Pair<String, Bitmap>>? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -83,8 +110,28 @@ class KioskViewModel(
     private val _photos = MutableStateFlow<List<HomePhoto>>(emptyList())
     val photos: StateFlow<List<HomePhoto>> = _photos.asStateFlow()
 
+    /** The room's state shared with the video's GL effects: the wall frame, the clips playing, decoded photos. */
+    private val stage = RoomStage(WallFrameClips.motion2(clipGraph))
+
     /** Ano's clip state machine for the room video; kept here so it survives rotation. */
-    val ano: AnoDirector = AnoDirector()
+    val ano: AnoDirector = AnoDirector(clipGraph) { stage.frameHung }
+
+    private val _roomScenes = MutableStateFlow<RoomScenesState>(RoomScenesState.Loading)
+
+    /** What the room video needs; null without clip resources (tests). */
+    val roomVideo: RoomVideoSetup? = clipResources?.let { RoomVideoSetup(stage, it, _roomScenes.asStateFlow()) }
+
+    private val _wallUsesRealPhotos = MutableStateFlow(wallPictures == null)
+
+    /** Debug builds: whether the wall shows the family's photos instead of the placeholders. */
+    val wallUsesRealPhotos: StateFlow<Boolean> = _wallUsesRealPhotos.asStateFlow()
+
+    /** The pictures for the wall: the family's photos, or (debug) the placeholders; ids, newest first. */
+    private val wallPhotoIds: StateFlow<List<String>> =
+        combine(_photos, _wallUsesRealPhotos) { photos, real ->
+            if (real || wallPictures == null) photos.map(HomePhoto::id) else wallPictures.map { it.first }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, wallPictures?.map { it.first } ?: emptyList())
+
 
     /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
     private var autoWriting = AutoWriting()
@@ -94,6 +141,15 @@ class KioskViewModel(
 
     /** Night and morning in the room; runs on the main thread (viewModelScope), like the director. */
     private val roomNight = RoomNight(ano, roomFade, viewModelScope)
+
+    private val wallFrames = WallFrameRunner(
+        director = ano,
+        stage = stage,
+        photoIds = wallPhotoIds,
+        prepare = { id -> prepareWallPicture(id, wallPictures) },
+        allowed = { mayStartFramePlan(it, night = roomNight.phase.value == RoomPhase.NIGHT, writing = autoWriting.active) },
+        fade = roomFade
+    )
 
     init {
         household?.let { session ->
@@ -105,6 +161,36 @@ class KioskViewModel(
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
         nightWindow?.let { window -> viewModelScope.launch { roomNight.followWindow(window) } }
+        if (roomVideo != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val scenes = loadScenes?.invoke(stage)
+                _roomScenes.value = scenes?.let { RoomScenesState.Ready(it) } ?: RoomScenesState.Unavailable
+            }
+            viewModelScope.launch { wallFrames.run() }
+        }
+    }
+
+    /** Debug only: switch the wall between the family's photos and the placeholders (the hung one fades off). */
+    fun toggleRealWallPhotos() {
+        _wallUsesRealPhotos.update { !it }
+    }
+
+    /** Debug only: the next change of the wall photo now (hang the first, or swap), if she is free. */
+    fun changeWallPhotoNow() {
+        viewModelScope.launch { wallFrames.changeNow() }
+    }
+
+    /** Decodes the wall picture [id] into the stage for the GL effects; false if it cannot be. */
+    private suspend fun prepareWallPicture(id: String, pictures: List<Pair<String, Bitmap>>?): Boolean {
+        val bitmap = decodeWallPicture(id, pictures) ?: return false
+        stage.photos = stage.photos + (id to bitmap)
+        return true
+    }
+
+    private suspend fun decodeWallPicture(id: String, pictures: List<Pair<String, Bitmap>>?): Bitmap? {
+        pictures?.firstOrNull { it.first == id }?.let { return it.second }
+        val photo = _photos.value.firstOrNull { it.id == id } ?: return null
+        return withContext(Dispatchers.Default) { decodeSampled(photo.jpeg, WALL_PHOTO_DECODE_PX, WALL_PHOTO_DECODE_PX) }
     }
 
     /** Debug only: night in the room now (until "Morning now" or the end of the next night window). */
@@ -152,19 +238,19 @@ class KioskViewModel(
     fun onFrameCaptured(frame: Bitmap, reason: CaptureReason) {
         val capturedAtMillis = wallClock()
         _state.update { it.captioningStarted() }
-        driveAno { it.onCaptioningStarted(ano.state.value.target) }
+        driveAno { it.onCaptioningStarted(ano.state.value) }
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val entry = captionAndDiscard(frame, capturedAtMillis)
                 _state.update { it.withCaption(entry) }
                 val sent = decideAndSend(reason, entry)
-                driveAno { it.onNoteFinished(ano.state.value.target, sent) }
+                driveAno { it.onNoteFinished(ano.state.value, sent) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Caption failed ($reason)", e)
                 _state.update { it.withError(describe(e)) }
-                driveAno { it.onNoteFinished(ano.state.value.target, sent = false) }
+                driveAno { it.onNoteFinished(ano.state.value, sent = false) }
             } finally {
                 gate.finish()
             }

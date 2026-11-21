@@ -15,6 +15,9 @@ import kotlin.random.Random
 const val FRAME_SWAP_MIN_MILLIS = 5 * 60_000L
 const val FRAME_SWAP_MAX_MILLIS = 10 * 60_000L
 
+/** A plan that could not start (its photo did not decode, or she got busy) is tried again after this long. */
+const val FRAME_PLAN_RETRY_MILLIS = 10_000L
+
 fun frameSwapIntervalMillis(random: Random = Random.Default): Long =
     random.nextLong(FRAME_SWAP_MIN_MILLIS, FRAME_SWAP_MAX_MILLIS + 1)
 
@@ -26,7 +29,8 @@ data class FramePlan(val clips: List<AnoClip>, val incoming: String?)
  * - nothing on the wall, photos: carry the newest in and hang it;
  * - a photo on the wall and another to show (or the hung one was removed): take it
  *   down, carry it out, carry the next one in, hang it;
- * - a photo on the wall and no photos any more: take it down and carry it out;
+ * - a photo on the wall and no photos any more: take it down and carry it out (only
+ *   with a clip back from away without a frame, [WallFrameClips.fromAway]);
  * - otherwise (one photo, already hung; or no photos and no frame): null.
  */
 fun nextFramePlan(frame: WallFrame, photoIds: List<String>, clips: WallFrameClips): FramePlan? {
@@ -35,7 +39,7 @@ fun nextFramePlan(frame: WallFrame, photoIds: List<String>, clips: WallFrameClip
         hung == null && photoIds.isNotEmpty() ->
             FramePlan(listOf(clips.toAway, clips.carryIn, clips.hang), photoIds.first())
         hung != null && photoIds.isEmpty() ->
-            FramePlan(listOf(clips.takeDown, clips.carryOut, clips.fromAway), null)
+            clips.fromAway?.let { FramePlan(listOf(clips.takeDown, clips.carryOut, it), null) }
         hung != null && (photoIds.size > 1 || hung !in photoIds) ->
             FramePlan(listOf(clips.takeDown, clips.carryOut, clips.carryIn, clips.hang), nextPhotoId(photoIds, hung))
         else -> null
@@ -55,7 +59,8 @@ fun mayStartFramePlan(state: AnoState, night: Boolean, writing: Boolean): Boolea
  * (the first hang after start), then each next one at least [nextInterval] after the
  * one before started. [allowed] says whether a plan may start in a director state
  * ([mayStartFramePlan] with the current night and writing state); [start] carries it out
- * (records the incoming photo and asks the director for the plan).
+ * (decodes the incoming photo, records it and asks the director for the plan) and says
+ * whether it did; if not, it is tried again after [FRAME_PLAN_RETRY_MILLIS].
  */
 suspend fun runWallFrameSchedule(
     states: Flow<AnoState>,
@@ -63,16 +68,15 @@ suspend fun runWallFrameSchedule(
     frame: Flow<WallFrame>,
     clips: WallFrameClips,
     allowed: (AnoState) -> Boolean,
-    start: (FramePlan) -> Unit,
+    start: suspend (FramePlan) -> Boolean,
     nextInterval: () -> Long = { frameSwapIntervalMillis() }
 ) {
-    var first = true
+    var waitMillis = 0L
     while (true) {
-        if (!first) delay(nextInterval())
+        if (waitMillis > 0) delay(waitMillis)
         val plan = combine(states, photoIds, frame) { state, ids, wall ->
             if (allowed(state)) nextFramePlan(wall, ids, clips) else null
         }.filterNotNull().first()
-        start(plan)
-        first = false
+        waitMillis = if (start(plan)) nextInterval() else FRAME_PLAN_RETRY_MILLIS
     }
 }

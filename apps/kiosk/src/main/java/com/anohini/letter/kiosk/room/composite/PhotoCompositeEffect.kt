@@ -18,11 +18,8 @@ private const val TAG = "PhotoComposite"
 /** Key: a colour distance (RGB, 0..1) up to the first value is the picture; beyond the second, not. */
 private val KEY_RANGE = floatArrayOf(0.10f, 0.24f)
 
-/** The quad is grown by this much (video pixels), so the picture's soft edge is covered. */
+/** The quad is grown by this much (video pixels), so the picture's soft edge is reached (only its grey share is replaced). */
 private const val GROW_PX = 2.0f
-
-/** Within this many pixels inside the edge the key is ignored (no grey fringe). */
-private const val RIM_PX = 1.5f
 
 /**
  * Composites [scene]'s photo into the tracked grey picture area of the playing clip,
@@ -49,20 +46,23 @@ private class PhotoCompositeShaderProgram(
         throw VideoFrameProcessingException(e)
     }
 
-    /** Timestamp of the first frame since start or flush: time zero of the scene's timeline. */
-    private var originUs: Long? = null
+    private var texelSize = floatArrayOf(0f, 0f)
     private var lastClip: String? = null
+    private val timeBase = RoomTimeBase(scene.frames.current())
     private var photoTexId = 0
     private var uploadedPhoto: Bitmap? = null
 
-    override fun configure(inputWidth: Int, inputHeight: Int): Size = Size(inputWidth, inputHeight)
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        texelSize = floatArrayOf(1f / inputWidth, 1f / inputHeight)
+        return Size(inputWidth, inputHeight)
+    }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
-            val origin = originUs ?: presentationTimeUs.also { originUs = it }
-            val frame = scene.timeline?.frameAt(presentationTimeUs - origin)
-            logClipChange(frame, presentationTimeUs - origin)
-            val photo = currentPhotoTexture()
+            val room = timeBase.frameAt(presentationTimeUs, scene.frames.current())
+            val frame = room?.let { ClipFrame(it.clip, it.index) }
+            logClipChange(frame, presentationTimeUs)
+            val photo = currentPhotoTexture(room?.compositePhoto)
             val placement = if (scene.enabled && photo != null) placementAt(scene.table, frame) else null
             program.use()
             program.setSamplerTexIdUniform("uTexSampler", inputTexId, 0)
@@ -81,7 +81,7 @@ private class PhotoCompositeShaderProgram(
         program.setFloatsUniform("uVideoSize", floatArrayOf(scene.videoWidth, scene.videoHeight))
         program.setFloatsUniform("uKeyRange", KEY_RANGE)
         program.setFloatUniform("uGrowPx", GROW_PX)
-        program.setFloatUniform("uRimPx", RIM_PX)
+        program.setFloatsUniform("uTexelSize", texelSize)
         if (placement == null || clip == null || photo == null) {
             program.setFloatUniform("uAlpha", 0f)
             program.setFloatsUniform("uHomography", IDENTITY)
@@ -101,26 +101,30 @@ private class PhotoCompositeShaderProgram(
         program.setFloatUniform("uKeyed", if (placement.keyed) 1f else 0f)
     }
 
-    /** Uploads the scene's photo to [photoTexId] when it changed; returns the photo, or null without one. */
-    private fun currentPhotoTexture(): Bitmap? {
-        val photo = scene.photo?.takeUnless { it.isRecycled }
+    /**
+     * Uploads [wanted] to [photoTexId] when a different photo is wanted; returns the
+     * photo, or null without one. The texture stays while no photo is wanted (between
+     * the clips that show it), so it is not uploaded again at every hand-off.
+     */
+    private fun currentPhotoTexture(wanted: Bitmap?): Bitmap? {
+        val photo = wanted?.takeUnless { it.isRecycled } ?: return null
         if (photo !== uploadedPhoto) {
             if (photoTexId != 0) GlUtil.deleteTexture(photoTexId)
-            photoTexId = if (photo != null) GlUtil.createTexture(photo) else 0
+            photoTexId = GlUtil.createTexture(photo)
             uploadedPhoto = photo
         }
         return photo
     }
 
-    private fun logClipChange(frame: ClipFrame?, elapsedUs: Long) {
+    private fun logClipChange(frame: ClipFrame?, presentationTimeUs: Long) {
         if (frame?.clip == lastClip) return
-        Log.d(TAG, "Clip ${frame?.clip} frame ${frame?.index} at +$elapsedUs us")
+        Log.d(TAG, "Clip ${frame?.clip} frame ${frame?.index} at $presentationTimeUs us")
         lastClip = frame?.clip
     }
 
     override fun flush() {
-        originUs = null
         lastClip = null
+        timeBase.onFlush(scene.frames.current())
         super.flush()
     }
 

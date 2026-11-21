@@ -12,55 +12,72 @@ import org.junit.Test
 
 class AutoWritingTest {
 
+    private fun stateAt(target: AnoPose, deferred: List<AnoPose> = emptyList()) =
+        AnoState(playing = requireNotNull(AnoClipGraph.holdOf(IDLE)), next = null, target = target, resting = true, deferred = deferred)
+
     @Test
     fun `from idle she starts writing when a note is written`() {
-        val (state, request) = AutoWriting().onCaptioningStarted(target = IDLE)
+        val (state, request) = AutoWriting().onCaptioningStarted(stateAt(IDLE))
         assertEquals(WRITE_LETTER, request)
         assertTrue(state.active)
     }
 
     @Test
     fun `a sent note ends with letter done`() {
-        val (state, request) = AutoWriting(active = true).onNoteFinished(target = WRITE_LETTER, sent = true)
+        val (state, request) = AutoWriting(active = true).onNoteFinished(stateAt(WRITE_LETTER), sent = true)
         assertEquals(LETTER_DONE, request)
         assertFalse(state.active)
     }
 
     @Test
     fun `a note that was not sent ends with a plain return to idle`() {
-        assertEquals(IDLE, AutoWriting(active = true).onNoteFinished(target = WRITE_LETTER, sent = false).second)
+        assertEquals(IDLE, AutoWriting(active = true).onNoteFinished(stateAt(WRITE_LETTER), sent = false).second)
     }
 
     @Test
     fun `a pose picked from the menu is left alone at the start`() {
-        val (state, request) = AutoWriting().onCaptioningStarted(target = TEA)
+        val (state, request) = AutoWriting().onCaptioningStarted(stateAt(TEA))
         assertNull(request)
         assertFalse(state.active)
     }
 
     @Test
     fun `a pose picked from the menu while writing is left alone at the end`() {
-        val (state, request) = AutoWriting(active = true).onNoteFinished(target = TEA, sent = true)
+        val (state, request) = AutoWriting(active = true).onNoteFinished(stateAt(TEA), sent = true)
         assertNull(request)
         assertFalse(state.active)
     }
 
     @Test
     fun `writing picked from the menu is not ended by a note`() {
-        val (started, startRequest) = AutoWriting().onCaptioningStarted(target = WRITE_LETTER)
+        val (started, startRequest) = AutoWriting().onCaptioningStarted(stateAt(WRITE_LETTER))
         assertNull(startRequest)
         assertFalse(started.active)
-        assertNull(started.onNoteFinished(target = WRITE_LETTER, sent = true).second)
+        assertNull(started.onNoteFinished(stateAt(WRITE_LETTER), sent = true).second)
     }
 
     @Test
     fun `with the real director a sent note plays writing, letter done, then idle`() {
         val director = AnoDirector()
-        val (writing, start) = AutoWriting().onCaptioningStarted(director.state.value.target)
+        val (writing, start) = AutoWriting().onCaptioningStarted(director.state.value)
         start?.let(director::request)
         assertEquals(WRITE_LETTER, director.state.value.target)
-        val (_, end) = writing.onNoteFinished(director.state.value.target, sent = true)
+        val (_, end) = writing.onNoteFinished(director.state.value, sent = true)
         end?.let(director::request)
         assertEquals(LETTER_DONE, director.state.value.target)
+    }
+
+    @Test
+    fun `a note finished while writing still waits behind the wall frame ends with letter done`() {
+        val (state, request) = AutoWriting(active = true).onNoteFinished(stateAt(IDLE, deferred = listOf(WRITE_LETTER)), sent = true)
+        assertEquals(LETTER_DONE, request)
+        assertFalse(state.active)
+    }
+
+    @Test
+    fun `a second note while writing waits behind the wall frame keeps the writing`() {
+        val (state, request) = AutoWriting(active = true).onCaptioningStarted(stateAt(IDLE, deferred = listOf(WRITE_LETTER)))
+        assertNull(request)
+        assertTrue(state.active)
     }
 }

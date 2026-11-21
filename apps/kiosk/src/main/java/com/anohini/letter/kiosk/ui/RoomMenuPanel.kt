@@ -37,7 +37,7 @@ private val PILL_PADDING_VERTICAL = 8.dp
 
 /**
  * The room menu: a felt panel hanging from under the menu button, flush with the screen
- * edge. Ano's poses first (the pose she is in is the Deep Indigo pill with a gold bead; a
+ * edge. Ano's [poses] first (those she can reach now; the pose she is in is the Deep Indigo pill with a gold bead; a
  * requested pose she has not reached yet carries a gold bead; one-shot poses say they play
  * once), then, under a stitched divider, the [settings] as smaller pills and, in debug
  * builds, the read-only [debugStatus] line. Only as tall as its content, up to
@@ -46,6 +46,7 @@ private val PILL_PADDING_VERTICAL = 8.dp
 @Composable
 internal fun RoomMenuPanel(
     ano: AnoState,
+    poses: List<AnoPose>,
     onPose: (AnoPose) -> Unit,
     settings: List<MenuEntry>,
     debugStatus: String?,
@@ -65,7 +66,7 @@ internal fun RoomMenuPanel(
                 .padding(start = PANEL_PADDING_START, end = PANEL_PADDING_END, top = PANEL_PADDING_VERTICAL, bottom = PANEL_PADDING_VERTICAL),
             verticalArrangement = Arrangement.spacedBy(PILL_GAP)
         ) {
-            AnoPose.entries.filter { it.inMenu }.forEach { pose ->
+            poses.forEach { pose ->
                 PosePill(pose = pose, mark = poseMarkFor(pose, ano), onClick = { onPose(pose) })
             }
             StitchedDivider(modifier = Modifier.padding(vertical = 8.dp))

@@ -24,7 +24,8 @@ enum class RoomPhase { DAY, NIGHT }
  *   frame); after [NIGHT_READING_MILLIS] she switches the lamp off and leaves; the room
  *   rests empty and dark.
  * - morning: the room fades through dark to the empty day room ([MORNING_CLIP]'s first
- *   frame); after [MORNING_EMPTY_MILLIS] she walks in, sits and stretches.
+ *   frame); after [MORNING_EMPTY_MILLIS] she walks in, sits and stretches. Until that
+ *   clip is imported, the room fades straight to her at the desk, and she stretches.
  *
  * [followWindow] reacts to changes of the night window only (a start at night is a
  * change), so [night] and [morning] can also be called directly (debug) without the
@@ -46,20 +47,22 @@ class RoomNight(
     /** Good night: fade to her reading, then she leaves and the room stays dark. */
     fun night() {
         _phase.value = RoomPhase.NIGHT
+        val clip = director.graph.clipNamed(NIGHT_CLIP.name) ?: return
         run {
-            fade.through { director.cut(NIGHT_CLIP) }
+            fade.through { director.cut(clip) }
             delay(readingMillis)
-            if (director.state.value.target == NIGHT_CLIP.from) director.request(NIGHT_CLIP.to)
+            if (director.state.value.target == clip.from) director.request(clip.to)
         }
     }
 
     /** Good morning: fade to the empty day room, then she walks in and stretches. */
     fun morning() {
         _phase.value = RoomPhase.DAY
+        val clip = director.graph.clipNamed(MORNING_CLIP.name) ?: director.graph.holdOf(AnoPose.IDLE) ?: return
         run {
-            fade.through { director.cut(MORNING_CLIP) }
+            fade.through { director.cut(clip) }
             delay(emptyMillis)
-            if (director.state.value.target == MORNING_CLIP.from) director.request(AnoPose.STRETCH)
+            if (director.state.value.target == clip.from) director.request(AnoPose.STRETCH)
         }
     }
 

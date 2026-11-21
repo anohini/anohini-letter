@@ -15,11 +15,11 @@ import org.junit.Test
 
 class AnoDirectorCutAndPlanTest {
 
-    /** The wall-frame clips are not in the production graph yet; a test graph adds them. */
-    private val takeDown = AnoClip(IDLE, HANG, "frame_take_down")
-    private val carryOut = AnoClip(HANG, AWAY, "frame_carry_out")
-    private val carryIn = AnoClip(AWAY, HANG, "frame_carry_in")
-    private val hang = AnoClip(HANG, IDLE, "frame_hang")
+    /** Stand-in frame clips through the plain away pose (r09), carried like the real ones (plans only). */
+    private val takeDown = AnoClip(IDLE, HANG, "frame_take_down", FrameUse.CARRY)
+    private val carryOut = AnoClip(HANG, AWAY, "frame_carry_out", FrameUse.CARRY)
+    private val carryIn = AnoClip(AWAY, HANG, "frame_carry_in", FrameUse.CARRY)
+    private val hang = AnoClip(HANG, IDLE, "frame_hang", FrameUse.CARRY)
     private val graph = ClipGraph(AnoClipGraph.clips + listOf(takeDown, carryOut, carryIn, hang))
 
     private val director = AnoDirector(graph)
@@ -128,13 +128,21 @@ class AnoDirectorCutAndPlanTest {
     }
 
     @Test
-    fun `a request replaces a plan`() {
+    fun `a request before a plan starts replaces it`() {
+        director.request(TEA)
+        director.requestPlan(listOf(takeDown, carryOut))
+        director.request(STRETCH)
+        assertTrue(state.plan.isEmpty())
+        assertEquals(STRETCH, state.target)
+    }
+
+    @Test
+    fun `while she carries the frame, a request waits and plays once the plan is done`() {
         director.requestPlan(listOf(takeDown, carryOut, carryIn, hang))
         director.request(TEA)
-        assertTrue(state.plan.isEmpty())
-        assertEquals(TEA, state.target)
-        // The plan's first clip was already playing; from there, the shortest route to tea.
-        assertEquals(listOf("frame_take_down", "frame_hang", "ano_d_to_r10"), playUntilRest())
+        assertEquals(IDLE, state.target)
+        assertEquals(listOf(TEA), state.deferred)
+        assertEquals(listOf("frame_take_down", "frame_carry_out", "frame_carry_in", "frame_hang", "ano_d_to_r10"), playUntilRest())
         assertEquals(TEA, state.current)
     }
 

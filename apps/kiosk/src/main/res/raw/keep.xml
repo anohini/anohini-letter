@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ano's clips are looked up by name (AnoClipResources), never through R.raw: keep them all. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/ano_*" />

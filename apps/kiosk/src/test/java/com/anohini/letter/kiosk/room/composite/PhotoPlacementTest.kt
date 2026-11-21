@@ -9,9 +9,9 @@ class PhotoPlacementTest {
 
     private val table = parsePhotoQuads(
         listOf(
-            "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed",
-            "lift,0,0,,,,,,,,,,,,",
-            "lift,1,0.300,100,200,300,200,300,350,100,350,128,128,128,0"
+            "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge",
+            "lift,0,0,,,,,,,,,,,,,",
+            "lift,1,0.300,100,200,300,200,300,350,100,350,128,128,128,0,0"
         ).joinToString("\n")
     )
 

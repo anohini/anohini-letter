@@ -3,7 +3,7 @@ package com.anohini.letter.kiosk.room
 import com.anohini.letter.kiosk.room.AnoPose.IDLE
 import com.anohini.letter.kiosk.room.AnoPose.LETTER_DONE
 import com.anohini.letter.kiosk.room.AnoPose.TEA
-import com.anohini.letter.kiosk.room.AnoPose.WINDOW
+import com.anohini.letter.kiosk.room.AnoPose.NAP
 import com.anohini.letter.kiosk.room.AnoPose.WRITE_LETTER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -19,8 +19,8 @@ class ClipGraphTest {
         graph.route(from, to).map { it.name }
 
     @Test
-    fun `the graph holds all 27 clips`() {
-        assertEquals(27, graph.clips.size)
+    fun `the graph holds all 30 motion-2 clips`() {
+        assertEquals(30, graph.clips.size)
         assertEquals(graph.clips.size, graph.clips.map { it.name }.toSet().size)
     }
 
@@ -44,20 +44,22 @@ class ClipGraphTest {
 
     @Test
     fun `every menu pose can be reached from idle and can return to idle`() {
+        // Looking at the photo uses the clips with the frame hung (allowed while a photo hangs).
+        val withPhotoHung: (AnoClip) -> Boolean = { it.frameUse != FrameUse.CARRY }
         AnoPose.entries.filter { it.inMenu && it != IDLE }.forEach { pose ->
-            assertTrue(pose.name, graph.route(IDLE, pose).isNotEmpty())
-            assertTrue(pose.name, graph.route(pose, IDLE).isNotEmpty())
+            assertTrue(pose.name, graph.route(IDLE, pose, withPhotoHung).isNotEmpty())
+            assertTrue(pose.name, graph.route(pose, IDLE, withPhotoHung).isNotEmpty())
         }
     }
 
     @Test
     fun `idle to window is one clip`() {
-        assertEquals(listOf("ano_d_to_r07"), route(IDLE, WINDOW))
+        assertEquals(listOf("ano_d_to_r08"), route(IDLE, NAP))
     }
 
     @Test
     fun `window to tea goes through idle`() {
-        assertEquals(listOf("ano_r07_to_d", "ano_d_to_r10"), route(WINDOW, TEA))
+        assertEquals(listOf("ano_r08_to_d", "ano_d_to_r10"), route(NAP, TEA))
     }
 
     @Test
@@ -77,8 +79,8 @@ class ClipGraphTest {
 
     @Test
     fun `a new direct edge is used without other changes`() {
-        val extended = ClipGraph(graph.clips + AnoClip(WINDOW, TEA, "ano_r07_to_r10"))
-        assertEquals(listOf("ano_r07_to_r10"), extended.route(WINDOW, TEA).map { it.name })
+        val extended = ClipGraph(graph.clips + AnoClip(NAP, TEA, "ano_r08_to_r10"))
+        assertEquals(listOf("ano_r08_to_r10"), extended.route(NAP, TEA).map { it.name })
     }
 
     @Test

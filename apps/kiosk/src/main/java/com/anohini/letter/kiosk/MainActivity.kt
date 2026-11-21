@@ -29,10 +29,12 @@ import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.ui.CameraAccess
+import com.anohini.letter.kiosk.ui.DebugScreen
 import com.anohini.letter.kiosk.ui.FaceMenu
 import com.anohini.letter.kiosk.ui.HomeBackground
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
+import com.anohini.letter.kiosk.ui.MenuEntry
 import com.anohini.letter.kiosk.ui.rememberIsNight
 
 /**
@@ -136,13 +138,11 @@ private fun KioskRoute(
     val state by viewModel.state.collectAsState()
     val photos by viewModel.photos.collectAsState()
     val faceMenu = viewModel.faces?.let { rememberFaceMenu(it) }
-    // Debug builds only: the photo composite test covers the screen while it plays.
-    var photoTestOpen by remember { mutableStateOf(false) }
+    // Debug builds only: a test screen covers the room while it plays.
+    var openTest by remember { mutableStateOf<DebugScreen?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
-        KioskHome(state, photos, cameraAccess, viewModel, faceMenu, background, { background = it }) {
-            photoTestOpen = true
-        }
-        photoCompositeTest?.takeIf { photoTestOpen }?.invoke { photoTestOpen = false }
+        KioskHome(state, photos, cameraAccess, viewModel, faceMenu, background, { background = it }) { openTest = it }
+        openTest?.content?.invoke { openTest = null }
     }
 }
 
@@ -155,7 +155,7 @@ private fun KioskHome(
     faceMenu: FaceMenu?,
     background: HomeBackground,
     onShowBackground: (HomeBackground) -> Unit,
-    onOpenPhotoTest: () -> Unit
+    onOpenTest: (DebugScreen) -> Unit
 ) {
     KioskHomeScreen(
         state = state,
@@ -167,13 +167,17 @@ private fun KioskHome(
             onDebugCapture = if (BuildConfig.DEBUG) viewModel::requestImmediateCapture else null,
             onShowBackground = onShowBackground,
             onDebugFamilyMessage = if (BuildConfig.DEBUG) viewModel::showSampleFamilyMessage else null,
-            onDebugPhotoComposite = if (photoCompositeTest != null) onOpenPhotoTest else null,
+            debugTests = debugScreens.map { test -> MenuEntry(test.label) { onOpenTest(test) } },
             onDebugNight = if (BuildConfig.DEBUG) viewModel::nightNow else null,
-            onDebugMorning = if (BuildConfig.DEBUG) viewModel::morningNow else null
+            onDebugMorning = if (BuildConfig.DEBUG) viewModel::morningNow else null,
+            onDebugWallPhoto = if (BuildConfig.DEBUG) viewModel::changeWallPhotoNow else null,
+            onDebugToggleRealWallPhotos = if (BuildConfig.DEBUG) viewModel::toggleRealWallPhotos else null,
+            debugRealWallPhotos = viewModel.wallUsesRealPhotos.collectAsState().value
         ),
         background = background,
         director = viewModel.ano,
         roomFade = viewModel.roomFade,
+        roomVideo = viewModel.roomVideo,
         faceMenu = faceMenu
     )
 }

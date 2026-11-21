@@ -9,7 +9,7 @@ data class MenuEntry(val label: String, val onClick: () -> Unit)
 /**
  * The settings for the person setting up the terminal, in menu order: the background
  * toggle, pairing, face items (when face names are on), and "Caption now", "Show a
- * family message", "Test photo composite", "Night now" and "Morning now" (debug only).
+ * family message", the debug tests, "Night now" and "Morning now" (debug only).
  * Face items call [openFaceDialog]; the caller hosts the dialog and closes its own menu.
  */
 fun settingsEntries(
@@ -22,10 +22,15 @@ fun settingsEntries(
     MenuEntry("Pair another phone", actions.onPairAnotherPhone)
 ) + faceEntries(faceMenu, openFaceDialog) + listOfNotNull(
     actions.onDebugCapture?.let { MenuEntry("Caption now", it) },
-    actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) },
-    actions.onDebugPhotoComposite?.let { MenuEntry("Test photo composite", it) },
+    // Family words show on the photo background's card only (the room has no card for now).
+    actions.onDebugFamilyMessage?.takeIf { background == HomeBackground.PHOTOS }?.let { MenuEntry("Show a family message", it) },
+) + actions.debugTests + listOfNotNull(
     actions.onDebugNight?.let { MenuEntry("Night now", it) },
-    actions.onDebugMorning?.let { MenuEntry("Morning now", it) }
+    actions.onDebugMorning?.let { MenuEntry("Morning now", it) },
+    actions.onDebugWallPhoto?.let { MenuEntry("Hang or swap the photo now", it) },
+    actions.onDebugToggleRealWallPhotos?.let {
+        MenuEntry(if (actions.debugRealWallPhotos) "Use placeholder wall photos" else "Use real wall photos", it)
+    }
 )
 
 private fun backgroundToggle(background: HomeBackground, show: (HomeBackground) -> Unit): MenuEntry =

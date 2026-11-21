@@ -24,6 +24,13 @@ that nothing is happening.
 
 ## State to motion
 
+The room is motion-2 (`anohini-docs/images/ano/motion-2/`): no window, a small
+brass nail on the wall, and the family's photo in a large frame hung on it.
+Once a photo hangs, the app draws the frame (with the photo) over every clip
+without it, day and night, and Ano passes in front of it; the clips with the
+frame in the video are only the hanging, taking down and looking-at-the-photo
+ones.
+
 | App state | Ano does | Clips | What it tells Teruko |
 | --- | --- | --- | --- |
 | Nothing happening (day) | Rests chin on hand; about once a minute a small idle movement | `idle` | Ano is here, all is calm |
@@ -31,17 +38,31 @@ that nothing is happening.
 | Writing a note (captioning) | Takes the pen and writes | `D-to-r04`, `r04-hold` | Ano is writing about the moment |
 | Note sent to the family | Finishes, holds up the sealed envelope, puts it down | `r04-to-r13`, `r13-to-D` | Ano told the family |
 | Note kept (same situation, not sent) | Puts the pen down | `r04-to-D` | Ano noted it, nothing sent |
-| Family photo or words arrive | Lifts the photo and shows it; the family line shows on the card | `D-to-r16a/b`, `r16a/b-hold`, `r16a/b-to-D` | Something arrived from the family |
+| A family photo is on the wall (first after start) | Pushes the chair aside, walks out, carries the framed photo in, hangs it on the nail, puts the chair back and sits | `D-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | The family's photo is with her |
+| Time for the next photo (every 5-10 minutes, with two photos or more) | Takes the frame down, carries it out, brings the next one in and hangs it | `r19-to-r18c`, `r18c-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | Something new from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
 | Room goes dark (night) | The room turns to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark | fade to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
 | Morning, first movement | The room turns to day (empty), Ano walks in from the right, sits and stretches | fade to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
 | Daily letter sent (morning) | Holds up the envelope | `D-to-r13`, `r13-to-D` | Yesterday's letter reached the family |
-| Camera off (permission denied) | Is away from the desk | `D-to-r09`, `r09-hold` | Ano cannot see now |
-| Long quiet afternoon (ambient) | Tea, the plant, the window, in turn | `r10`, `r14`, `r07` | Nothing is happening, life goes on |
+| Camera off (permission denied) | For now nothing shows it: the room card that said so is gone, and the motion-2 "away" clips do not exist yet. Once `D-to-r09` and `r09-hold` land, Ano will be away from the desk | (`D-to-r09`, `r09-hold`) | Ano cannot see now |
+| Long quiet afternoon (ambient) | Tea, the plant, looking at the photo on the wall, in turn | `r10`, `r14`, `r19-to-r20`, `r20-hold`, `r20-to-r19` | Nothing is happening, life goes on |
 
-`r11` (pointing at the photo frame) is kept for a later state: Teruko
-standing in front of the frame for a while (the photo loop), if that
-becomes visible on the terminal.
+The window motion (`r07`) is gone with the window; looking at the photo (`r20`,
+only while a photo hangs) takes its place. `r11` (pointing at the photo stand)
+is dropped.
+
+The wall photo has its own schedule, not the ambient one: the first photo is
+hung right after the kiosk starts (as soon as Ano rests at the desk), then the
+next one every 5 to 10 minutes (only with two photos or more). It never happens
+in the night window, never while a note is being written or the letter goes
+out, and waits until Ano rests at the desk. A note written while she carries
+the frame is not lost: the writing and the letter follow once the frame hangs.
+A photo the family deletes comes off the wall at once, behind a fade, as soon
+as the frame is not in the video; the next photo, if any, is hung after that.
+
+Until `D-to-r09`, `r09-hold` and `r09-to-D` exist for motion-2, "step out" is
+not offered and the morning fades straight to Ano at the desk, where she
+stretches.
 
 ## Timing
 

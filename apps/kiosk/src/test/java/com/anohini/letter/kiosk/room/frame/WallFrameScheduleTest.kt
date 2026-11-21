@@ -5,7 +5,6 @@ import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryIn
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryOut
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.clips
-import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.fromAway
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.hang
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.takeDown
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.toAway
@@ -53,8 +52,15 @@ class WallFrameScheduleTest {
     }
 
     @Test
-    fun `without photos the frame is taken away`() {
-        assertEquals(FramePlan(listOf(takeDown, carryOut, fromAway), null), nextFramePlan(WallFrame(hung = "a"), emptyList(), clips))
+    fun `without photos the frame stays while there is no clip back from away`() {
+        assertNull(nextFramePlan(WallFrame(hung = "a"), emptyList(), clips))
+    }
+
+    @Test
+    fun `without photos the frame is taken away when it can be`() {
+        val back = com.anohini.letter.kiosk.room.AnoClip(AnoPose.AWAY_CHAIR_LEFT, AnoPose.IDLE, "ano_r09b_to_d")
+        val withBack = clips.copy(fromAway = back)
+        assertEquals(FramePlan(listOf(takeDown, carryOut, back), null), nextFramePlan(WallFrame(hung = "a"), emptyList(), withBack))
     }
 
     @Test
@@ -87,6 +93,7 @@ class WallFrameScheduleTest {
                 started += it
                 // Pretend the plan ran: the photo is on the wall and she rests again.
                 frame.value = WallFrame(hung = it.incoming)
+                true
             }, nextInterval = { 300_000L })
         }
         runCurrent()
@@ -104,7 +111,7 @@ class WallFrameScheduleTest {
         val started = mutableListOf<FramePlan>()
         backgroundScope.launch {
             runWallFrameSchedule(director.state, MutableStateFlow(listOf("a")), MutableStateFlow(WallFrame()), clips,
-                allowed = { mayStartFramePlan(it, false, false) }, start = { started += it })
+                allowed = { mayStartFramePlan(it, false, false) }, start = { started += it; true })
         }
         runCurrent()
         assertTrue(started.isEmpty())
@@ -118,5 +125,19 @@ class WallFrameScheduleTest {
         }
         runCurrent()
         assertEquals(listOf("a"), started.map { it.incoming })
+    }
+
+    @Test
+    fun `a plan that could not start is tried again shortly`() = runTest {
+        val director = AnoDirector(WallFrameFixtures.graph)
+        var attempts = 0
+        backgroundScope.launch {
+            runWallFrameSchedule(director.state, MutableStateFlow(listOf("a")), MutableStateFlow(WallFrame()), clips,
+                allowed = { mayStartFramePlan(it, false, false) }, start = { attempts++; false }, nextInterval = { 300_000L })
+        }
+        runCurrent()
+        assertEquals(1, attempts)
+        advanceTimeBy(FRAME_PLAN_RETRY_MILLIS + 1)
+        assertEquals(2, attempts)
     }
 }

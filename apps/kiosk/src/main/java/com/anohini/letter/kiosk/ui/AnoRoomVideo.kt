@@ -37,6 +37,11 @@ import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPlaylist
 import com.anohini.letter.kiosk.room.ROOM_FADE_MILLIS
 import com.anohini.letter.kiosk.room.RoomFade
+import com.anohini.letter.kiosk.room.RoomScenes
+import com.anohini.letter.kiosk.room.RoomScenesState
+import com.anohini.letter.kiosk.room.RoomVideoSetup
+import com.anohini.letter.kiosk.room.composite.PhotoCompositeEffect
+import com.anohini.letter.kiosk.room.composite.WallFrameEffect
 import com.anohini.letter.kiosk.room.roomWallColor
 import com.anohini.letter.kiosk.room.RoomVideoFrame
 import com.anohini.letter.kiosk.room.roomVideoFrame
@@ -57,12 +62,16 @@ import com.anohini.letter.kiosk.room.runRestTimer
  * rotation it starts again from the director's state (a rest shows the pose keyframe).
  */
 @Composable
-fun AnoRoomVideo(director: AnoDirector, modifier: Modifier = Modifier, fade: RoomFade? = null) {
+fun AnoRoomVideo(director: AnoDirector, setup: RoomVideoSetup?, modifier: Modifier = Modifier, fade: RoomFade? = null) {
     val pose = director.state.collectAsState().value.current
     val wall = roomWallColor(pose)
     BoxWithConstraints(modifier = modifier.background(wall)) {
         val frame = roomVideoFrame(maxWidth.value, maxHeight.value)
-        RoomPlayer(director = director, frame = frame)
+        // The wall shows alone for the moment the effects take to load.
+        val scenes = setup?.scenes?.collectAsState()?.value
+        if (setup != null && scenes != null && scenes !is RoomScenesState.Loading) {
+            RoomPlayer(director = director, setup = setup, scenes = (scenes as? RoomScenesState.Ready)?.scenes, frame = frame)
+        }
         SeamGradient(frame = frame, wall = wall)
         if (MaterialTheme.brand.isNight && !pose.isNight) NightDim()
         fade?.let { FadeThroughDark(it) }
@@ -83,10 +92,16 @@ private fun FadeThroughDark(fade: RoomFade) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun RoomPlayer(director: AnoDirector, frame: RoomVideoFrame) {
+private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: RoomScenes?, frame: RoomVideoFrame) {
     val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
-    val playlist = remember(player) { AnoPlaylist(player, director, context.packageName) }
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply {
+            // The family photo in the wall frame: composited where the frame moves in the
+            // video, drawn over the clips without it. Set before the playlist prepares.
+            scenes?.let { setVideoEffects(listOf(PhotoCompositeEffect(it.composite), WallFrameEffect(it.wall))) }
+        }
+    }
+    val playlist = remember(player) { AnoPlaylist(player, director, context.packageName, setup.stage, setup.resolve) }
     // Declared before the lifecycle effect, so it is disposed after it: pause, then release.
     DisposableEffect(playlist) {
         playlist.start()

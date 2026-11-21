@@ -1,29 +1,33 @@
 package com.anohini.letter.kiosk.room
 
 /**
- * Ano's poses in her room (keyframes of motion-1 in the anohini-docs repo). Every clip
+ * Ano's poses in her room (keyframes of motion-2 in the anohini-docs repo: the room
+ * without a window, with a nail on the wall for the family photo's frame). Every clip
  * starts and ends exactly on a pose keyframe, so clips chain without cuts.
  *
- * [keyframe] is the id used in the docs repo (D is the default pose, r03b).
- * A [holdable] pose is a place to rest: she stays until something else is requested
- * (with a hold loop when the graph has one); the others are one-shot motions that play
- * once and return to [IDLE].
+ * [keyframe] is the id used in the docs repo (D is the default pose; r19, D with the
+ * frame on the wall, is [IDLE] with the frame hung: the app draws the frame over the
+ * clips without it). A [holdable] pose is a place to rest: she stays until something else
+ * is requested (with a hold loop when the graph has one); the others are one-shot motions
+ * that play once and return to [IDLE].
  *
- * [inMenu] poses are picked from the motion menu and joined by the clip graph. The others
- * are reached only by the app: the night poses through a fade ([AnoDirector.cut]), and
- * [HANG] (holding the wall frame) inside a planned chain of clips ([AnoDirector.requestPlan]).
+ * [inMenu] poses are picked from the motion menu (when the clips to reach them exist).
+ * The others are reached only by the app: the night poses through a fade
+ * ([AnoDirector.cut]), and the wall-frame poses inside a planned chain of clips
+ * ([AnoDirector.requestPlan]).
  */
 enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolean, val inMenu: Boolean = true) {
     IDLE("D", "Idle", holdable = true),
     WRITE_LETTER("r04", "Write a letter", holdable = true),
     STRETCH("r06", "Stretch", holdable = false),
-    WINDOW("r07", "Look out the window", holdable = true),
     NAP("r08", "Nap", holdable = true),
     AWAY("r09", "Step out", holdable = true),
     TEA("r10", "Tea", holdable = true),
-    POINT_AT_PHOTO("r11", "Point at the photo", holdable = false),
     LETTER_DONE("r13", "Letter done", holdable = false),
     WATER_PLANT("r14", "Water the plant", holdable = true),
+
+    /** Looking at the family photo on the wall, hands behind her back (only with a photo hung). */
+    LOOK_AT_PHOTO("r20", "Look at the photo", holdable = true),
 
     /** Night: reading her letter by the lamp. */
     NIGHT("r15", "Night", holdable = true, inMenu = false),
@@ -31,9 +35,12 @@ enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolea
     /** Night: the lamp is off and she has gone to bed; the room is empty and dark. */
     NIGHT_EMPTY("r17", "Night, empty room", holdable = true, inMenu = false),
 
-    /** Holding the wall frame up at the wall (hanging it, or taking it down). */
-    HANG("r18", "Hang the frame", holdable = false, inMenu = false);
+    /** Out of the room, the chair pushed to the left: before carrying a frame in, after carrying one out. */
+    AWAY_CHAIR_LEFT("r09b", "Out, chair moved", holdable = false, inMenu = false),
 
-    /** True for the poses of the night room (dark clips, no wall frame). */
+    /** On the hidden step at the wall, holding the frame up (hanging it, or taking it down). */
+    HANG("r18c", "Hang the frame", holdable = false, inMenu = false);
+
+    /** True for the poses of the night room (dark clips). */
     val isNight: Boolean get() = this == NIGHT || this == NIGHT_EMPTY
 }

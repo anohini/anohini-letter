@@ -4,7 +4,7 @@ import com.anohini.letter.kiosk.room.AnoPose.IDLE
 import com.anohini.letter.kiosk.room.AnoPose.LETTER_DONE
 import com.anohini.letter.kiosk.room.AnoPose.STRETCH
 import com.anohini.letter.kiosk.room.AnoPose.TEA
-import com.anohini.letter.kiosk.room.AnoPose.WINDOW
+import com.anohini.letter.kiosk.room.AnoPose.NAP
 import com.anohini.letter.kiosk.room.AnoPose.WRITE_LETTER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,17 +103,17 @@ class AnoDirectorTest {
     @Test
     fun `tea to window returns to idle first, then rests at the window`() {
         restAt(TEA)
-        director.request(WINDOW)
+        director.request(NAP)
         assertEquals("ano_r10_to_d", state.playing.name)
-        assertEquals(listOf("ano_d_to_r07"), playUntilRest())
-        assertEquals(WINDOW, state.current)
+        assertEquals(listOf("ano_d_to_r08"), playUntilRest())
+        assertEquals(NAP, state.current)
     }
 
     @Test
     fun `a request while a hold clip plays waits for the clip boundary`() {
         restAt(TEA)
         director.restTimerFired()
-        director.request(WINDOW)
+        director.request(NAP)
         assertEquals("ano_r10_hold", state.playing.name)
         assertEquals("ano_r10_to_d", state.next?.name)
     }
@@ -144,16 +144,16 @@ class AnoDirectorTest {
     @Test
     fun `the latest request wins`() {
         director.request(TEA)
-        director.request(WINDOW)
-        assertEquals(WINDOW, state.target)
+        director.request(NAP)
+        assertEquals(NAP, state.target)
         assertEquals("ano_d_to_r10", state.playing.name)
-        assertEquals(listOf("ano_r10_to_d", "ano_d_to_r07"), playUntilRest())
+        assertEquals(listOf("ano_r10_to_d", "ano_d_to_r08"), playUntilRest())
     }
 
     @Test
     fun `a request back to the pose being left reroutes from where the clip ends`() {
         restAt(TEA)
-        director.request(WINDOW)
+        director.request(NAP)
         director.request(TEA)
         assertEquals("ano_r10_to_d", state.playing.name)
         assertEquals("ano_d_to_r10", state.next?.name)
@@ -177,7 +177,7 @@ class AnoDirectorTest {
     @Test
     fun `a clip that ends with a clip queued starts the queued clip`() {
         director.request(TEA)
-        director.request(WINDOW)
+        director.request(NAP)
         director.clipEnded()
         assertFalse(state.resting)
         assertEquals("ano_r10_to_d", state.playing.name)
@@ -187,7 +187,7 @@ class AnoDirectorTest {
     fun `advance follows the clip the player actually started`() {
         restAt(TEA)
         director.restTimerFired()
-        director.request(WINDOW)
+        director.request(NAP)
         director.advance(AnoClipGraph.holdOf(TEA)!!)
         assertEquals("ano_r10_hold", state.playing.name)
         assertEquals("ano_r10_to_d", state.next?.name)
@@ -195,11 +195,11 @@ class AnoDirectorTest {
 
     @Test
     fun `the current pose is where the playing clip starts, or where she rests`() {
-        director.request(WINDOW)
+        director.request(NAP)
         assertEquals(IDLE, state.current)
         assertTrue(state.isPending)
         finishClip()
-        assertEquals(WINDOW, state.current)
+        assertEquals(NAP, state.current)
         assertFalse(state.isPending)
     }
 

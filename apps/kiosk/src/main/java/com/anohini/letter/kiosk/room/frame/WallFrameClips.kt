@@ -1,22 +1,18 @@
 package com.anohini.letter.kiosk.room.frame
 
 import com.anohini.letter.kiosk.room.AnoClip
-import com.anohini.letter.kiosk.room.composite.Quad
+import com.anohini.letter.kiosk.room.ClipGraph
 
 /**
- * The clips and geometry of the framed family photo on the wall (docs/decisions.md,
- * "Family photos hang on the wall in a frame"). Parameters, so new clips drop in:
- * - [takeDown]: from the desk she takes hold of the frame on the wall (idle -> hang).
- * - [carryOut]: she lifts it off and carries it out (hang -> away).
- * - [carryIn]: she carries a frame in and holds it up at the wall (away -> hang).
- * - [hang]: she lets go and goes back to the desk (hang -> idle); the frame stays.
- * - [toAway] / [fromAway]: she walks out / in without a frame (idle <-> away).
- *
- * [overlayQuad] is the photo's place on the wall (clip pixels) where the static overlay
- * draws it while other clips play: the last tracked quad of [hang], so the overlay and
- * the end of that clip line up. [overlayLeadMillis]: the overlay takes over this long
- * before [hang] ends ([hangDurationMillis]), once she has let go, so it is on screen
- * before the next clip (which has no frame) starts.
+ * The clips of the framed family photo on the wall (docs/decisions.md, "Family photos
+ * hang on the wall in a frame"). Parameters, so new clips drop in:
+ * - [takeDown]: from the desk she takes hold of the frame on the wall (r19 -> r18c).
+ * - [carryOut]: she lifts it off and carries it out (r18c -> r09b).
+ * - [carryIn]: she carries a frame in and holds it up at the wall (r09b -> r18c).
+ * - [hang]: she lets go and goes back to the desk (r18c -> r19); the frame stays.
+ * - [toAway]: she walks out without a frame, the chair pushed left (D -> r09b).
+ * - [fromAway]: she walks back in without a frame (r09b -> D), if such a clip exists;
+ *   without it, a hung frame is never taken away for good.
  */
 data class WallFrameClips(
     val takeDown: AnoClip,
@@ -24,10 +20,7 @@ data class WallFrameClips(
     val carryIn: AnoClip,
     val hang: AnoClip,
     val toAway: AnoClip,
-    val fromAway: AnoClip,
-    val overlayQuad: Quad,
-    val hangDurationMillis: Long,
-    val overlayLeadMillis: Long
+    val fromAway: AnoClip? = null
 ) {
     init {
         val desk = hang.to
@@ -37,10 +30,18 @@ data class WallFrameClips(
         require(carryOut.from == wall) { "carryOut must start at the wall" }
         require(carryIn.from == away && carryIn.to == wall) { "carryIn must go from away to the wall" }
         require(toAway.from == desk && toAway.to == away) { "toAway must go from the desk to away" }
-        require(fromAway.from == away && fromAway.to == desk) { "fromAway must go from away to the desk" }
-        require(overlayLeadMillis in 0..hangDurationMillis) { "The overlay lead must fit in the hang clip" }
+        require(fromAway == null || (fromAway.from == away && fromAway.to == desk)) { "fromAway must go from away to the desk" }
     }
 
-    /** The clips in which the frame moves (the photo is composited onto it per frame, no overlay). */
-    val moving: Set<AnoClip> get() = setOf(takeDown, carryOut, carryIn, hang)
+    companion object {
+        /** The motion-2 frame clips in [graph], or null while any of them is missing. */
+        fun motion2(graph: ClipGraph): WallFrameClips? {
+            val takeDown = graph.clipNamed("ano_r19_to_r18c") ?: return null
+            val carryOut = graph.clipNamed("ano_r18c_to_r09b") ?: return null
+            val carryIn = graph.clipNamed("ano_r09b_to_r18c") ?: return null
+            val hang = graph.clipNamed("ano_r18c_to_r19") ?: return null
+            val toAway = graph.clipNamed("ano_d_to_r09b") ?: return null
+            return WallFrameClips(takeDown, carryOut, carryIn, hang, toAway, graph.clipNamed("ano_r09b_to_d"))
+        }
+    }
 }

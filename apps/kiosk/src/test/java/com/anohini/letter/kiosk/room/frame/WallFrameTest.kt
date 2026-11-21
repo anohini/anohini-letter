@@ -1,10 +1,10 @@
 package com.anohini.letter.kiosk.room.frame
 
+import com.anohini.letter.kiosk.room.AnoClip
 import com.anohini.letter.kiosk.room.AnoClipGraph
-import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
-import com.anohini.letter.kiosk.room.AnoState
-import com.anohini.letter.kiosk.room.NIGHT_CLIP
+import com.anohini.letter.kiosk.room.ClipGraph
+import com.anohini.letter.kiosk.room.FrameUse
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryIn
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryOut
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.clips
@@ -17,94 +17,57 @@ import org.junit.Test
 
 class WallFrameTest {
 
-    private val director = AnoDirector(WallFrameFixtures.graph)
-    private var frame = WallFrame()
-    private var incoming: String? = null
-
-    /** Applies the director's change to the frame, as the room does on every state. */
-    private fun step(change: () -> Unit) {
-        val before = director.state.value
-        change()
-        frame = frame.follow(before, director.state.value, clips, incoming)
+    @Test
+    fun `the motion-2 frame clips are found by name`() {
+        assertEquals("ano_r19_to_r18c", takeDown.name)
+        assertEquals("ano_r18c_to_r09b", carryOut.name)
+        assertEquals("ano_r09b_to_r18c", carryIn.name)
+        assertEquals("ano_r18c_to_r19", hang.name)
+        assertEquals("ano_d_to_r09b", toAway.name)
+        assertNull("there is no clip back from away without a frame yet", clips.fromAway)
     }
 
-    private fun finishClip() = step {
-        val next = director.state.value.next
-        if (next != null) director.advance(next) else director.clipEnded()
+    @Test
+    fun `the frame clips are used by plans only, the walk out any time`() {
+        listOf(takeDown, carryOut, carryIn, hang).forEach { assertEquals(it.name, FrameUse.CARRY, it.frameUse) }
+        assertEquals(FrameUse.NONE, toAway.frameUse)
     }
 
-    private fun playUntilRest() {
-        while (!director.state.value.resting) finishClip()
+    @Test
+    fun `without any of the frame clips there is no wall frame`() {
+        val withoutHang = AnoClipGraph.onlyAvailable { it != "ano_r18c_to_r19" }
+        assertNull(WallFrameClips.motion2(withoutHang))
+        assertNull(WallFrameClips.motion2(ClipGraph(emptyList())))
     }
 
     @Test
     fun `hanging the first photo puts it on the wall when the hang clip ends`() {
-        incoming = "a"
-        step { director.requestPlan(listOf(toAway, carryIn, hang)) }
-        assertEquals(WallFrame(), frame)
-        finishClip() // carry in starts
-        assertEquals(WallFrame(carried = "a"), frame)
-        finishClip() // hang starts
-        assertEquals(WallFrame(carried = "a"), frame)
-        finishClip() // hang ends: she rests at the desk
-        assertEquals(WallFrame(hung = "a"), frame)
+        val carrying = WallFrame().onClipStarted(carryIn, clips, "a")
+        assertEquals(WallFrame(carried = "a"), carrying)
+        assertEquals(WallFrame(carried = "a"), carrying.onClipFinished(carryIn, clips))
+        assertEquals(WallFrame(hung = "a"), carrying.onClipStarted(hang, clips, "a").onClipFinished(hang, clips))
     }
 
     @Test
     fun `a swap carries the old photo out and the new one in`() {
-        frame = WallFrame(hung = "a")
-        incoming = "b"
-        step { director.requestPlan(listOf(takeDown, carryOut, carryIn, hang)) }
-        assertEquals(WallFrame(carried = "a"), frame)
-        finishClip() // carry out
-        assertEquals(WallFrame(carried = "a"), frame)
-        finishClip() // carry in: the old frame is gone, the new one comes
-        assertEquals(WallFrame(carried = "b"), frame)
-        playUntilRest()
-        assertEquals(WallFrame(hung = "b"), frame)
+        val swapped = listOf(takeDown, carryOut, carryIn, hang)
+            .fold(WallFrame(hung = "a")) { frame, clip -> frame.after(clip, clips, "b") }
+        assertEquals(WallFrame(hung = "b"), swapped)
+        assertEquals(WallFrame(carried = "a"), WallFrame(hung = "a").onClipStarted(takeDown, clips, "b"))
+        assertEquals(WallFrame(), WallFrame(carried = "a").after(carryOut, clips, "b"))
     }
 
     @Test
     fun `other clips leave the frame alone`() {
-        frame = WallFrame(hung = "a")
-        step { director.request(AnoPose.TEA) }
-        playUntilRest()
-        assertEquals(WallFrame(hung = "a"), frame)
+        val tea = requireNotNull(AnoClipGraph.clipNamed("ano_d_to_r10"))
+        assertEquals(WallFrame(hung = "a"), WallFrame(hung = "a").after(tea, clips, "b"))
+        assertEquals(WallFrame(hung = "a"), WallFrame(hung = "a").after(toAway, clips, "b"))
     }
 
     @Test
     fun `a cut drops a carried frame and keeps a hung one`() {
-        frame = WallFrame(hung = null, carried = "a")
-        step { director.cut(NIGHT_CLIP) }
-        assertEquals(WallFrame(), frame)
+        assertEquals(WallFrame(), WallFrame(carried = "a").onCut())
         assertEquals(WallFrame(hung = "b"), WallFrame(hung = "b").onCut())
-    }
-
-    @Test
-    fun `the overlay shows the hung photo while other clips play`() {
-        val frame = WallFrame(hung = "a")
-        val idle = director.state.value
-        assertEquals("a", wallOverlayPhoto(frame, idle, 0, night = false, clips = clips))
-        assertNull(wallOverlayPhoto(frame, idle, 0, night = true, clips = clips))
-    }
-
-    @Test
-    fun `no overlay while the frame moves, until the end of the hang clip`() {
-        val moving = AnoState(playing = hang, next = null, target = AnoPose.IDLE, resting = false)
-        val carrying = WallFrame(carried = "b")
-        assertNull(wallOverlayPhoto(carrying, moving, 0, false, clips))
-        assertNull(wallOverlayPhoto(carrying, moving, clips.hangDurationMillis - clips.overlayLeadMillis - 1, false, clips))
-        assertEquals("b", wallOverlayPhoto(carrying, moving, clips.hangDurationMillis - clips.overlayLeadMillis, false, clips))
-        val restedAfterHang = moving.copy(resting = true)
-        assertEquals("b", wallOverlayPhoto(WallFrame(hung = "b"), restedAfterHang, 0, false, clips))
-        val takingDown = AnoState(playing = takeDown, next = carryOut, target = AnoPose.AWAY, resting = false)
-        assertNull(wallOverlayPhoto(WallFrame(carried = "a"), takingDown, 0, false, clips))
-    }
-
-    @Test
-    fun `the idle hold is not a frame clip`() {
-        val hold = AnoState(playing = requireNotNull(AnoClipGraph.holdOf(AnoPose.IDLE)), next = null, target = AnoPose.IDLE, resting = false)
-        assertEquals("a", wallOverlayPhoto(WallFrame(hung = "a"), hold, 2_000, false, clips))
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -113,7 +76,7 @@ class WallFrameTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun `the overlay lead must fit in the hang clip`() {
-        clips.copy(overlayLeadMillis = 6_000)
+    fun `a clip back from away must go to the desk`() {
+        clips.copy(fromAway = AnoClip(AnoPose.AWAY_CHAIR_LEFT, AnoPose.TEA, "x"))
     }
 }

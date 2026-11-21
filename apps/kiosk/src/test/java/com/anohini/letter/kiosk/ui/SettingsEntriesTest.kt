@@ -68,20 +68,38 @@ class SettingsEntriesTest {
     }
 
     @Test
-    fun `debug builds can show a sample family message`() {
+    fun `debug builds can show a sample family message on the photo background`() {
         var shownMessages = 0
-        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
-        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
+        val entries = settingsEntries(HomeBackground.PHOTOS, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
+        assertEquals(listOf("Show Ano's room", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
         entries.last().onClick()
         assertEquals(1, shownMessages)
     }
 
     @Test
-    fun `debug builds can play the photo composite test, last`() {
+    fun `the room has no card, so no sample family message`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = {}), null) {}
+        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now"), labels(entries))
+    }
+
+    @Test
+    fun `debug builds can switch the wall between real and placeholder photos`() {
+        var toggled = 0
+        val placeholder = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = { toggled++ }), null) {}
+        assertEquals("Use real wall photos", placeholder.last().label)
+        placeholder.last().onClick()
+        assertEquals(1, toggled)
+        val real = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = {}, debugRealWallPhotos = true), null) {}
+        assertEquals("Use placeholder wall photos", real.last().label)
+    }
+
+    @Test
+    fun `debug builds list their tests at the end`() {
         var tested = 0
-        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugPhotoComposite = { tested++ }), null) {}
-        assertEquals("Test photo composite", entries.last().label)
-        entries.last().onClick()
+        val tests = listOf(MenuEntry("Test photo composite") { tested++ }, MenuEntry("Test wall frame") {})
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(debugTests = tests), null) {}
+        assertEquals(listOf("Test photo composite", "Test wall frame"), labels(entries).takeLast(2))
+        entries[entries.size - 2].onClick()
         assertEquals(1, tested)
     }
 

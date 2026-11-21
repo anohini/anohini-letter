@@ -10,13 +10,13 @@ class PhotoQuadTableTest {
 
     private val header = """
         # comment
-        clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed
+        clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge
     """.trimIndent()
 
-    private fun row(clip: String, frame: Int, keyed: Int = 1) =
-        "$clip,$frame,0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,127,126,125,$keyed"
+    private fun row(clip: String, frame: Int, keyed: Int = 1, edge: Int = 0) =
+        "$clip,$frame,0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,127,126,125,$keyed,$edge"
 
-    private fun empty(clip: String, frame: Int) = "$clip,$frame,0,,,,,,,,,,,,"
+    private fun empty(clip: String, frame: Int) = "$clip,$frame,0,,,,,,,,,,,,,"
 
     private fun table(vararg rows: String) = parsePhotoQuads((listOf(header) + rows).joinToString("\n"))
 
@@ -55,12 +55,12 @@ class PhotoQuadTableTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `numbers must parse`() {
-        table("a,0,0.9,x,20,110,22,108,95,8,93,127,126,125,1")
+        table("a,0,0.9,x,20,110,22,108,95,8,93,127,126,125,1,0")
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `key channels stay in range`() {
-        table("a,0,0.9,10,20,110,22,108,95,8,93,300,126,125,1")
+        table("a,0,0.9,10,20,110,22,108,95,8,93,300,126,125,1,0")
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -99,5 +99,33 @@ class PhotoQuadTableTest {
     @Test
     fun `fade of an unknown clip is zero`() {
         assertEquals(0f, table(row("a", 0)).fadeAt("b", 0), 0f)
+    }
+
+    @Test
+    fun `parses the edge flag`() {
+        val t = table(row("a", 0, edge = 1), row("a", 1))
+        assertTrue(requireNotNull(t.frame("a", 0)).edgeCut)
+        assertFalse(requireNotNull(t.frame("a", 1)).edgeCut)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `the edge flag is 0 or 1`() {
+        table(row("a", 0, edge = 2))
+    }
+
+    @Test
+    fun `a run that slides in at the edge of the video does not fade in`() {
+        val rows = List(2) { empty("carry", it) } + listOf(row("carry", 2, edge = 1)) + List(9) { row("carry", it + 3) }
+        val t = table(*rows.toTypedArray())
+        assertEquals(1f, t.fadeAt("carry", 2), 0f)
+        assertEquals(1f, t.fadeAt("carry", 4), 0f)
+    }
+
+    @Test
+    fun `a run that slides out at the edge of the video does not fade out`() {
+        val rows = List(9) { row("out", it) } + listOf(row("out", 9, edge = 1)) + List(2) { empty("out", it + 10) }
+        val t = table(*rows.toTypedArray())
+        assertEquals(1f, t.fadeAt("out", 9), 0f)
+        assertEquals(1f, t.fadeAt("out", 8), 0f)
     }
 }

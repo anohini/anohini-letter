@@ -13,22 +13,28 @@ package com.anohini.letter.kiosk.room
  */
 data class AutoWriting(val active: Boolean = false) {
 
-    /** Captioning started; [target] is the director's current target. Returns the new state and a request, if any. */
-    fun onCaptioningStarted(target: AnoPose): Pair<AutoWriting, AnoPose?> =
+    /** Captioning started; [state] is the director's. Returns the new state and a request, if any. */
+    fun onCaptioningStarted(state: AnoState): Pair<AutoWriting, AnoPose?> =
         when {
-            target == AnoPose.IDLE -> AutoWriting(active = true) to AnoPose.WRITE_LETTER
-            // Already writing because of an earlier note: keep going.
-            active && target == AnoPose.WRITE_LETTER -> this to null
+            state.target == AnoPose.IDLE && !state.asksToWrite() -> AutoWriting(active = true) to AnoPose.WRITE_LETTER
+            // Already writing (or about to, after the wall frame) because of an earlier note: keep going.
+            active && state.asksToWrite() -> this to null
             else -> AutoWriting(active = false) to null
         }
 
-    /** The note is finished ([sent] to the family or not, or failed). Returns the new state and a request, if any. */
-    fun onNoteFinished(target: AnoPose, sent: Boolean): Pair<AutoWriting, AnoPose?> {
-        val request = if (active && target == AnoPose.WRITE_LETTER) {
+    /**
+     * The note is finished ([sent] to the family or not, or failed). Returns the new state
+     * and a request, if any. Also when the writing has not started yet (deferred while
+     * she carries the frame): the sending then follows the writing.
+     */
+    fun onNoteFinished(state: AnoState, sent: Boolean): Pair<AutoWriting, AnoPose?> {
+        val request = if (active && state.asksToWrite()) {
             if (sent) AnoPose.LETTER_DONE else AnoPose.IDLE
         } else {
             null
         }
         return AutoWriting(active = false) to request
     }
+
+    private fun AnoState.asksToWrite(): Boolean = target == AnoPose.WRITE_LETTER || AnoPose.WRITE_LETTER in deferred
 }

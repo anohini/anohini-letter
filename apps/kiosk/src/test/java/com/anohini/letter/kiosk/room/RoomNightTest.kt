@@ -119,4 +119,17 @@ class RoomNightTest {
         assertEquals(NIGHT_CLIP, state.playing)
         assertEquals(AnoPose.NIGHT_EMPTY, state.target)
     }
+
+    @Test
+    fun `without the walk-in clip, morning fades straight to her at the desk and she stretches`() = runTest {
+        val withoutAway = AnoDirector(AnoClipGraph.onlyAvailable { it != MORNING_CLIP.name })
+        val night = RoomNight(withoutAway, fade, backgroundScope)
+        night.morning()
+        advanceTimeBy(ROOM_FADE_MILLIS + 1)
+        assertEquals("ano_idle", withoutAway.state.value.playing.name)
+        assertTrue(withoutAway.state.value.restingAtStart)
+        advanceTimeBy(ROOM_FADE_SETTLE_MILLIS + MORNING_EMPTY_MILLIS)
+        assertEquals(AnoPose.STRETCH, withoutAway.state.value.target)
+        assertEquals("ano_d_to_r06", withoutAway.state.value.playing.name)
+    }
 }

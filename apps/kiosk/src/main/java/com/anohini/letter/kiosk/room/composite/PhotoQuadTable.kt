@@ -6,9 +6,16 @@ const val FADE_FRAMES = 8
 /**
  * The grey picture area in one frame. [keyRgb] is its colour (0xRRGGBB, the median of
  * the grey). When [keyed] is false the print is dissolving in or out and its picture is
- * not grey yet: draw by the quad alone, without the key.
+ * not grey yet: draw by the quad alone, without the key. [edgeCut]: the picture is cut by
+ * the edge of the video (carried in or out of view); its cut side is extrapolated.
  */
-data class QuadFrame(val quad: Quad, val confidence: Float, val keyRgb: Int, val keyed: Boolean)
+data class QuadFrame(
+    val quad: Quad,
+    val confidence: Float,
+    val keyRgb: Int,
+    val keyed: Boolean,
+    val edgeCut: Boolean = false
+)
 
 /**
  * Per-clip, per-frame picture quads, as tracked offline by
@@ -18,13 +25,17 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
 
     fun frameCount(clip: String): Int = clips[clip]?.size ?: 0
 
+    /** The clips that have tracked quads. */
+    val clipNames: Set<String> get() = clips.keys
+
     fun frame(clip: String, index: Int): QuadFrame? = clips[clip]?.getOrNull(index)
 
     /**
      * How much of the photo shows in frame [index] of [clip]: 0 without a quad, rising
      * over [FADE_FRAMES] frames where a run of quads starts mid-clip, falling over the
      * last [FADE_FRAMES] where it ends mid-clip, 1 otherwise. A run touching the clip's
-     * start or end continues from (or into) the neighbouring clip, so it does not fade.
+     * start or end continues from (or into) the neighbouring clip, and one starting
+     * (ending) at the edge of the video slides in (out) of view, so neither fades.
      */
     fun fadeAt(clip: String, index: Int): Float {
         val frames = clips[clip] ?: return 0f
@@ -33,14 +44,14 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
         while (start > 0 && frames[start - 1] != null) start--
         var end = index
         while (end < frames.lastIndex && frames[end + 1] != null) end++
-        val fadeIn = if (start == 0) 1f else (index - start + 1).toFloat() / FADE_FRAMES
-        val fadeOut = if (end == frames.lastIndex) 1f else (end - index + 1).toFloat() / FADE_FRAMES
+        val fadeIn = if (start == 0 || frames[start]?.edgeCut == true) 1f else (index - start + 1).toFloat() / FADE_FRAMES
+        val fadeOut = if (end == frames.lastIndex || frames[end]?.edgeCut == true) 1f else (end - index + 1).toFloat() / FADE_FRAMES
         return minOf(fadeIn, fadeOut, 1f)
     }
 }
 
-private const val HEADER = "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed"
-private const val COLUMNS = 15
+private const val HEADER = "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge"
+private const val COLUMNS = 16
 
 /**
  * Parses the CSV written by track-photo-quads.py. Lines starting with `#` are comments.
@@ -79,10 +90,13 @@ private fun parseFrame(fields: List<String>, lineNumber: Int): QuadFrame? {
     require(confidence in 0f..1f) { "Photo quads line $lineNumber: confidence out of range" }
     val corners = (0 until 4).map { Point(number(3 + it * 2), number(4 + it * 2)) }
     val key = (channel(11) shl 16) or (channel(12) shl 8) or channel(13)
-    val keyed = when (fields[14]) {
-        "1" -> true
-        "0" -> false
-        else -> throw IllegalArgumentException("Photo quads line $lineNumber: keyed must be 0 or 1")
-    }
-    return QuadFrame(Quad(corners[0], corners[1], corners[2], corners[3]), confidence, key, keyed)
+    val keyed = flag(fields[14], "keyed", lineNumber)
+    val edgeCut = flag(fields[15], "edge", lineNumber)
+    return QuadFrame(Quad(corners[0], corners[1], corners[2], corners[3]), confidence, key, keyed, edgeCut)
+}
+
+private fun flag(field: String, name: String, lineNumber: Int): Boolean = when (field) {
+    "1" -> true
+    "0" -> false
+    else -> throw IllegalArgumentException("Photo quads line $lineNumber: $name must be 0 or 1")
 }

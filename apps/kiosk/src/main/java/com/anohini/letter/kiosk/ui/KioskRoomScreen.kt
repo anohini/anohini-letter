@@ -43,6 +43,7 @@ import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.RoomFade
+import com.anohini.letter.kiosk.room.RoomVideoSetup
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AnoState
 import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
@@ -50,10 +51,6 @@ import com.anohini.letter.kiosk.room.roomVideoFrame
 
 internal val ROOM_OUTER_PADDING = 24.dp
 private val ROOM_PAIRING_CARD_MAX_WIDTH = 480.dp
-private val ROOM_NOTE_MAX_WIDTH = 560.dp
-
-/** With a framed photo on the wall's right half, the card keeps to this share of the width at the left. */
-private const val ROOM_CARD_NARROW_FRACTION = 0.62f
 private val CLOCK_BUTTON_GAP = 16.dp
 
 /** The menu panel overlaps the bottom of the menu button's felt a little, as if it hangs from it. */
@@ -71,22 +68,22 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * everything else on that wall, above her head (down to
  * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock
  * and date at the top-left, the felt menu button at the top-right (flush with the clock),
- * the pairing code when needed, and the felt card with words for Teruko ([RoomCard]).
- * Ano's notes never appear here; they live in the family app.
+ * and the pairing code when needed. No card: what happens is told by Ano's motions and
+ * the family's photo on the wall (owner, 2026-11-21; family words, the route and the
+ * greeting will come back in another form). Ano's notes never appear here; they live in
+ * the family app.
  *
- * Nothing in the block moves when transient state changes (captioning, a sent note, a
- * family message); see [RoomCard]. The menu button opens a felt panel with her motions and
- * the settings (and, in debug builds, the debug line); a tap outside or Back closes it.
+ * The menu button opens a felt panel with her motions and the settings (and, in debug
+ * builds, the debug line); a tap outside or Back closes it.
  */
 @Composable
 internal fun KioskRoomScreen(
     state: KioskUiState,
-    cameraAccess: CameraAccess,
     actions: KioskActions,
     faceMenu: FaceMenu?,
     director: AnoDirector,
-    wallPhotoShown: Boolean = false,
-    roomFade: RoomFade? = null
+    roomFade: RoomFade? = null,
+    roomVideo: RoomVideoSetup? = null
 ) {
     val ano by director.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -102,15 +99,13 @@ internal fun KioskRoomScreen(
             .then(debugTapModifier(actions.onDebugCapture))
     ) {
         val infoMaxBottom = roomVideoFrame(maxWidth.value, maxHeight.value).infoMaxBottom.dp
-        AnoRoomVideo(director = director, modifier = Modifier.fillMaxSize(), fade = roomFade)
+        AnoRoomVideo(director = director, setup = roomVideo, modifier = Modifier.fillMaxSize(), fade = roomFade)
         RoomInfo(
             state = state,
-            cameraAccess = cameraAccess,
             actions = actions,
             infoMaxBottom = infoMaxBottom,
             screenWidth = maxWidth,
-            screenHeight = maxHeight,
-            wallPhotoShown = wallPhotoShown
+            screenHeight = maxHeight
         )
         FeltMenuButton(
             onClick = { menuOpen = true },
@@ -124,6 +119,7 @@ internal fun KioskRoomScreen(
         RoomMenuLayer(
             open = menuOpen,
             ano = ano,
+            poses = director.reachablePoses(),
             settings = settings,
             debugStatus = if (actions.onDebugCapture != null) state.debugStatus() else null,
             screenHeight = maxHeight,
@@ -140,12 +136,10 @@ internal fun KioskRoomScreen(
 @Composable
 private fun RoomInfo(
     state: KioskUiState,
-    cameraAccess: CameraAccess,
     actions: KioskActions,
     infoMaxBottom: Dp,
     screenWidth: Dp,
-    screenHeight: Dp,
-    wallPhotoShown: Boolean
+    screenHeight: Dp
 ) {
     // The clock shares the top row with the menu button.
     val besideButton = FELT_MENU_BUTTON_SIZE + CLOCK_BUTTON_GAP
@@ -172,7 +166,7 @@ private fun RoomInfo(
             visible = pairingCode != null,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
-            // Takes only what is left after the card, and scrolls inside itself.
+            // Takes only what is left of the block, and scrolls inside itself.
             modifier = Modifier.weight(1f, fill = false)
         ) {
             pairingCode?.let {
@@ -183,25 +177,7 @@ private fun RoomInfo(
                 )
             }
         }
-        RoomMessageCard(state, cameraAccess, wallPhotoShown, screenWidth)
     }
-}
-
-/**
- * The room card with words for Teruko ([RoomCard]). With [wallPhotoShown] it keeps to the
- * left [ROOM_CARD_NARROW_FRACTION] of the screen, clear of the framed photo on the right.
- */
-@Composable
-private fun RoomMessageCard(state: KioskUiState, cameraAccess: CameraAccess, wallPhotoShown: Boolean, screenWidth: Dp) {
-    RoomCard(
-        message = currentRoomCardMessage(state, cameraAccess),
-        isCaptioning = state.isCaptioning,
-        modifier = if (wallPhotoShown) {
-            Modifier.width(screenWidth * ROOM_CARD_NARROW_FRACTION - ROOM_OUTER_PADDING)
-        } else {
-            Modifier.widthIn(max = ROOM_NOTE_MAX_WIDTH).fillMaxWidth()
-        }
-    )
 }
 
 /**
@@ -213,6 +189,7 @@ private fun RoomMessageCard(state: KioskUiState, cameraAccess: CameraAccess, wal
 private fun RoomMenuLayer(
     open: Boolean,
     ano: AnoState,
+    poses: List<AnoPose>,
     settings: List<MenuEntry>,
     debugStatus: String?,
     screenHeight: Dp,
@@ -241,6 +218,7 @@ private fun RoomMenuLayer(
         ) {
             RoomMenuPanel(
                 ano = ano,
+                poses = poses,
                 onPose = onPose,
                 settings = settings,
                 debugStatus = debugStatus,

@@ -21,6 +21,9 @@ import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.night.nightWindowFlow
+import com.anohini.letter.kiosk.room.AnoClipGraph
+import com.anohini.letter.kiosk.room.AnoClipResources
+import com.anohini.letter.kiosk.room.loadRoomScenes
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpRule
@@ -45,6 +48,7 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         clock = SystemClock::elapsedRealtime
     )
     val motionActivity = MotionActivity()
+    val clipResources = AnoClipResources(appContext)
     val frameRequests = FrameRequests<Bitmap>()
     // Off switch: without a registry, captions behave exactly as before faces existed.
     val faceRegistry = if (BuildConfig.FACE_NAMES_ENABLED) createFaceRegistry(appContext) else null
@@ -87,7 +91,12 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         frameRequests = frameRequests,
         tierCooldown = tierCooldown,
         // Night and morning in Ano's room follow the night theme's clock window for now.
-        nightWindow = nightWindowFlow()
+        nightWindow = nightWindowFlow(),
+        // Ano's room plays the motion-2 clips that are imported (looked up by name).
+        clipGraph = AnoClipGraph.onlyAvailable(clipResources::isAvailable),
+        clipResources = clipResources::resolve,
+        loadScenes = { stage -> loadRoomScenes(appContext, stage) },
+        wallPictures = debugWallPictures()
     )
 }
 

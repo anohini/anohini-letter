@@ -11,29 +11,33 @@ import-ano-clips.sh), so the quads match exactly what the device decodes.
 
 Method, per frame:
   1. Key: pixels within GREY_TOLERANCE of the target grey on every channel and with a
-     channel spread (max - min) of at most SPREAD_TOLERANCE, in the lower half only.
+     channel spread (max - min) of at most SPREAD_TOLERANCE, below the search top
+     (--search-top, a fraction of the height: 0.5, the lower half, for prints held at
+     the desk; 0, the whole frame, for the frame on the wall).
   2. The largest 4-connected component of keyed pixels.
   3. Its convex hull, the minimum-area enclosing rotated rectangle, then each side is
      refitted to the component's boundary pixels near it (so perspective is followed)
      and adjacent sides are intersected into 4 corners.
   4. Too little grey (MIN_AREA) or a poor fill of the quad (MIN_FILL): no quad.
-  5. Grey touching the bottom edge of the video (the print slides out of view): the
-     bottom corners are placed along the side edges at the height-to-width ratio of the
-     nearest unclipped frame, so the picture slides out instead of being squashed.
+  5. Grey touching an edge of the video (the print slides out of view, or a frame is
+     carried in from the side): the corners on that side are placed along the other
+     sides at the width-to-height ratio of the nearest uncut frame, so the picture
+     slides out (or in) instead of being squashed. Such frames get edge = 1.
 Then, per clip: corner order is kept continuous from frame to frame (starting from the
 most confident frame); gaps of up to MAX_GAP frames are interpolated and runs shorter
 than MIN_RUN dropped; corners are smoothed with a small centred filter inside each run
-of visible frames, to remove jitter. Finally, the clips cross-dissolve the print in and
+of visible frames, but never more than SMOOTH_MAX_SHIFT px away from the frame's own fit
+(it removes jitter, never the motion). Finally, the clips cross-dissolve the print in and
 out (its picture is not grey yet, so it cannot be keyed): up to DISSOLVE_FRAMES frames
-before a run that starts mid-clip, and after one that ends mid-clip without sliding off
-the bottom edge, get keyed = 0 and a quad from a looser key near the run's first / last
+before a run that starts mid-clip, and after one that ends mid-clip, unless the run
+starts (ends) at the edge of the video, get keyed = 0 and a quad from a looser key near the run's first / last
 quad (or that quad itself when the looser key finds nothing clean). The app draws those
 frames by the quad alone (no key) while it fades the photo in or out.
 
 Requires Python 3 with Pillow (no numpy) and ffmpeg on PATH.
 
 Usage:
-  apps/kiosk/scripts/track-photo-quads.py OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]
+  apps/kiosk/scripts/track-photo-quads.py [--search-top FRACTION] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]
 The clip name in the CSV is the file name without extension (the raw resource name).
 """
 
@@ -56,6 +60,11 @@ MIN_FILL = 0.6
 SIDE_BAND_PX = 6.0
 SIDE_REFIT_PX = 2.0
 SMOOTH_WEIGHTS = (1, 2, 3, 2, 1)
+# Smoothing may move a corner by at most this much (px) from the per-frame fit: it only
+# removes sub-pixel jitter. Kling's frames often move in 2-frame steps (12 fps motion in
+# 24 fps video); a full average would turn the steps into a ramp that leads and lags the
+# picture by half a step (up to 12 px when she lifts the frame fast).
+SMOOTH_MAX_SHIFT = 0.75
 MAX_GAP = 3
 MIN_RUN = 4
 DISSOLVE_FRAMES = 6
@@ -67,6 +76,8 @@ DISSOLVE_SPREAD_TOLERANCE = 26
 DISSOLVE_SEARCH_MARGIN = 60
 DISSOLVE_MIN_FILL = 0.85
 DISSOLVE_MIN_AREA_RATIO = 0.4
+# Default search region: the lower half (prints are held at the desk).
+DEFAULT_SEARCH_TOP = 0.5
 
 
 def extract_frames(clip, directory):
@@ -78,10 +89,10 @@ def extract_frames(clip, directory):
     return sorted(os.path.join(directory, name) for name in os.listdir(directory) if name.endswith(".png"))
 
 
-def grey_mask(image, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE):
-    """L-mode mask (255 = near grey) of the lower half of [image]; returns (mask, top offset)."""
+def grey_mask(image, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, search_top=DEFAULT_SEARCH_TOP):
+    """L-mode mask (255 = near grey) of [image] below [search_top] (a fraction of the height); returns (mask, top offset)."""
     width, height = image.size
-    top = height // 2
+    top = int(height * search_top)
     lower = image.crop((0, top, width, height)).convert("RGB")
     r, g, b = lower.split()
     grey = Image.new("L", lower.size, GREY)
@@ -246,10 +257,10 @@ def median(values):
     return ordered[len(ordered) // 2]
 
 
-def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, region=None):
+def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANCE, region=None, search_top=DEFAULT_SEARCH_TOP):
     """The picture quad in one frame, or None. [region] (left, top, right, bottom) limits the search."""
     image = Image.open(path).convert("RGB")
-    mask, top = grey_mask(image, tolerance, spread_tolerance)
+    mask, top = grey_mask(image, tolerance, spread_tolerance, search_top)
     width = mask.size[0]
     if region is not None:
         keep = Image.new("L", mask.size, 0)
@@ -270,8 +281,25 @@ def track_frame(path, tolerance=GREY_TOLERANCE, spread_tolerance=SPREAD_TOLERANC
     sample = component[:: max(1, len(component) // 2000)]
     colours = [pixels[i % width, i // width + top] for i in sample]
     key = tuple(median([c[k] for c in colours]) for k in range(3))
-    clipped = any(i // width + top >= image.size[1] - 1 for i in component)
-    return {"quad": quad, "confidence": min(1.0, fill), "key": key, "clipped": clipped}
+    edges = cut_edges(component, width, top, image.size[1])
+    return {"quad": quad, "confidence": min(1.0, fill), "key": key, "clipped": bool(edges), "edges": edges}
+
+
+def cut_edges(component, width, top, height):
+    """The video edges ("left", "right", "top", "bottom") the grey touches, so is cut by."""
+    edges = set()
+    for index in component:
+        x = index % width
+        y = index // width + top
+        if x == 0:
+            edges.add("left")
+        if x == width - 1:
+            edges.add("right")
+        if y == 0:
+            edges.add("top")
+        if y == height - 1:
+            edges.add("bottom")
+    return frozenset(edges)
 
 
 def rotation_cost(a, b):
@@ -298,15 +326,44 @@ def keep_order_continuous(results):
     return results
 
 
-def side_ratio(quad):
-    """Mean side length (TL-BL, TR-BR) over the top width (TL-TR)."""
+def distance(a, b):
+    return math.hypot(b[0] - a[0], b[1] - a[1])
+
+
+def aspect(quad):
+    """Mean width (top, bottom edges) over mean height (left, right edges)."""
     tl, tr, br, bl = quad
-    top = math.hypot(tr[0] - tl[0], tr[1] - tl[1]) or 1.0
-    return (math.hypot(bl[0] - tl[0], bl[1] - tl[1]) + math.hypot(br[0] - tr[0], br[1] - tr[1])) / 2 / top
+    height = (distance(tl, bl) + distance(tr, br)) / 2 or 1.0
+    return (distance(tl, tr) + distance(bl, br)) / 2 / height
+
+
+def along(start, end, length):
+    """The point [length] from [start] in the direction of [end]."""
+    span = distance(start, end) or 1.0
+    scale = length / span
+    return (start[0] + (end[0] - start[0]) * scale, start[1] + (end[1] - start[1]) * scale)
+
+
+def extend_cut(quad, edges, ratio):
+    """Rebuilds the corners on the cut [edges] from the uncut sides and the width-to-height [ratio]."""
+    tl, tr, br, bl = quad
+    if "bottom" in edges and "top" not in edges:
+        width = distance(tl, tr)
+        br, bl = along(tr, br, width / ratio), along(tl, bl, width / ratio)
+    elif "top" in edges and "bottom" not in edges:
+        width = distance(bl, br)
+        tr, tl = along(br, tr, width / ratio), along(bl, tl, width / ratio)
+    if "right" in edges and "left" not in edges:
+        height = distance(tl, bl)
+        tr, br = along(tl, tr, height * ratio), along(bl, br, height * ratio)
+    elif "left" in edges and "right" not in edges:
+        height = distance(tr, br)
+        tl, bl = along(tr, tl, height * ratio), along(br, bl, height * ratio)
+    return [tl, tr, br, bl]
 
 
 def extend_clipped(results):
-    """Rebuilds the bottom corners of quads cut by the bottom edge from the nearest unclipped frame's ratio."""
+    """Rebuilds the cut side of quads that touch a video edge, from the nearest uncut frame's shape."""
     unclipped = [i for i, r in enumerate(results) if r and not r["clipped"]]
     if not unclipped:
         return results
@@ -315,16 +372,8 @@ def extend_clipped(results):
         if not result or not result["clipped"]:
             continue
         nearest = min(unclipped, key=lambda j: abs(j - i))
-        ratio = side_ratio(results[nearest]["quad"])
-        tl, tr, br, bl = result["quad"]
-        top = math.hypot(tr[0] - tl[0], tr[1] - tl[1])
-
-        def along(start, end):
-            length = math.hypot(end[0] - start[0], end[1] - start[1]) or 1.0
-            scale = ratio * top / length
-            return (start[0] + (end[0] - start[0]) * scale, start[1] + (end[1] - start[1]) * scale)
-
-        extended[i] = dict(result, quad=[tl, tr, along(tr, br), along(tl, bl)])
+        ratio = aspect(results[nearest]["quad"])
+        extended[i] = dict(result, quad=extend_cut(result["quad"], result["edges"], ratio))
     return extended
 
 
@@ -351,9 +400,18 @@ def smooth(results):
             for corner in range(4):
                 sums[corner][0] += weight * results[j]["quad"][corner][0]
                 sums[corner][1] += weight * results[j]["quad"][corner][1]
-        quad = [(s[0] / total, s[1] / total) for s in sums]
+        averaged = [(s[0] / total, s[1] / total) for s in sums]
+        quad = [
+            (clamp_shift(own[0], avg[0]), clamp_shift(own[1], avg[1]))
+            for own, avg in zip(result["quad"], averaged)
+        ]
         smoothed.append(dict(result, quad=quad))
     return smoothed
+
+
+def clamp_shift(own, averaged):
+    """The averaged coordinate, at most SMOOTH_MAX_SHIFT away from the frame's own."""
+    return own + max(-SMOOTH_MAX_SHIFT, min(SMOOTH_MAX_SHIFT, averaged - own))
 
 
 def runs(results):
@@ -393,13 +451,13 @@ def drop_short_runs(results):
     return dropped
 
 
-def dissolve_frame(path, anchor):
+def dissolve_frame(path, anchor, search_top):
     """The dissolving print near [anchor] (a tracked result) with the looser key, or a copy of [anchor]."""
     xs = [p[0] for p in anchor["quad"]]
     ys = [p[1] for p in anchor["quad"]]
     region = (min(xs) - DISSOLVE_SEARCH_MARGIN, min(ys) - DISSOLVE_SEARCH_MARGIN,
               max(xs) + DISSOLVE_SEARCH_MARGIN, max(ys) + DISSOLVE_SEARCH_MARGIN)
-    found = track_frame(path, DISSOLVE_GREY_TOLERANCE, DISSOLVE_SPREAD_TOLERANCE, region)
+    found = track_frame(path, DISSOLVE_GREY_TOLERANCE, DISSOLVE_SPREAD_TOLERANCE, region, search_top)
     clean = (
         found is not None
         and found["confidence"] >= DISSOLVE_MIN_FILL
@@ -414,27 +472,28 @@ def nearest_rotation(quad, reference):
     return min(rotations, key=lambda q: rotation_cost(q, reference))
 
 
-def add_dissolves(results, frames):
-    """Unkeyed frames around runs that start or end mid-clip (see the module doc)."""
+def add_dissolves(results, frames, search_top):
+    """Unkeyed frames around runs that start or end mid-clip, not at a video edge (see the module doc)."""
     marked = [dict(r, keyed=True) if r else None for r in results]
     for start, end in runs(results):
-        for i in range(max(0, start - DISSOLVE_FRAMES), start):
-            if marked[i] is None:
-                marked[i] = dissolve_frame(frames[i], results[start])
+        if not results[start]["clipped"]:
+            for i in range(max(0, start - DISSOLVE_FRAMES), start):
+                if marked[i] is None:
+                    marked[i] = dissolve_frame(frames[i], results[start], search_top)
         if results[end]["clipped"]:
             continue
         for i in range(end + 1, min(len(results), end + 1 + DISSOLVE_FRAMES)):
             if marked[i] is None:
-                marked[i] = dissolve_frame(frames[i], results[end])
+                marked[i] = dissolve_frame(frames[i], results[end], search_top)
     return marked
 
 
-def track_clip(clip):
+def track_clip(clip, search_top=DEFAULT_SEARCH_TOP):
     with tempfile.TemporaryDirectory() as directory:
         frames = extract_frames(clip, directory)
-        results = [track_frame(path) for path in frames]
+        results = [track_frame(path, search_top=search_top) for path in frames]
         tracked = drop_short_runs(fill_gaps(extend_clipped(keep_order_continuous(results))))
-        return add_dissolves(smooth(tracked), frames)
+        return add_dissolves(smooth(tracked), frames, search_top)
 
 
 def write_csv(output, tracks):
@@ -442,33 +501,48 @@ def write_csv(output, tracks):
         out.write("# Grey picture quads per frame, written by apps/kiosk/scripts/track-photo-quads.py. Do not edit.\n")
         out.write("# Video pixels (origin top-left, y down); corners TL, TR, BR, BL; empty corners: no quad.\n")
         out.write("# keyed = 0: the print is dissolving in or out; draw by the quad alone, without the grey key.\n")
-        out.write("clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed\n")
+        out.write("# edge = 1: the picture is cut by the edge of the video (its cut side is extrapolated).\n")
+        out.write("clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge\n")
         for name, results in tracks:
             for index, result in enumerate(results):
                 if not result:
-                    out.write(f"{name},{index},0" + "," * 12 + "\n")
+                    out.write(f"{name},{index},0" + "," * 13 + "\n")
                     continue
                 corners = ",".join(f"{x:.2f},{y:.2f}" for x, y in result["quad"])
                 key = ",".join(str(int(v)) for v in result["key"])
                 keyed = 1 if result["keyed"] else 0
-                out.write(f"{name},{index},{result['confidence']:.3f},{corners},{key},{keyed}\n")
+                edge = 1 if result["clipped"] else 0
+                out.write(f"{name},{index},{result['confidence']:.3f},{corners},{key},{keyed},{edge}\n")
 
 
 def main(argv):
-    if len(argv) < 3:
-        print(__doc__.strip().splitlines()[-3], file=sys.stderr)
-        print("usage: track-photo-quads.py OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]", file=sys.stderr)
-        return 2
-    output, clips = argv[1], argv[2:]
+    args = argv[1:]
+    search_top = DEFAULT_SEARCH_TOP
+    if args[:1] == ["--search-top"]:
+        if len(args) < 2:
+            return usage()
+        search_top = float(args[1])
+        args = args[2:]
+        if not 0.0 <= search_top < 1.0:
+            print("--search-top must be in [0, 1)", file=sys.stderr)
+            return 2
+    if len(args) < 2:
+        return usage()
+    output, clips = args[0], args[1:]
     tracks = []
     for clip in clips:
         name = os.path.splitext(os.path.basename(clip))[0]
-        results = track_clip(clip)
+        results = track_clip(clip, search_top)
         visible = sum(1 for r in results if r)
         print(f"{name}: {visible}/{len(results)} frames with a quad", file=sys.stderr)
         tracks.append((name, results))
     write_csv(output, tracks)
     return 0
+
+
+def usage():
+    print("usage: track-photo-quads.py [--search-top FRACTION] OUTPUT.csv CLIP.mp4 [CLIP.mp4 ...]", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

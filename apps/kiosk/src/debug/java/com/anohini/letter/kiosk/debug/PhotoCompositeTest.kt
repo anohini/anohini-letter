@@ -41,6 +41,9 @@ import com.anohini.letter.kiosk.room.composite.ClipTimeline
 import com.anohini.letter.kiosk.room.composite.PhotoCompositeEffect
 import com.anohini.letter.kiosk.room.composite.PhotoCompositeScene
 import com.anohini.letter.kiosk.room.composite.PhotoQuadTable
+import com.anohini.letter.kiosk.room.composite.RoomFeed
+import com.anohini.letter.kiosk.room.composite.RoomFrame
+import com.anohini.letter.kiosk.room.composite.RoomFrames
 import com.anohini.letter.kiosk.room.composite.TimelineClip
 import com.anohini.letter.kiosk.room.composite.parsePhotoQuads
 import com.anohini.letter.kiosk.room.roomVideoFrame
@@ -100,10 +103,13 @@ private fun TestPlayer(table: PhotoQuadTable, frame: RoomVideoFrame, onDone: () 
     val context = LocalContext.current
     val pattern = remember { testPattern() }
     val scene = remember(table) {
-        PhotoCompositeScene(table, PRINT_ASPECTS).apply {
-            timeline = ClipTimeline(TEST_CLIPS.map { (name, _) -> TimelineClip(name, table.frameCount(name)) })
-            photo = pattern
+        val timeline = ClipTimeline(TEST_CLIPS.map { (name, _) -> TimelineClip(name, table.frameCount(name)) })
+        val feed = object : RoomFeed {
+            override val anchorId = 0
+            override fun at(elapsedUs: Long) = timeline.frameAt(elapsedUs)?.let { RoomFrame(it.clip, it.index, pattern, null, false) }
         }
+        val frames = RoomFrames { feed }
+        PhotoCompositeScene(table, frames, PRINT_ASPECTS)
     }
     var stillCheck by remember { mutableStateOf(false) }
     val player = remember(scene) { testPlayer(context, scene) { stillCheck = true } }

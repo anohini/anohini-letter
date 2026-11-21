@@ -27,6 +27,7 @@ import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.RoomFade
+import com.anohini.letter.kiosk.room.RoomVideoSetup
 
 /** Outer margin of the portrait screen (a phone is about 410 dp wide). */
 private val PORTRAIT_OUTER_PADDING = 24.dp
@@ -47,12 +48,18 @@ data class KioskActions(
     val onShowBackground: (HomeBackground) -> Unit,
     /** Debug builds only: shows a sample family message on the room card. */
     val onDebugFamilyMessage: (() -> Unit)? = null,
-    /** Debug builds only: plays the photo composite test (test pattern on the r16 clips). */
-    val onDebugPhotoComposite: (() -> Unit)? = null,
+    /** Debug builds only: full-screen tests (photo composite, wall frame), in menu order. */
+    val debugTests: List<MenuEntry> = emptyList(),
     /** Debug builds only: night in Ano's room now. */
     val onDebugNight: (() -> Unit)? = null,
     /** Debug builds only: morning in Ano's room now. */
-    val onDebugMorning: (() -> Unit)? = null
+    val onDebugMorning: (() -> Unit)? = null,
+    /** Debug builds only: hang the first wall photo or swap it now. */
+    val onDebugWallPhoto: (() -> Unit)? = null,
+    /** Debug builds only: switch the wall between the family's photos and the placeholders. */
+    val onDebugToggleRealWallPhotos: (() -> Unit)? = null,
+    /** Debug builds only: the wall shows the family's photos (not the placeholders). */
+    val debugRealWallPhotos: Boolean = false
 )
 
 /**
@@ -68,10 +75,11 @@ fun KioskHomeScreen(
     background: HomeBackground,
     director: AnoDirector,
     faceMenu: FaceMenu? = null,
-    roomFade: RoomFade? = null
+    roomFade: RoomFade? = null,
+    roomVideo: RoomVideoSetup? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, cameraAccess, actions, faceMenu, director, roomFade = roomFade)
+        HomeBackground.ROOM -> KioskRoomScreen(state, actions, faceMenu, director, roomFade = roomFade, roomVideo = roomVideo)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }
