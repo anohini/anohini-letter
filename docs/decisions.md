@@ -261,6 +261,22 @@ settled; raise a question with the owner before changing any of them.
   felt frame; Family shows Ano handing a letter in a Soft Silver one (gold =
   on the device, silver = through the cloud, as in the route badge). Art lives
   in `anohini-docs/images/ano/icon-1/`.
+- **Family icon: the postal cat** (owner, 2026-11-23; replaces Ano in the
+  Family icon). The postal cat carries Ano's letters to the family, so it
+  holds an envelope in both paws in the Soft Silver window. One silver band,
+  as wide as Home's gold band (window edge at the same radius); the cat and the
+  letter are in the same colours as the cat in Ano's room. Home keeps Ano. Art
+  lives in `anohini-docs/images/ano/icon-2/`.
+- **The postal cat collects Ano's letters** (owner, 2026-11-23). When Ano
+  posts a letter, the mailbox notices it and tells the post office; a postal
+  cat comes to collect it 5-10 minutes later, every time (it is mostly idle).
+  It waits until Ano rests at the desk (not at night, during a rest, or while
+  the wall frame is being changed), walks in from the bottom-left along the
+  front of the desk, takes the letter out through the mailbox's front door,
+  holds it up to the viewer, stows it in its satchel, nods to Ano and leaves to
+  the left; Ano follows it with her eyes, is surprised, smiles and waves. No
+  letter in the box, no cat; letters posted before it arrives go with it in
+  one visit. The visit is one uninterrupted plan (about 35 s).
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.
