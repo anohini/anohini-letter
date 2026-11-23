@@ -283,6 +283,14 @@ settled; raise a question with the owner before changing any of them.
   the left; Ano follows it with her eyes, is surprised, smiles and waves. No
   letter in the box, no cat; letters posted before it arrives go with it in
   one visit. The visit is one uninterrupted plan (about 35 s).
+- **The posting clip stays as it is** (owner, 2026-11-24). A remake of
+  `r04-post-to-D` (paper folded twice, pen put back, the letter put into a
+  small envelope, an envelope that fits the slot) was made and rejected: the
+  Kling takes kept small faults (a head jump at the start, the letter and
+  envelope swapping places, the pad fading in), and fixing them all was not
+  worth the time. The original 10 s clip, with the sheet turning into the
+  envelope, remains. The remake material is in the git-ignored
+  `apps/verify/build/ano-room-3/posting-final/`.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.
