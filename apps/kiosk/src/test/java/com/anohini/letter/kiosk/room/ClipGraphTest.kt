@@ -19,8 +19,8 @@ class ClipGraphTest {
         graph.route(from, to).map { it.name }
 
     @Test
-    fun `the graph holds all 28 motion-2 clips`() {
-        assertEquals(28, graph.clips.size)
+    fun `the graph holds all 32 motion-2 clips`() {
+        assertEquals(32, graph.clips.size)
         assertEquals(graph.clips.size, graph.clips.map { it.name }.toSet().size)
     }
 
@@ -89,8 +89,9 @@ class ClipGraphTest {
     }
 
     @Test
-    fun `the 5 s clips have 121 frames`() {
-        graph.clips.filter { it.name != "ano_r04_post_to_d" }.forEach { assertEquals(it.name, 121, it.frameCount) }
+    fun `the 5 s clips have 121 frames, the 10 s ones 241`() {
+        val tenSeconds = setOf("ano_r04_post_to_d", "ano_d_to_r21", "ano_r21_to_r22", "ano_r22_to_r23")
+        graph.clips.forEach { assertEquals(it.name, if (it.name in tenSeconds) 241 else 121, it.frameCount) }
     }
 
     @Test

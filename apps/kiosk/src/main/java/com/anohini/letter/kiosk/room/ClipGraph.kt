@@ -7,6 +7,9 @@ import com.anohini.letter.kiosk.room.AnoPose.IDLE
 import com.anohini.letter.kiosk.room.AnoPose.LETTER_DONE
 import com.anohini.letter.kiosk.room.AnoPose.LOOK_AT_PHOTO
 import com.anohini.letter.kiosk.room.AnoPose.NAP
+import com.anohini.letter.kiosk.room.AnoPose.NIHI_AT_MAILBOX
+import com.anohini.letter.kiosk.room.AnoPose.NIHI_GONE
+import com.anohini.letter.kiosk.room.AnoPose.NIHI_STOWED
 import com.anohini.letter.kiosk.room.AnoPose.NIGHT
 import com.anohini.letter.kiosk.room.AnoPose.NIGHT_EMPTY
 import com.anohini.letter.kiosk.room.AnoPose.STRETCH
@@ -100,6 +103,10 @@ class ClipGraph(val clips: List<AnoClip>, private val motions: Map<AnoPose, List
 private fun clip(from: AnoPose, to: AnoPose, frameUse: FrameUse = FrameUse.NONE): AnoClip =
     AnoClip(from, to, "ano_${from.resourceId()}_to_${to.resourceId()}", frameUse)
 
+/** A clip played only inside a plan (never on a route), named after its keyframes. */
+private fun planClip(from: AnoPose, to: AnoPose, frameCount: Int = CLIP_FRAME_COUNT): AnoClip =
+    AnoClip(from, to, "ano_${from.resourceId()}_to_${to.resourceId()}", frameCount = frameCount, planOnly = true)
+
 private fun hold(pose: AnoPose, frameUse: FrameUse = FrameUse.NONE): AnoClip =
     AnoClip(pose, pose, if (pose == IDLE) "ano_idle" else "ano_${pose.resourceId()}_hold", frameUse)
 
@@ -113,12 +120,15 @@ private fun toFrameOnWall(from: AnoPose, frameUse: FrameUse): AnoClip =
 
 private fun AnoPose.resourceId(): String = keyframe.lowercase()
 
+/** A 10 s clip at 24 fps (the posting and Nihi's walk-in, collecting and leaving). */
+private const val TEN_SECOND_FRAMES = 241
+
 /** Posting the letter: she folds it, posts it into the mailbox and returns to the desk (10 s). */
-private const val POST_LETTER_CLIP = "ano_r04_post_to_d"
-private const val POST_LETTER_FRAMES = 241
+const val POST_LETTER_CLIP = "ano_r04_post_to_d"
 
 /**
- * The motion-2 clips (Kling 4.0, 9:16, 5 s, the posting 10 s; apps/kiosk/scripts/import-ano-clips.sh
+ * The motion-2 clips (Kling 4.0, 9:16, 5 s; the posting and three of Nihi's 10 s;
+ * apps/kiosk/scripts/import-ano-clips.sh
  * lists the same names). The app plays the ones that are imported ([ClipGraph.onlyAvailable]);
  * a pose whose clips are not there yet is simply unreachable. Motion-1 clips are not
  * mixed in: their room still has the window.
@@ -129,7 +139,7 @@ val AnoClipGraph = ClipGraph(
         // A kept note ends with r04-to-D (she puts the pen down); a sent one with the posting
         // (LETTER_DONE, a motion: writing, then r04-post-to-D, which no route uses).
         clip(IDLE, WRITE_LETTER), hold(WRITE_LETTER), clip(WRITE_LETTER, IDLE),
-        AnoClip(WRITE_LETTER, IDLE, POST_LETTER_CLIP, frameCount = POST_LETTER_FRAMES, planOnly = true),
+        AnoClip(WRITE_LETTER, IDLE, POST_LETTER_CLIP, frameCount = TEN_SECOND_FRAMES, planOnly = true),
         clip(IDLE, STRETCH), clip(STRETCH, IDLE),
         clip(IDLE, NAP), hold(NAP), clip(NAP, IDLE),
         clip(IDLE, AWAY), hold(AWAY), clip(AWAY, IDLE),
@@ -147,7 +157,13 @@ val AnoClipGraph = ClipGraph(
         // ... and looks at the photo (only with a photo hung).
         fromFrameOnWall(LOOK_AT_PHOTO, FrameUse.HUNG),
         hold(LOOK_AT_PHOTO, FrameUse.HUNG),
-        toFrameOnWall(LOOK_AT_PHOTO, FrameUse.HUNG)
+        toFrameOnWall(LOOK_AT_PHOTO, FrameUse.HUNG),
+        // Nihi, the postal cat, collects the posted letters (one plan: NihiVisitClips); no frame
+        // in the video, Ano and Nihi stay far below it.
+        planClip(IDLE, NIHI_AT_MAILBOX, TEN_SECOND_FRAMES),
+        planClip(NIHI_AT_MAILBOX, NIHI_STOWED, TEN_SECOND_FRAMES),
+        planClip(NIHI_STOWED, NIHI_GONE, TEN_SECOND_FRAMES),
+        planClip(NIHI_GONE, IDLE)
     ),
     motions = mapOf(LETTER_DONE to listOf(POST_LETTER_CLIP))
 )

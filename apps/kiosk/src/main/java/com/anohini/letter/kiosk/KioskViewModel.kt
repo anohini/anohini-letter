@@ -31,6 +31,9 @@ import com.anohini.letter.kiosk.room.RoomVideoSetup
 import com.anohini.letter.kiosk.room.frame.WallFrameClips
 import com.anohini.letter.kiosk.room.frame.WallFrameRunner
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
+import com.anohini.letter.kiosk.room.nihi.NihiVisitClips
+import com.anohini.letter.kiosk.room.nihi.NihiVisitRunner
+import com.anohini.letter.kiosk.room.nihi.mayStartNihiVisit
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -139,8 +142,14 @@ class KioskViewModel(
     /** The fade through dark over the room (night and morning). */
     val roomFade: RoomFade = RoomFade()
 
-    /** Night and morning in the room; runs on the main thread (viewModelScope), like the director. */
-    private val roomNight = RoomNight(ano, roomFade, viewModelScope)
+    /** Nihi's visit clips in the director's graph; null while any is missing (then he never comes). */
+    private val nihiClips: NihiVisitClips? = NihiVisitClips.motion2(ano.graph)
+
+    /**
+     * Night and morning in the room; runs on the main thread (viewModelScope), like the director.
+     * The night never cuts into Nihi's visit: its fade waits until he has gone.
+     */
+    private val roomNight = RoomNight(ano, roomFade, viewModelScope, busy = { nihiClips?.inProgress(it) == true })
 
     private val wallFrames = WallFrameRunner(
         director = ano,
@@ -150,6 +159,15 @@ class KioskViewModel(
         allowed = { mayStartFramePlan(it, night = roomNight.phase.value == RoomPhase.NIGHT, writing = autoWriting.active) },
         fade = roomFade
     )
+
+    /** Nihi, the postal cat, collects the letters Ano posts; null without his clips. Main thread. */
+    private val nihiVisits: NihiVisitRunner? = nihiClips?.let { clips ->
+        NihiVisitRunner(
+            director = ano,
+            clips = clips,
+            allowed = { mayStartNihiVisit(it, night = roomNight.phase.value == RoomPhase.NIGHT, writing = autoWriting.active) }
+        )
+    }
 
     init {
         household?.let { session ->
@@ -167,6 +185,7 @@ class KioskViewModel(
                 _roomScenes.value = scenes?.let { RoomScenesState.Ready(it) } ?: RoomScenesState.Unavailable
             }
             viewModelScope.launch { wallFrames.run() }
+            nihiVisits?.let { runner -> viewModelScope.launch { runner.run() } }
         }
     }
 
@@ -178,6 +197,11 @@ class KioskViewModel(
     /** Debug only: the next change of the wall photo now (hang the first, or swap), if she is free. */
     fun changeWallPhotoNow() {
         viewModelScope.launch { wallFrames.changeNow() }
+    }
+
+    /** Debug only: Nihi comes for the letters in the mailbox now (once she is free); nothing without a letter. */
+    fun nihiComesNow() {
+        nihiVisits?.comeNow()
     }
 
     /** Decodes the wall picture [id] into the stage for the GL effects; false if it cannot be. */

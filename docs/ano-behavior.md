@@ -1,6 +1,6 @@
 # Ano's behaviour on the home terminal
 
-Status: draft for the owner's review, 2026-11-22 (regenerated motion-2 room).
+Status: draft for the owner's review, 2026-11-23 (regenerated motion-2 room; Nihi, the postal cat).
 
 Ano is not decoration. What Ano does in the room **is** the state of the
 app. Teruko never reads a status line; she sees Ano writing, Ano holding up
@@ -41,6 +41,7 @@ it off as she leaves).
 | Writing a note (captioning) | Takes the pen and writes | `D-to-r04`, `r04-hold` | Ano is writing about the moment |
 | Note sent to the family | Finishes writing, folds the letter into an envelope, leans to the mailbox and posts it into the slot, puts the pen down and rests (10 s) | `r04-post-to-D` (after `D-to-r04` / `r04-hold`) | Ano told the family |
 | Note kept (same situation, not sent) | Puts the pen down | `r04-to-D` | Ano noted it, nothing sent |
+| A letter was posted | 5-10 minutes later Nihi, the postal cat, walks in, takes the letter out of the mailbox, holds it up, stows it and leaves; Ano watches, is surprised, smiles and waves | `D-to-r21`, `r21-to-r22`, `r22-to-r23`, `r23-to-D` | The letter is on its way to the family |
 | A family photo is on the wall (first after start) | Pushes the chair aside, walks out, carries the framed photo in, hangs it on the nail, puts the chair back and sits | `D-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | The family's photo is with her |
 | Time for the next photo (every 5-10 minutes, with two photos or more) | Takes the frame down, carries it out, brings the next one in and hangs it | `r19-to-r18c`, `r18c-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | Something new from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
@@ -70,8 +71,8 @@ morning fades to the empty room (`r09-empty`) and brings Ano in with `r09-to-D`.
 ## Poses and their clips
 
 The clip graph (`apps/kiosk/.../room/ClipGraph.kt`): poses are nodes, clips
-are edges; all 28 delivered motion-2 clips are in it (27 of 5 s, the posting
-of 10 s).
+are edges; all 32 delivered motion-2 clips are in it (28 of 5 s; the posting
+and three of Nihi's of 10 s).
 
 | Pose (keyframe) | Reached by | Hold | Leaves by |
 | --- | --- | --- | --- |
@@ -88,12 +89,18 @@ of 10 s).
 | Out, chair moved (`r09b`) | `D-to-r09b` | - | `r09b-to-r18c` (carrying a frame in) |
 | Hang the frame (`r18c`) | `r09b-to-r18c`, `r19-to-r18c` | - | `r18c-to-r19` (hung), `r18c-to-r09b` (carried out) |
 | Look at the photo (`r20`, photo hung only) | `r19-to-r20` | `r20-hold` | `r20-to-r19` |
+| Nihi at the mailbox (`r21`, plan only) | `D-to-r21` | - | `r21-to-r22` |
+| Nihi stowed the letter (`r22`, plan only) | `r21-to-r22` | - | `r22-to-r23` |
+| Nihi has gone (`r23`, plan only) | `r22-to-r23` | - | `r23-to-D` |
 
 `r19` is Idle with the frame hung: the clips that start or end there show the
 frame in the video. `r04-post-to-D` is never on a route (r04 to D is
 `r04-to-D`); it plays only as the posting motion. The frame clips
 (`r09b-to-r18c`, `r18c-to-r19`, `r19-to-r18c`, `r18c-to-r09b`) play only inside
-the wall-frame plans.
+the wall-frame plans. Nihi's clips (`D-to-r21`, `r21-to-r22`, `r22-to-r23`,
+`r23-to-D`) are never on a route either: they play only as his visit, one plan.
+They have no frame in the video (the app draws the hung frame over them; Ano and
+Nihi stay far below it).
 
 ## Timing
 
@@ -101,11 +108,26 @@ the wall-frame plans.
   starts at once.
 - Ambient motions start only after 15 minutes without events, at most one
   every 20 minutes, and only between 09:00 and 18:00.
-- Rest and night override everything else until they end.
+- Rest and night override everything else until they end, except Nihi's visit:
+  they wait until it has ended.
 - Night and morning follow the kiosk's night window (the clock, 19:00-06:00, the
   same as the night theme) for now: night starts when the window starts, morning
   when it ends. There is no darkness sensor; "first movement" in the morning is
   not used yet.
+- Nihi comes 5 to 10 minutes (random) after the first letter waiting in the
+  mailbox, every time. Letters posted before he arrives go with him in the same
+  visit (the first letter sets the time; later ones do not move it). No letter in
+  the box, no visit.
+- He waits like the wall frame: by day only, until Ano rests at her desk with
+  nothing else going on (no note being written, no wall-frame change or other
+  plan, no nap or other motion, no request waiting). If both are due at the same
+  free moment, whichever asks first goes first; the other waits for the next.
+- The visit is one uninterrupted plan (about 35 s). A request during it (writing,
+  posting, a nap, the motion menu) waits until she has waved and is back at the
+  desk. The night waits for Nihi to leave: the room turns dark only after her
+  wave. The letters leave the mailbox when he takes them out (`r21-to-r22`).
+- The mailbox lives in memory only: letters still waiting when the app restarts
+  are forgotten, and Nihi does not come for them.
 
 ## Open questions for the owner
 

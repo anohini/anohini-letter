@@ -13,8 +13,9 @@ package com.anohini.letter.kiosk.room
  *
  * [inMenu] poses are picked from the motion menu (when the clips to reach them exist).
  * The others are reached only by the app: the night poses through a fade
- * ([AnoDirector.cut]), and the wall-frame poses inside a planned chain of clips
- * ([AnoDirector.requestPlan]).
+ * ([AnoDirector.cut]), the wall-frame poses inside a planned chain of clips
+ * ([AnoDirector.requestPlan]), and Nihi's poses ([NIHI_AT_MAILBOX], [NIHI_STOWED],
+ * [NIHI_GONE]) only inside the plan of his visit (the postal cat collecting Ano's letters).
  */
 enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolean, val inMenu: Boolean = true) {
     IDLE("D", "Idle", holdable = true),
@@ -44,7 +45,16 @@ enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolea
     AWAY_CHAIR_LEFT("r09b", "Out, chair moved", holdable = false, inMenu = false),
 
     /** On the hidden step at the wall, holding the frame up (hanging it, or taking it down). */
-    HANG("r18c", "Hang the frame", holdable = false, inMenu = false);
+    HANG("r18c", "Hang the frame", holdable = false, inMenu = false),
+
+    /** Nihi, the postal cat, has walked in and stands at the mailbox; Ano follows him with her eyes (visit plan only). */
+    NIHI_AT_MAILBOX("r21", "Nihi at the mailbox", holdable = false, inMenu = false),
+
+    /** Nihi has taken the letter out, held it up and stowed it in his satchel; Ano smiles (visit plan only). */
+    NIHI_STOWED("r22", "Nihi stowed the letter", holdable = false, inMenu = false),
+
+    /** Nihi has closed the mailbox door and left to the left; Ano is about to wave (visit plan only). */
+    NIHI_GONE("r23", "Nihi has gone", holdable = false, inMenu = false);
 
     /** True for the poses of the night room (dark clips). */
     val isNight: Boolean get() = this == NIGHT || this == NIGHT_EMPTY

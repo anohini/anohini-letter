@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** At night she reads by the lamp this long before she switches it off and leaves. */
@@ -27,6 +28,10 @@ enum class RoomPhase { DAY, NIGHT }
  *   frame); after [MORNING_EMPTY_MILLIS] she walks in, sits and stretches. Until that
  *   clip is imported, the room fades straight to her at the desk, and she stretches.
  *
+ * The night never cuts into a motion that must play to its end (Nihi's visit): while
+ * [busy] is true for the director's state, the night's fade waits (the phase is night
+ * at once, so nothing new of that kind starts).
+ *
  * [followWindow] reacts to changes of the night window only (a start at night is a
  * change), so [night] and [morning] can also be called directly (debug) without the
  * clock undoing them. A new sequence cancels one still running. Call from the main
@@ -37,18 +42,20 @@ class RoomNight(
     private val fade: RoomFade,
     private val scope: CoroutineScope,
     private val readingMillis: Long = NIGHT_READING_MILLIS,
-    private val emptyMillis: Long = MORNING_EMPTY_MILLIS
+    private val emptyMillis: Long = MORNING_EMPTY_MILLIS,
+    private val busy: (AnoState) -> Boolean = { false }
 ) {
     private val _phase = MutableStateFlow(RoomPhase.DAY)
     val phase: StateFlow<RoomPhase> = _phase.asStateFlow()
 
     private var sequence: Job? = null
 
-    /** Good night: fade to her reading, then she leaves and the room stays dark. */
+    /** Good night: once she is not [busy], fade to her reading, then she leaves and the room stays dark. */
     fun night() {
         _phase.value = RoomPhase.NIGHT
         val clip = director.graph.clipNamed(NIGHT_CLIP.name) ?: return
         run {
+            director.state.first { !busy(it) }
             fade.through { director.cut(clip) }
             delay(readingMillis)
             if (director.state.value.target == clip.from) director.request(clip.to)

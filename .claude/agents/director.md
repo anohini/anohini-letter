@@ -57,7 +57,7 @@ before the owner has to point it out.
   open (smiling, talking), it has no dark outline - a dark red-brown cavity
   and pink tongue edged directly by skin. Her waving left hand has the thumb
   on the inside (toward her chest).
-- The postal cat follows its newest sheet:
+- The postal cat is Nihi (ニヒ); it follows its newest sheet:
   266 px tall with the cap, crossbody satchel from the right shoulder to the
   front of the left hip (a thin slab in side view), a "magic pocket" bag
   (the whole letter goes in, no bulge), and an 86 x 57 px envelope that stays

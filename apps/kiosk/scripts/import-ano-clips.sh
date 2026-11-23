@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s; r04-post-to-D is 10 s) from the anohini-docs repo
+# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s; r04-post-to-D and Nihi's
+# D-to-r21, r21-to-r22 and r22-to-r23 are 10 s) from the anohini-docs repo
 # into apps/kiosk/src/main/res/raw, re-encoded without audio and with faststart, and
 # tracks the grey picture of the wall frame where it moves in the video.
 # Rerun it whenever clips are added or replaced: no code change is needed for a clip whose
@@ -49,6 +50,7 @@ MOTION2_CLIPS=(
   D-to-r14 r14-hold r14-to-D
   r15-to-r17
   D-to-r09b
+  D-to-r21 r21-to-r22 r22-to-r23 r23-to-D
 )
 # Motion-2 clips with the frame in the video: hanging, taking down, looking at the photo.
 MOTION2_FRAME_CLIPS=(r09b-to-r18c r18c-to-r19 r19-to-r18c r18c-to-r09b r19-to-r20 r20-hold r20-to-r19)

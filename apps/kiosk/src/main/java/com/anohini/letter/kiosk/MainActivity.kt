@@ -171,6 +171,7 @@ private fun KioskHome(
             onDebugNight = if (BuildConfig.DEBUG) viewModel::nightNow else null,
             onDebugMorning = if (BuildConfig.DEBUG) viewModel::morningNow else null,
             onDebugWallPhoto = if (BuildConfig.DEBUG) viewModel::changeWallPhotoNow else null,
+            onDebugNihi = if (BuildConfig.DEBUG) viewModel::nihiComesNow else null,
             onDebugToggleRealWallPhotos = if (BuildConfig.DEBUG) viewModel::toggleRealWallPhotos else null,
             debugRealWallPhotos = viewModel.wallUsesRealPhotos.collectAsState().value
         ),

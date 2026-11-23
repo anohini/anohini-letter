@@ -267,9 +267,10 @@ settled; raise a question with the owner before changing any of them.
   as wide as Home's gold band (window edge at the same radius); the cat and the
   letter are in the same colours as the cat in Ano's room. Home keeps Ano. Art
   lives in `anohini-docs/images/ano/icon-2/`.
-- **The postal cat collects Ano's letters** (owner, 2026-11-23). When Ano
-  posts a letter, the mailbox notices it and tells the post office; a postal
-  cat comes to collect it 5-10 minutes later, every time (it is mostly idle).
+- **The postal cat collects Ano's letters** (owner, 2026-11-23). The cat is
+  named Nihi (ニヒ). When Ano posts a letter, the mailbox notices it and
+  tells the post office; Nihi comes to collect it 5-10 minutes later, every
+  time (it is mostly idle).
   It waits until Ano rests at the desk (not at night, during a rest, or while
   the wall frame is being changed), walks in from the bottom-left along the
   front of the desk, takes the letter out through the mailbox's front door,

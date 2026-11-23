@@ -114,4 +114,22 @@ class SettingsEntriesTest {
         assertEquals(1, nights)
         assertEquals(1, mornings)
     }
+
+    @Test
+    fun `debug builds can call Nihi now, at the end`() {
+        var calls = 0
+        val entries = settingsEntries(
+            HomeBackground.ROOM,
+            actions.copy(onDebugWallPhoto = {}, onDebugToggleRealWallPhotos = {}, onDebugNihi = { calls++ }),
+            null
+        ) {}
+        assertEquals(listOf("Hang or swap the photo now", "Use real wall photos", "Nihi comes now"), labels(entries).takeLast(3))
+        entries.last().onClick()
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `release builds have no Nihi entry`() {
+        assertEquals(false, "Nihi comes now" in labels(settingsEntries(HomeBackground.ROOM, actions, null) {}))
+    }
 }
