@@ -53,8 +53,9 @@ dependencies {
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.runtime.compose)
-    // Ano's room video: gapless clip playlist (ExoPlayer) rendered with center crop (PlayerView).
+    // Ano's room video: gapless clip playlist (ExoPlayer) drawn into a TextureView.
     implementation(libs.media3.exoplayer)
+    // PlayerView, for the debug effect test screens.
     implementation(libs.media3.ui)
     // GL video effect: a photo composited into a tracked grey picture area of a clip.
     implementation(libs.media3.effect)

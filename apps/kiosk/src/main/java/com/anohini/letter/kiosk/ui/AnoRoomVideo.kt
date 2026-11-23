@@ -1,6 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
-import android.graphics.Color as AndroidColor
+import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,10 +27,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.room.AnoDirector
@@ -58,8 +57,10 @@ import com.anohini.letter.kiosk.room.runRestTimer
  * are dark already). [fade] fades the whole room through dark, so a cut is never seen.
  *
  * The player lives while this is on screen: it pauses when the activity stops, resumes
- * when it starts, and is released when the room is replaced by the photos. After a
- * rotation it starts again from the director's state (a rest shows the pose keyframe).
+ * when it starts, and is released when the room is replaced by the photos. Its surface
+ * ([RoomVideoSurface]) stays through a stop, so the frame on screen is still there when
+ * the activity starts again. After a rotation it starts again from the director's state
+ * (a rest shows the pose keyframe).
  */
 @Composable
 fun AnoRoomVideo(director: AnoDirector, setup: RoomVideoSetup?, modifier: Modifier = Modifier, fade: RoomFade? = null) {
@@ -121,22 +122,32 @@ private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: Roo
     LaunchedEffect(director, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { director.runRestTimer() }
     }
+    RoomVideoSurface(player = player, frame = frame)
+}
+
+/**
+ * The video, drawn into a [TextureView] at [frame] (already the clip's shape; the
+ * effects fit the video to the view's surface, a plain clip is scaled to the view).
+ *
+ * Not PlayerView's SurfaceView: its picture is a layer of its own that the system hides
+ * (or destroys) while the activity is stopped (home, screen off), and on the device it
+ * came back black: the paused rest frame was gone, and even a new clip stayed unseen
+ * until a cut. A TextureView's surface lives as long as the view is attached and keeps
+ * its last frame through a stop, so the player's output never changes while the room
+ * is on screen. It draws nothing before the first frame: the wall shows, never a black box.
+ */
+@Composable
+private fun RoomVideoSurface(player: Player, frame: RoomVideoFrame) {
     AndroidView(
         factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                useController = false
-                // The view is already sized to the clip's shape ([roomVideoFrame]).
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                // The wall shows until the first frame; never a black box.
-                setShutterBackgroundColor(AndroidColor.TRANSPARENT)
-                setKeepContentOnPlayerReset(true)
+            TextureView(viewContext).apply {
                 // Taps belong to the screen (debug tap-to-caption), not to the video.
                 isClickable = false
                 isFocusable = false
-                this.player = player
+                player.setVideoTextureView(this)
             }
         },
-        onRelease = { it.player = null },
+        onRelease = { player.clearVideoTextureView(it) },
         modifier = Modifier
             .offset(x = frame.left.dp, y = frame.top.dp)
             .size(width = frame.width.dp, height = frame.height.dp)
