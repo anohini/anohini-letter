@@ -117,7 +117,8 @@ Nihi stay far below it).
 - Nihi comes 5 to 10 minutes (random) after the first letter waiting in the
   mailbox, every time. Letters posted before he arrives go with him in the same
   visit (the first letter sets the time; later ones do not move it). No letter in
-  the box, no visit.
+  the box, no visit. For testing and demos, the debug menu has "Post a letter (no
+  note sent)" and "Nihi comes now".
 - He waits like the wall frame: by day only, until Ano rests at her desk with
   nothing else going on (no note being written, no wall-frame change or other
   plan, no nap or other motion, no request waiting). If both are due at the same

@@ -199,6 +199,14 @@ class KioskViewModel(
         viewModelScope.launch { wallFrames.changeNow() }
     }
 
+    /**
+     * Debug only: Ano posts a letter into the mailbox now (writing first if she is not), without
+     * writing or sending a note; Nihi then counts it like any posting.
+     */
+    fun postLetterNow() {
+        ano.request(AnoPose.LETTER_DONE)
+    }
+
     /** Debug only: Nihi comes for the letters in the mailbox now (once she is free); nothing without a letter. */
     fun nihiComesNow() {
         nihiVisits?.comeNow()

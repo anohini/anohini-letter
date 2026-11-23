@@ -9,8 +9,8 @@ data class MenuEntry(val label: String, val onClick: () -> Unit)
 /**
  * The settings for the person setting up the terminal, in menu order: the background
  * toggle, pairing, face items (when face names are on), and "Caption now", "Show a
- * family message", the debug tests, "Night now", "Morning now", the wall-photo entries and
- * "Nihi comes now" (debug only).
+ * family message", the debug tests, "Night now", "Morning now", the wall-photo entries,
+ * "Post a letter (no note sent)" and "Nihi comes now" (debug only).
  * Face items call [openFaceDialog]; the caller hosts the dialog and closes its own menu.
  */
 fun settingsEntries(
@@ -32,6 +32,7 @@ fun settingsEntries(
     actions.onDebugToggleRealWallPhotos?.let {
         MenuEntry(if (actions.debugRealWallPhotos) "Use placeholder wall photos" else "Use real wall photos", it)
     },
+    actions.onDebugPostLetter?.let { MenuEntry("Post a letter (no note sent)", it) },
     actions.onDebugNihi?.let { MenuEntry("Nihi comes now", it) }
 )
 

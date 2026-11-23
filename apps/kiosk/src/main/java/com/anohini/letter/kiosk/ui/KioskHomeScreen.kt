@@ -56,6 +56,8 @@ data class KioskActions(
     val onDebugMorning: (() -> Unit)? = null,
     /** Debug builds only: hang the first wall photo or swap it now. */
     val onDebugWallPhoto: (() -> Unit)? = null,
+    /** Debug builds only: Ano posts a letter into the mailbox now, without writing or sending a note. */
+    val onDebugPostLetter: (() -> Unit)? = null,
     /** Debug builds only: Nihi comes for a letter waiting in the mailbox now. */
     val onDebugNihi: (() -> Unit)? = null,
     /** Debug builds only: switch the wall between the family's photos and the placeholders. */

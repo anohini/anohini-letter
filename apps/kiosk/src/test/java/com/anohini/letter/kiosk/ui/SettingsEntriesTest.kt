@@ -129,7 +129,42 @@ class SettingsEntriesTest {
     }
 
     @Test
+    fun `debug builds can post a letter, right before Nihi comes now`() {
+        var posted = 0
+        var nihi = 0
+        val entries = settingsEntries(
+            HomeBackground.ROOM,
+            actions.copy(
+                onDebugWallPhoto = {},
+                onDebugToggleRealWallPhotos = {},
+                onDebugPostLetter = { posted++ },
+                onDebugNihi = { nihi++ }
+            ),
+            null
+        ) {}
+        assertEquals(
+            listOf("Hang or swap the photo now", "Use real wall photos", "Post a letter (no note sent)", "Nihi comes now"),
+            labels(entries).takeLast(4)
+        )
+        entries[entries.size - 2].onClick()
+        assertEquals(1, posted)
+        assertEquals(0, nihi)
+    }
+
+    @Test
+    fun `the post entry is there only with its action`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugPostLetter = {}), null) {}
+        assertEquals("Post a letter (no note sent)", labels(entries).last())
+        assertEquals(1, labels(entries).count { it == "Post a letter (no note sent)" })
+    }
+
+    @Test
     fun `release builds have no Nihi entry`() {
         assertEquals(false, "Nihi comes now" in labels(settingsEntries(HomeBackground.ROOM, actions, null) {}))
+    }
+
+    @Test
+    fun `release builds have no post entry`() {
+        assertEquals(false, "Post a letter (no note sent)" in labels(settingsEntries(HomeBackground.ROOM, actions, null) {}))
     }
 }
