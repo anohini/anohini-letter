@@ -25,6 +25,18 @@ class WallFrameGeometryTest {
     }
 
     @Test
+    fun `the hole's print shape is the tracked hung frame's`() {
+        // The tracked quad of the hung frame is 511 x 363.
+        assertEquals(511f / 363f, Motion2WallFrame.HOLE_PRINT_ASPECT, 0.01f)
+        assertEquals(printAspectOf(PlateMapping.toClip(Motion2WallFrame.PLATE_HOLE)), Motion2WallFrame.HOLE_PRINT_ASPECT, 1e-6f)
+    }
+
+    @Test
+    fun `the print shape is the quad's width over its height`() {
+        assertEquals(2f, printAspectOf(PixelRect(10f, 20f, 210f, 120f)), 1e-6f)
+    }
+
+    @Test
     fun `the nail cover lies inside the hole`() {
         val g = Motion2WallFrame.geometry(PixelRect(106f, 243f, 617f, 606f))
         val hole = PlateMapping.toClip(Motion2WallFrame.PLATE_HOLE)

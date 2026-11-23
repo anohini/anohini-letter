@@ -54,6 +54,9 @@ object Motion2WallFrame {
     val PLATE_HOLE = PixelRect(137f, 378f, 804f, 854f)
     val PLATE_NAIL = PixelRect(437f, 535f, 511f, 585f)
 
+    /** The print's shape by the overlay's picture hole: the effects' fallback without the tracked hang quad. */
+    val HOLE_PRINT_ASPECT: Float = printAspectOf(PlateMapping.toClip(PLATE_HOLE))
+
     /** The hung frame's geometry in clip pixels, with the photo on [photoQuad] (clip pixels). */
     fun geometry(photoQuad: PixelRect): WallFrameGeometry = WallFrameGeometry(
         box = PlateMapping.toClip(PLATE_BOX),
@@ -61,6 +64,9 @@ object Motion2WallFrame {
         cover = PlateMapping.toClip(PLATE_NAIL)
     )
 }
+
+/** The shape (width / height) of the print on [photoQuad]: the photo is cropped (or matted) to it. */
+fun printAspectOf(photoQuad: PixelRect): Float = photoQuad.width / photoQuad.height
 
 /** The axis-aligned bounds of [quad] (the hung frame is not rotated). */
 fun Quad.bounds(): PixelRect {

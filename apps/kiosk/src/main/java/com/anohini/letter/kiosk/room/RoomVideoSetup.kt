@@ -14,13 +14,17 @@ import com.anohini.letter.kiosk.room.composite.WallFrameVariant
 import com.anohini.letter.kiosk.room.composite.bounds
 import com.anohini.letter.kiosk.room.composite.meanColourRatio
 import com.anohini.letter.kiosk.room.composite.parsePhotoQuads
+import com.anohini.letter.kiosk.room.composite.printAspectOf
 import kotlinx.coroutines.flow.StateFlow
 
 private const val TAG = "RoomVideoSetup"
 private const val WALL_FRAME_QUADS_ASSET = "ano_wall_frame_quads.csv"
 
-/** The two GL effects' scenes over the room video. */
-class RoomScenes(val composite: PhotoCompositeScene, val wall: WallFrameScene)
+/**
+ * The two GL effects' scenes over the room video, and the shape of the print (width /
+ * height) both crop the wall photo to ([printAspect]; the wall picture is matted to it).
+ */
+class RoomScenes(val composite: PhotoCompositeScene, val wall: WallFrameScene, val printAspect: Float)
 
 /** Loading the scenes: still loading, ready, or unavailable (the video then plays without effects). */
 sealed interface RoomScenesState {
@@ -58,7 +62,7 @@ fun loadRoomScenes(context: Context, stage: RoomStage): RoomScenes? = try {
         ?: PlateMapping.toClip(Motion2WallFrame.PLATE_HOLE)
     val nightTint = meanColourRatio(pixels(nightWall), pixels(dayWall), dayWall.width, holeInBox())
     // The carried frame crops the photo like the hung one, so nothing jumps at the hand-off.
-    val printAspect = photoQuad.width / photoQuad.height
+    val printAspect = printAspectOf(photoQuad)
     RoomScenes(
         composite = PhotoCompositeScene(table, stage, printAspects = table.clipNames.associateWith { printAspect }),
         wall = WallFrameScene(
@@ -66,7 +70,8 @@ fun loadRoomScenes(context: Context, stage: RoomStage): RoomScenes? = try {
             night = WallFrameVariant(nightFrame, nightWall, nightTint),
             geometry = Motion2WallFrame.geometry(photoQuad),
             frames = stage
-        )
+        ),
+        printAspect = printAspect
     )
 } catch (e: Exception) {
     Log.w(TAG, "Room effects unavailable", e)

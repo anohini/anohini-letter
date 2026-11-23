@@ -28,6 +28,8 @@ import com.anohini.letter.kiosk.room.RoomScenes
 import com.anohini.letter.kiosk.room.RoomScenesState
 import com.anohini.letter.kiosk.room.RoomStage
 import com.anohini.letter.kiosk.room.RoomVideoSetup
+import com.anohini.letter.kiosk.room.composite.Motion2WallFrame
+import com.anohini.letter.kiosk.room.composite.matForWall
 import com.anohini.letter.kiosk.room.frame.WallFrameClips
 import com.anohini.letter.kiosk.room.frame.WallFrameRunner
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
@@ -212,9 +214,15 @@ class KioskViewModel(
         nihiVisits?.comeNow()
     }
 
-    /** Decodes the wall picture [id] into the stage for the GL effects; false if it cannot be. */
+    /**
+     * Decodes the wall picture [id] into the stage for the GL effects; false if it cannot be.
+     * Portrait and square pictures are matted to the print's shape ([matForWall]), so every
+     * effect shows them whole; landscape ones go in as they are (cropped to fill).
+     */
     private suspend fun prepareWallPicture(id: String, pictures: List<Pair<String, Bitmap>>?): Boolean {
-        val bitmap = decodeWallPicture(id, pictures) ?: return false
+        val picture = decodeWallPicture(id, pictures) ?: return false
+        val printAspect = wallPrintAspect()
+        val bitmap = withContext(Dispatchers.Default) { matForWall(picture, printAspect) }
         stage.photos = stage.photos + (id to bitmap)
         return true
     }
@@ -224,6 +232,10 @@ class KioskViewModel(
         val photo = _photos.value.firstOrNull { it.id == id } ?: return null
         return withContext(Dispatchers.Default) { decodeSampled(photo.jpeg, WALL_PHOTO_DECODE_PX, WALL_PHOTO_DECODE_PX) }
     }
+
+    /** The print's shape the effects crop the wall photo to; the overlay hole's until the scenes are loaded. */
+    private fun wallPrintAspect(): Float =
+        (_roomScenes.value as? RoomScenesState.Ready)?.scenes?.printAspect ?: Motion2WallFrame.HOLE_PRINT_ASPECT
 
     /** Debug only: night in the room now (until "Morning now" or the end of the next night window). */
     fun nightNow() {

@@ -29,7 +29,9 @@ brass nail on the wall, and the family's photo in a large frame hung on it.
 Once a photo hangs, the app draws the frame (with the photo) over every clip
 without it, day and night, and Ano passes in front of it; the clips with the
 frame in the video are only the hanging, taking down and looking-at-the-photo
-ones. On the desk, where the photo stand used to be, stands a small red post
+ones. Landscape photos fill the frame (cropped at the edges); portrait and
+square photos are shown whole on a paper-coloured mat inside the landscape
+frame. On the desk, where the photo stand used to be, stands a small red post
 box (the mailbox) with its flag folded down; the flag never moves (the app
 draws nothing over it). By day the desk lamp is always on (at night she switches
 it off as she leaves).
