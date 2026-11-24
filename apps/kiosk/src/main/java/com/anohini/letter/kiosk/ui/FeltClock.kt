@@ -11,10 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.kiosk.R
 import java.time.format.DateTimeFormatter
@@ -25,13 +28,15 @@ val ROOM_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM 
 
 /**
  * The room's clock at the top-left: HH:mm embroidered in Deep Indigo thread (one image per
- * glyph, fixed advance, [glyphHeight] tall) with the date under it, both left-aligned.
- * The stitched digits (not their transparent canvases) line up with the date's left edge
- * and, at [topAlignTo] below the block's top, with the top of the menu button's felt.
- * Refreshed at the top of every minute; its size never changes.
+ * glyph, fixed advance, [glyphHeight] tall) with the date under it, both left-aligned,
+ * and on the date's line the route patch of the last note ([route], [DateWithRoutePatch]),
+ * its right edge at the stitched digits' right edge. The stitched digits (not their
+ * transparent canvases) line up with the date's left edge and, at [topAlignTo] below the
+ * block's top, with the top of the menu button's felt. Refreshed at the top of every
+ * minute; its size never changes.
  */
 @Composable
-internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, modifier: Modifier = Modifier) {
+internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, route: NoteRoute, modifier: Modifier = Modifier) {
     val now = rememberCurrentMinute()
     val capTop = glyphHeight * GLYPH_CAP_TOP / GLYPH_CANVAS_HEIGHT
     Column(
@@ -40,12 +45,41 @@ internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, modifier: Modifier 
         horizontalAlignment = Alignment.Start
     ) {
         EmbroideredTime(glyphs = clockGlyphs(now.toLocalTime()), text = now.format(CLOCK_FORMAT), glyphHeight = glyphHeight)
-        Text(
-            text = now.format(ROOM_DATE_FORMAT),
-            style = RoomType.date,
-            color = AnohiniColors.DeepIndigo,
+        DateWithRoutePatch(
+            date = now.format(ROOM_DATE_FORMAT),
+            route = route,
+            digitsEnd = clockDigitsWidth(glyphHeight.value).dp,
             modifier = Modifier.offset(x = glyphHeight * GLYPH_LEFT_INSET / GLYPH_CANVAS_HEIGHT)
         )
+    }
+}
+
+/**
+ * The date, and beside it the route patch of the last note ([LastNoteRoutePatch]) where
+ * [datePatchPlacement] puts it: vertically centred on the date's line, ending at
+ * [digitsEnd] from the date's start. The line keeps the date's height (the patch may
+ * reach a little above and below it), and the patch's slot is laid out even before the
+ * first note, so nothing moves when it appears.
+ */
+@Composable
+private fun DateWithRoutePatch(date: String, route: NoteRoute, digitsEnd: Dp, modifier: Modifier = Modifier) {
+    Layout(
+        content = {
+            Text(text = date, style = RoomType.date, color = AnohiniColors.DeepIndigo)
+            LastNoteRoutePatch(route)
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val text = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val lineHeight = minOf(text.height, RoomType.date.lineHeight.roundToPx())
+        val patch = datePatchPlacement(text.width.toDp().value, lineHeight.toDp().value, digitsEnd.value)
+        val slot = measurables[1].measure(Constraints.fixed(patch.width.dp.roundToPx(), patch.height.dp.roundToPx()))
+        val start = patch.start.dp.roundToPx()
+        val width = maxOf(text.width, start + slot.width).coerceAtMost(constraints.maxWidth)
+        layout(width, text.height) {
+            text.place(0, 0)
+            slot.place(start, (lineHeight - slot.height) / 2)
+        }
     }
 }
 

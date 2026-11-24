@@ -2,7 +2,7 @@ package com.anohini.letter.kiosk.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -23,13 +23,11 @@ import com.anohini.letter.kiosk.R
 private const val SILVER_THREAD_DEPTH = 0.25f
 
 /** Canvas of the patch images (source pixels, as delivered); both share one lettering scale. */
-private const val PATCH_SOURCE_WIDTH = 640f
-private const val PATCH_SOURCE_HEIGHT = 220f
+internal const val PATCH_SOURCE_WIDTH = 640f
+internal const val PATCH_SOURCE_HEIGHT = 220f
 
-/** About 160 px wide on a Pixel (420 dpi): the word reads at arm's length. */
+/** On the card: about 160 px wide on a Pixel (420 dpi), so the word reads at arm's length. */
 private val PATCH_WIDTH = 62.dp
-
-/** The patch's height at [PATCH_WIDTH]; its slot under the room clock keeps this height. */
 private val PATCH_HEIGHT: Dp = PATCH_WIDTH * PATCH_SOURCE_HEIGHT / PATCH_SOURCE_WIDTH
 
 /** Ironed on by hand: a slight tilt. */
@@ -44,8 +42,9 @@ internal fun routeStitchColor(route: NoteRoute): Color =
 
 /**
  * The contour-cut embroidered word patch for a note Ano wrote: gold "On device" or silver
- * "On cloud", slightly tilted. Nothing for [NoteRoute.NONE]. [dimmed] lays the room's
- * night veil over the patch's own stitches only (not its transparent canvas).
+ * "On cloud", slightly tilted, [PATCH_WIDTH] wide unless [modifier] sets a fixed size
+ * (e.g. fillMaxSize in a sized slot). Nothing for [NoteRoute.NONE]. [dimmed] lays the
+ * room's night veil over the patch's own stitches only (not its transparent canvas).
  * TalkBack: "Written on this device" / "Written in the cloud".
  */
 @Composable
@@ -69,15 +68,18 @@ internal fun RoutePatch(route: NoteRoute, modifier: Modifier = Modifier, dimmed:
 private val NIGHT_PATCH_VEIL = ColorFilter.tint(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA), BlendMode.SrcAtop)
 
 /**
- * Under the room clock: the patch of the side that wrote the last note of this session
+ * Beside the room's date: the patch of the side that wrote the last note of this session
  * ([lastNoteRoute]), so it reads as the current mode and is always true; nothing before
- * the first note. The slot keeps the patch's height whatever it shows, so nothing under
- * it moves; a change cross-fades ([FadingText]). It dims with the room at night.
+ * the first note. It fills the slot its parent sizes ([datePatchPlacement]), which is
+ * laid out whatever it shows, so nothing moves; a change cross-fades ([FadingText]). It
+ * dims with the room at night.
  */
 @Composable
 internal fun LastNoteRoutePatch(route: NoteRoute, modifier: Modifier = Modifier) {
     val night = MaterialTheme.brand.isNight
-    Box(modifier = modifier.height(PATCH_HEIGHT)) {
-        FadingText(targetState = route) { shown -> RoutePatch(shown, dimmed = night) }
+    Box(modifier = modifier) {
+        FadingText(targetState = route, modifier = Modifier.fillMaxSize()) { shown ->
+            RoutePatch(shown, modifier = Modifier.fillMaxSize(), dimmed = night)
+        }
     }
 }

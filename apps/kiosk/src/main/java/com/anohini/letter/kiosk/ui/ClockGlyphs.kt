@@ -21,6 +21,13 @@ const val GLYPH_CAP_TOP = 48
 const val GLYPH_LEFT_INSET = 30
 
 /**
+ * Transparent columns after the body of a "0" (source pixels): the same as before it. The
+ * stitched digits are taken to end here whatever the last digit is, so what lines up with
+ * their right edge never moves as the minutes change.
+ */
+const val GLYPH_RIGHT_INSET = GLYPH_LEFT_INSET
+
+/**
  * The clock's glyph canvas is this share of the screen height on a phone, at the
  * top-left beside the menu button; the stitched digits themselves (cap height 384 of
  * 480) come out a little smaller.
@@ -65,3 +72,11 @@ fun clockGlyphHeight(screenHeight: Float, contentWidth: Float): Float {
     val byWidth = contentWidth * CLOCK_MAX_WIDTH_FRACTION * GLYPH_CANVAS_HEIGHT / CLOCK_ADVANCE
     return minOf(byHeight, byWidth)
 }
+
+/**
+ * Width of the stitched digits of an HH:mm clock with glyph canvases [glyphHeight] tall
+ * (any unit), from the left edge of the first digit's body (where the date starts) to the
+ * right edge of the last one's.
+ */
+fun clockDigitsWidth(glyphHeight: Float): Float =
+    glyphHeight * (CLOCK_ADVANCE - GLYPH_LEFT_INSET - GLYPH_RIGHT_INSET) / GLYPH_CANVAS_HEIGHT
