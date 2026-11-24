@@ -21,6 +21,12 @@ internal val RoomFont: FontFamily = FontFamily(
     Font(R.font.zen_maru_gothic_bold, FontWeight.Bold)
 )
 
+/**
+ * [RoomFont]'s cap height as a share of the font size: OS/2 sCapHeight 700 of unitsPerEm
+ * 1000, read from both bundled files. Used to centre things on the middle of capitals.
+ */
+internal const val ROOM_FONT_CAP_HEIGHT_EM = 0.7f
+
 private fun roomStyle(size: TextUnit, lineHeight: TextUnit, weight: FontWeight = FontWeight.Medium, spacing: TextUnit = 0.sp) =
     TextStyle(fontFamily = RoomFont, fontWeight = weight, fontSize = size, lineHeight = lineHeight, letterSpacing = spacing)
 

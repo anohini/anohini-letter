@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,21 +50,23 @@ internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, route: NoteRoute, m
         DateWithRoutePatch(
             date = now.format(ROOM_DATE_FORMAT),
             route = route,
-            digitsEnd = clockDigitsWidth(glyphHeight.value).dp,
+            // The date line sits right under the digits' canvases.
+            digits = ClockDigits(end = clockDigitsWidth(glyphHeight.value), bottom = -clockDigitsBottomInset(glyphHeight.value)),
             modifier = Modifier.offset(x = glyphHeight * GLYPH_LEFT_INSET / GLYPH_CANVAS_HEIGHT)
         )
     }
 }
 
 /**
- * The date, and beside it the route patch of the last note ([LastNoteRoutePatch]) where
- * [datePatchPlacement] puts it: vertically centred on the date's line, ending at
- * [digitsEnd] from the date's start. The line keeps the date's height (the patch may
- * reach a little above and below it), and the patch's slot is laid out even before the
+ * The date, and beside it the route badge of the last note ([LastNoteRoutePatch]) where
+ * [datePatchPlacement] puts it: centred on the middle of the date's capitals (its first
+ * baseline minus half the font's cap height, [ROOM_FONT_CAP_HEIGHT_EM]), ending at the
+ * stitched [digits]' right edge and clear of them. The line keeps the date's size (the
+ * badge may reach a little above it), and the badge's slot is laid out even before the
  * first note, so nothing moves when it appears.
  */
 @Composable
-private fun DateWithRoutePatch(date: String, route: NoteRoute, digitsEnd: Dp, modifier: Modifier = Modifier) {
+private fun DateWithRoutePatch(date: String, route: NoteRoute, digits: ClockDigits, modifier: Modifier = Modifier) {
     Layout(
         content = {
             Text(text = date, style = RoomType.date, color = AnohiniColors.DeepIndigo)
@@ -72,13 +76,20 @@ private fun DateWithRoutePatch(date: String, route: NoteRoute, digitsEnd: Dp, mo
     ) { measurables, constraints ->
         val text = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val lineHeight = minOf(text.height, RoomType.date.lineHeight.roundToPx())
-        val patch = datePatchPlacement(text.width.toDp().value, lineHeight.toDp().value, digitsEnd.value)
+        val baseline = text[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: lineHeight
+        val metrics = DateLineMetrics(
+            width = text.width.toDp().value,
+            lineHeight = lineHeight.toDp().value,
+            baseline = baseline.toDp().value,
+            capHeight = RoomType.date.fontSize.toDp().value * ROOM_FONT_CAP_HEIGHT_EM
+        )
+        val patch = datePatchPlacement(metrics, digits)
         val slot = measurables[1].measure(Constraints.fixed(patch.width.dp.roundToPx(), patch.height.dp.roundToPx()))
         val start = patch.start.dp.roundToPx()
         val width = maxOf(text.width, start + slot.width).coerceAtMost(constraints.maxWidth)
         layout(width, text.height) {
             text.place(0, 0)
-            slot.place(start, (lineHeight - slot.height) / 2)
+            slot.place(start, patch.top.dp.roundToPx())
         }
     }
 }

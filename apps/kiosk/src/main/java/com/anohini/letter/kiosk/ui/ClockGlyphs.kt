@@ -27,6 +27,9 @@ const val GLYPH_LEFT_INSET = 30
  */
 const val GLYPH_RIGHT_INSET = GLYPH_LEFT_INSET
 
+/** Transparent rows below the stitched digits in every glyph image (source pixels, measured from their alpha). */
+const val GLYPH_BOTTOM_INSET = 40
+
 /**
  * The clock's glyph canvas is this share of the screen height on a phone, at the
  * top-left beside the menu button; the stitched digits themselves (cap height 384 of
@@ -80,3 +83,6 @@ fun clockGlyphHeight(screenHeight: Float, contentWidth: Float): Float {
  */
 fun clockDigitsWidth(glyphHeight: Float): Float =
     glyphHeight * (CLOCK_ADVANCE - GLYPH_LEFT_INSET - GLYPH_RIGHT_INSET) / GLYPH_CANVAS_HEIGHT
+
+/** How far above the bottom of glyph canvases [glyphHeight] tall (any unit) the stitched digits end. */
+fun clockDigitsBottomInset(glyphHeight: Float): Float = glyphHeight * GLYPH_BOTTOM_INSET / GLYPH_CANVAS_HEIGHT

@@ -65,7 +65,7 @@ private val STITCH_GAP = 5.dp
 private const val LIGHT_FELT_ALPHA = 0.45f
 
 /** Shadow tint: a soft Deep Indigo, never black, so the felt sits on the warm wall. */
-private const val FELT_SHADOW_ALPHA = 0.45f
+internal const val FELT_SHADOW_ALPHA = 0.45f
 
 /** Pressed felt sinks in: its shadow shrinks to this share and it scales down a touch. */
 private const val PRESSED_ELEVATION_SHARE = 0.25f

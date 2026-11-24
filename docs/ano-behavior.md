@@ -77,11 +77,14 @@ two things (owner, 2026-11-24):
 
 - **The route patch of the last note, beside the date.** The embroidered word
   patch of the side that wrote the last note Ano wrote since the kiosk started:
-  gold "On device" or silver "On cloud". It sits on the date's line, on the empty
-  wall to its right, with its right edge at the right edge of the clock digits, so
+  gold "On device" or silver "On cloud", an embroidered badge sewn onto the wall
+  with a soft shadow like the felt pieces. It sits on the empty wall to the right
+  of the date, centred on the middle of the date's capital letters (not on the
+  text's line box), with its right edge at the right edge of the clock digits, so
   it reads as part of the clock. It is about 104 dp wide, never taller than one and
-  a half date lines, and at least 16 dp from the date; a long date or a narrow
-  screen shrinks it, down to 62 dp, and below that it simply follows the date. It
+  a half date lines, at least 16 dp from the date and 4 dp clear of the clock
+  digits above (it shrinks to stay clear); a long date or a narrow screen shrinks
+  it, down to 62 dp, and below that it simply follows the date. It
   reads as the current mode and is always true, because it is the route of a note
   that was really written. Nothing shows before the first note; its place is kept,
   so nothing moves when it appears, and a change of route cross-fades. It stays at
