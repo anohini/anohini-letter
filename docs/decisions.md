@@ -100,7 +100,8 @@ settled; raise a question with the owner before changing any of them.
 - **Portrait and square photos go on a mat** (owner, 2026-11-24). The frame
   stays landscape (it is drawn into the carrying, hanging and looking clips);
   a portrait or square photo is shown whole, centred on a paper-coloured mat
-  inside it, instead of being cropped. Portrait (3:4) and square frames with
+  (PaperRaised #FAF7F5, owner OK) inside it, instead of being cropped.
+  Portrait (3:4) and square frames with
   their own clips may follow if time allows before the deadline.
 - **Kiosk is portrait only** (owner, 2026-11-20): Ano's room is a portrait
   video. Supersedes "the kiosk follows the device orientation" (owner,
