@@ -57,7 +57,7 @@ private val ROOM_CARD_MAX_WIDTH = 480.dp
 private val CLOCK_BUTTON_GAP = 16.dp
 
 /** Between the clock block and the card under it. */
-private val ROOM_INFO_GAP = 16.dp
+private val ROOM_INFO_GAP = ROOM_INFO_GAP_DP.dp
 
 /** The menu panel overlaps the bottom of the menu button's felt a little, as if it hangs from it. */
 private val MENU_PANEL_OVERLAP = 6.dp
@@ -71,8 +71,9 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
 
 /**
  * Ano's room (portrait only): her video ([AnoRoomVideo]) with the wall above it, and
- * everything else on that wall, above her head (down to
- * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock
+ * everything else on that wall, above the wall frame (down to
+ * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom], 8 dp above the frame's top,
+ * whether a photo hangs or not; nothing there ever covers the frame): the embroidered clock
  * and date at the top-left, the felt menu button at the top-right (flush with the clock);
  * beside the date, ending at the clock digits' right edge, the embroidered route patch of
  * the last note Ano wrote this session ([LastNoteRoutePatch]: gold "On device" or silver
@@ -82,8 +83,10 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * other card: the rest is told by Ano's motions and the family's photo on the wall
  * (owner, 2026-11-21). Ano's notes never appear here; they live in the family app.
  *
- * The menu button opens a felt panel with her motions and the settings (and, in debug
- * builds, the debug line); a tap outside or Back closes it.
+ * The menu button opens a felt panel ([roomMenuContent]): in debug builds "Show pairing
+ * code" and "Debug", which turns it to a page with her motions, the settings, the debug
+ * actions and the debug line; in release builds one page with her motions and the
+ * settings. A tap outside closes it; Back closes it, or on the debug page goes back a page.
  */
 @Composable
 internal fun KioskRoomScreen(
@@ -97,11 +100,12 @@ internal fun KioskRoomScreen(
 ) {
     val ano by director.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    var menuPage by remember { mutableStateOf(RoomMenuPage.TOP) }
     var dialog by remember { mutableStateOf<FaceDialog?>(null) }
     val closeMenu: () -> Unit = { menuOpen = false }
-    val settings = settingsEntries(HomeBackground.ROOM, actions, faceMenu) { dialog = it }
-        .map { entry -> entry.copy(onClick = { closeMenu(); entry.onClick() }) }
-    BackHandler(enabled = menuOpen, onBack = closeMenu)
+    val menu = roomMenuContent(menuPage, actions, faceMenu, openFaceDialog = { dialog = it }, openPage = { menuPage = it }, close = closeMenu)
+    // Back on the debug page returns to the first page; on the first page it closes.
+    BackHandler(enabled = menuOpen) { menuPage.back()?.let { menuPage = it } ?: closeMenu() }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -119,7 +123,10 @@ internal fun KioskRoomScreen(
             screenHeight = maxHeight
         )
         FeltMenuButton(
-            onClick = { menuOpen = true },
+            onClick = {
+                menuPage = RoomMenuPage.TOP
+                menuOpen = true
+            },
             onClickLabel = "Open Ano's motions and settings",
             description = "Ano's motions",
             modifier = Modifier
@@ -130,9 +137,9 @@ internal fun KioskRoomScreen(
         RoomMenuLayer(
             open = menuOpen,
             ano = ano,
-            poses = director.reachablePoses(),
-            settings = settings,
-            debugStatus = if (actions.onDebugCapture != null) state.debugStatus() else null,
+            menu = menu,
+            poses = if (menu.showPoses) director.reachablePoses() else emptyList(),
+            debugStatus = if (menu.showDebugStatus) state.debugStatus() else null,
             screenHeight = maxHeight,
             onPose = { pose ->
                 director.request(pose)
@@ -162,7 +169,8 @@ private fun RoomInfo(
             .heightIn(max = infoMaxBottom)
             // Below the status bar and any display cutout; the wall behind stays edge to edge.
             .windowInsetsPadding(topContentInsets())
-            .padding(ROOM_OUTER_PADDING),
+            // No padding at the bottom: the limit already keeps its margin above the frame.
+            .padding(start = ROOM_OUTER_PADDING, top = ROOM_OUTER_PADDING, end = ROOM_OUTER_PADDING),
         verticalArrangement = Arrangement.spacedBy(ROOM_INFO_GAP)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -180,9 +188,10 @@ private fun RoomInfo(
 }
 
 /**
- * The one card under the clock: the pairing code when needed (it scrolls inside
- * itself if the wall is short), or else the family's words while their photo hangs. They
- * rarely coexist; the pairing card comes first. The words fade in and out without
+ * The one card under the clock, in what is left above the wall frame (never more: each
+ * card is measured within it, fits itself to it and clips what would not fit): the
+ * compact pairing code when needed, or else the family's words while their photo hangs.
+ * They rarely coexist; the pairing card comes first. The words fade in and out without
  * moving anything above them.
  */
 @Composable
@@ -218,8 +227,8 @@ private fun RoomInfoCard(state: KioskUiState, actions: KioskActions, wallWords: 
 private fun RoomMenuLayer(
     open: Boolean,
     ano: AnoState,
+    menu: RoomMenuContent,
     poses: List<AnoPose>,
-    settings: List<MenuEntry>,
     debugStatus: String?,
     screenHeight: Dp,
     onPose: (AnoPose) -> Unit,
@@ -249,9 +258,10 @@ private fun RoomMenuLayer(
                 ano = ano,
                 poses = poses,
                 onPose = onPose,
-                settings = settings,
+                settings = menu.entries,
                 debugStatus = debugStatus,
-                maxHeight = screenHeight - panelTop - ROOM_OUTER_PADDING
+                maxHeight = screenHeight - panelTop - ROOM_OUTER_PADDING,
+                back = menu.back
             )
         }
     }

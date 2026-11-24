@@ -31,7 +31,7 @@ class SettingsEntriesTest {
     @Test
     fun `in the room the toggle shows the family photos`() {
         val entries = settingsEntries(HomeBackground.ROOM, actions, null) {}
-        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now"), labels(entries))
+        assertEquals(listOf("Show family photos", "Show pairing code", "Caption now"), labels(entries))
         entries.first().onClick()
         assertEquals(HomeBackground.PHOTOS, shown)
     }
@@ -47,7 +47,7 @@ class SettingsEntriesTest {
     @Test
     fun `release builds have no caption now`() {
         val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugCapture = null), null) {}
-        assertEquals(listOf("Show family photos", "Pair another phone"), labels(entries))
+        assertEquals(listOf("Show family photos", "Show pairing code"), labels(entries))
     }
 
     @Test
@@ -55,7 +55,7 @@ class SettingsEntriesTest {
         val entries = settingsEntries(HomeBackground.ROOM, actions, faceMenu) { opened += it }
         assertEquals(
             listOf(
-                "Show family photos", "Pair another phone", "Remember a face", "Forget faces",
+                "Show family photos", "Show pairing code", "Remember a face", "Forget faces",
                 "Import sample faces", "Caption now"
             ),
             labels(entries)
@@ -71,7 +71,7 @@ class SettingsEntriesTest {
     fun `debug builds can show a sample family message on the photo background`() {
         var shownMessages = 0
         val entries = settingsEntries(HomeBackground.PHOTOS, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
-        assertEquals(listOf("Show Ano's room", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
+        assertEquals(listOf("Show Ano's room", "Show pairing code", "Caption now", "Show a family message"), labels(entries))
         entries.last().onClick()
         assertEquals(1, shownMessages)
     }
@@ -80,7 +80,7 @@ class SettingsEntriesTest {
     fun `debug builds can show the sample family message in the room too, while a photo hangs`() {
         var shownMessages = 0
         val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
-        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
+        assertEquals(listOf("Show family photos", "Show pairing code", "Caption now", "Show a family message"), labels(entries))
         entries.last().onClick()
         assertEquals(1, shownMessages)
     }

@@ -101,7 +101,7 @@ On-device inference only works on real supported hardware in the foreground
   PREVIEW -> STABLE -> cloud (a failing tier is skipped for 30 minutes; the skip
   list is cleared when the kiosk returns to the front); caption send policy
   (10 min minimum, AI NEW/SAME change check, hourly heartbeat); pairing and
-  "Pair another phone"; live family timeline; photo frame from family photos;
+  "Show pairing code" (formerly "Pair another phone"); live family timeline; photo frame from family photos;
   weekly digest (cloud Gemini); registered faces named in on-device captions.
 - Firestore rules for photos / notices / digests are deployed.
 - Face naming: kiosk menu "Remember a face" / "Forget faces", debug "Import

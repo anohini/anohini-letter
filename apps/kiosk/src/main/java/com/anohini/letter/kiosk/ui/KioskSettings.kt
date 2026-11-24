@@ -6,11 +6,13 @@ enum class HomeBackground { ROOM, PHOTOS }
 /** One settings action, shown in the three-dot menu (photos) or the room drawer. */
 data class MenuEntry(val label: String, val onClick: () -> Unit)
 
+/** The menu entry that shows a fresh pairing code ([KioskActions.onPairAnotherPhone]). */
+const val SHOW_PAIRING_CODE = "Show pairing code"
+
 /**
- * The settings for the person setting up the terminal, in menu order: the background
- * toggle, pairing, face items (when face names are on), and "Caption now", "Show a
- * family message", the debug tests, "Night now", "Morning now", the wall-photo entries,
- * "Post a letter (no note sent)" and "Nihi comes now" (debug only).
+ * The settings for the person setting up the terminal, in menu order (the photo frame's
+ * menu; Ano's room pages them, [roomMenuContent]): the background toggle, "Show pairing
+ * code", face items (when face names are on), and the debug entries ([debugEntries]).
  * Face items call [openFaceDialog]; the caller hosts the dialog and closes its own menu.
  */
 fun settingsEntries(
@@ -18,10 +20,17 @@ fun settingsEntries(
     actions: KioskActions,
     faceMenu: FaceMenu?,
     openFaceDialog: (FaceDialog) -> Unit
-): List<MenuEntry> = listOf(
-    backgroundToggle(background, actions.onShowBackground),
-    MenuEntry("Pair another phone", actions.onPairAnotherPhone)
-) + faceEntries(faceMenu, openFaceDialog) + listOfNotNull(
+): List<MenuEntry> = listOf(backgroundToggle(background, actions.onShowBackground), pairingEntry(actions)) +
+    faceEntries(faceMenu, openFaceDialog) + debugEntries(actions)
+
+internal fun pairingEntry(actions: KioskActions): MenuEntry = MenuEntry(SHOW_PAIRING_CODE, actions.onPairAnotherPhone)
+
+/**
+ * Debug builds only (empty in release builds): "Caption now", "Show a family message",
+ * the debug tests, "Night now", "Morning now", the wall-photo entries, "Post a letter (no
+ * note sent)" and "Nihi comes now".
+ */
+internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNull(
     actions.onDebugCapture?.let { MenuEntry("Caption now", it) },
     // On the photo background's card at once; in the room as the words of the photo on the wall.
     actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) },
@@ -36,13 +45,13 @@ fun settingsEntries(
     actions.onDebugNihi?.let { MenuEntry("Nihi comes now", it) }
 )
 
-private fun backgroundToggle(background: HomeBackground, show: (HomeBackground) -> Unit): MenuEntry =
+internal fun backgroundToggle(background: HomeBackground, show: (HomeBackground) -> Unit): MenuEntry =
     when (background) {
         HomeBackground.ROOM -> MenuEntry("Show family photos") { show(HomeBackground.PHOTOS) }
         HomeBackground.PHOTOS -> MenuEntry("Show Ano's room") { show(HomeBackground.ROOM) }
     }
 
-private fun faceEntries(faceMenu: FaceMenu?, openFaceDialog: (FaceDialog) -> Unit): List<MenuEntry> {
+internal fun faceEntries(faceMenu: FaceMenu?, openFaceDialog: (FaceDialog) -> Unit): List<MenuEntry> {
     if (faceMenu == null) return emptyList()
     val open: (FaceDialog) -> Unit = {
         faceMenu.onDialogOpened()

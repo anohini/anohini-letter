@@ -37,11 +37,12 @@ private val PILL_PADDING_VERTICAL = 8.dp
 
 /**
  * The room menu: a felt panel hanging from under the menu button, flush with the screen
- * edge. Ano's [poses] first (those she can reach now; the pose she is in is the Deep Indigo pill with a gold bead; a
- * requested pose she has not reached yet carries a gold bead; one-shot poses say they play
- * once), then, under a stitched divider, the [settings] as smaller pills and, in debug
- * builds, the read-only [debugStatus] line. Only as tall as its content, up to
- * [maxHeight]; it scrolls beyond that.
+ * edge. One page of [RoomMenuContent]: a [back] row at the top on the second page, Ano's
+ * [poses] (those she can reach now, if the page shows them; the pose she is in is the Deep
+ * Indigo pill with a gold bead; a requested pose she has not reached yet carries a gold
+ * bead; one-shot poses say they play once), then, under a stitched divider, the [settings]
+ * as smaller pills and, on the debug page, the read-only [debugStatus] line. Only as tall
+ * as its content, up to [maxHeight]; it scrolls beyond that.
  */
 @Composable
 internal fun RoomMenuPanel(
@@ -51,7 +52,8 @@ internal fun RoomMenuPanel(
     settings: List<MenuEntry>,
     debugStatus: String?,
     maxHeight: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    back: MenuEntry? = null
 ) {
     FeltPatch(
         felt = Felt.IVORY,
@@ -66,10 +68,11 @@ internal fun RoomMenuPanel(
                 .padding(start = PANEL_PADDING_START, end = PANEL_PADDING_END, top = PANEL_PADDING_VERTICAL, bottom = PANEL_PADDING_VERTICAL),
             verticalArrangement = Arrangement.spacedBy(PILL_GAP)
         ) {
+            back?.let { SettingPill(it) }
             poses.forEach { pose ->
                 PosePill(pose = pose, mark = poseMarkFor(pose, ano), onClick = { onPose(pose) })
             }
-            StitchedDivider(modifier = Modifier.padding(vertical = 8.dp))
+            if (back != null || poses.isNotEmpty()) StitchedDivider(modifier = Modifier.padding(vertical = 8.dp))
             settings.forEach { entry -> SettingPill(entry) }
             debugStatus?.let { DebugLine(it) }
         }

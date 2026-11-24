@@ -24,20 +24,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
 
 /** Minimum height of any felt button: at least the 48 dp touch target. */
-internal val FELT_PILL_MIN_HEIGHT = 48.dp
+internal val FELT_PILL_MIN_HEIGHT = FELT_PILL_MIN_HEIGHT_DP.dp
 private val FELT_PILL_ELEVATION = 2.dp
 private val FELT_PILL_PADDING_HORIZONTAL = 24.dp
-private val FELT_PILL_PADDING_VERTICAL = 8.dp
+private val FELT_PILL_PADDING_VERTICAL = FELT_PILL_PADDING_VERTICAL_DP.dp
 
 /**
  * A felt pill button. [emphasized] is the Deep Indigo felt with ivory text (a dialog's
- * main action); otherwise the lighter ivory felt with Deep Indigo text.
+ * main action); otherwise the lighter ivory felt with Deep Indigo text. [horizontalPadding]
+ * narrows it where a row is tight (the compact pairing card's Done).
  */
 @Composable
 internal fun FeltPillButton(
@@ -45,7 +47,8 @@ internal fun FeltPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    emphasized: Boolean = false
+    emphasized: Boolean = false,
+    horizontalPadding: Dp = FELT_PILL_PADDING_HORIZONTAL
 ) {
     FeltPatch(
         felt = if (emphasized) Felt.INDIGO else Felt.IVORY_LIGHT,
@@ -62,7 +65,7 @@ internal fun FeltPillButton(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = FELT_PILL_PADDING_HORIZONTAL, vertical = FELT_PILL_PADDING_VERTICAL)
+                .padding(horizontal = horizontalPadding, vertical = FELT_PILL_PADDING_VERTICAL)
         )
     }
 }

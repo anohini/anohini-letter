@@ -45,13 +45,19 @@ internal object RoomType {
     val greeting = roomStyle(18.sp, 26.sp)
 
     /** Small labels: who a message is from, when Ano told the family, "Writing...", card titles, hints. */
-    val label = roomStyle(14.sp, 24.sp)
+    val label = roomStyle(ROOM_LABEL_SP.sp, ROOM_LABEL_LINE_SP.sp)
+
+    /** The family's words in Ano's room: a little smaller than [note], so two lines fit above the wall frame. */
+    val wordsNote = roomStyle(WORDS_BODY_SP.sp, WORDS_BODY_LINE_SP.sp, weight = FontWeight.Bold)
+
+    /** The compact pairing card's hint beside the code. */
+    val pairingHint = roomStyle(PAIRING_HINT_SP.sp, PAIRING_HINT_LINE_SP.sp)
 
     /** Pose pills in the menu. */
     val menuItem = roomStyle(20.sp, 24.sp, weight = FontWeight.Bold)
 
     /** Settings pills, dialog buttons and the pairing card's Done. */
-    val menuSetting = roomStyle(17.sp, 24.sp, weight = FontWeight.Bold)
+    val menuSetting = roomStyle(MENU_SETTING_SP.sp, MENU_SETTING_LINE_SP.sp, weight = FontWeight.Bold)
 
     /** Second lines in the menu ("Plays once"), the debug line. */
     val menuSmall = roomStyle(13.sp, 16.sp)
@@ -62,6 +68,6 @@ internal object RoomType {
     /** Dialog and pairing card body text. */
     val body = roomStyle(17.sp, 24.sp)
 
-    /** The pairing code, large enough to copy from across the room. */
-    val pairingCode = roomStyle(40.sp, 48.sp, weight = FontWeight.Bold, spacing = 0.08.em)
+    /** The pairing code, large enough to copy from across the room, on one row with its hint. */
+    val pairingCode = roomStyle(PAIRING_CODE_SP.sp, PAIRING_CODE_LINE_SP.sp, weight = FontWeight.Bold, spacing = 0.08.em)
 }

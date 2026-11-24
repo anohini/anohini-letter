@@ -54,6 +54,12 @@ object Motion2WallFrame {
     val PLATE_HOLE = PixelRect(137f, 378f, 804f, 854f)
     val PLATE_NAIL = PixelRect(437f, 535f, 511f, 585f)
 
+    /**
+     * The hung frame's outer edge as it shows in the video, shadow included (measured on
+     * the plate, 2026-11-24): nothing of the room's text may come down to it.
+     */
+    val PLATE_FRAME = PixelRect(54f, 294f, 886f, 931f)
+
     /** The print's shape by the overlay's picture hole: the effects' fallback without the tracked hang quad. */
     val HOLE_PRINT_ASPECT: Float = printAspectOf(PlateMapping.toClip(PLATE_HOLE))
 

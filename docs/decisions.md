@@ -297,6 +297,11 @@ settled; raise a question with the owner before changing any of them.
   worth the time. The original 10 s clip, with the sheet turning into the
   envelope, remains. The remake material is in the git-ignored
   `apps/verify/build/ano-room-3/posting-final/`.
+- **The room menu opens on two items** (owner, 2026-11-24): "Show pairing
+  code" (formerly "Pair another phone") and, in debug builds, "Debug", which
+  holds everything else (Ano's motions, settings, debug actions). Nothing under
+  the clock (the pairing card, the family's words) may cover the wall frame:
+  the block stops 8 dp above it, and both cards are compact enough to fit.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.

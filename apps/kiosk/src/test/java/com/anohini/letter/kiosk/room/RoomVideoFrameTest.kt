@@ -45,14 +45,37 @@ class RoomVideoFrameTest {
     }
 
     @Test
-    fun `the information block ends halfway down the video, above her head`() {
-        val frame = roomVideoFrame(containerWidth = 1080f, containerHeight = 2410f)
-        assertEquals(frame.top + frame.height * 0.5f, frame.infoMaxBottom, 0.01f)
+    fun `the wall frame's top comes from the plate rect through the clip mapping`() {
+        // Plate (54,294)-(886,931) of 941 x 1672; plates map to the 724 x 1284 clip, minus the 48 px crop.
+        assertEquals(294f * 1284f / 1672f - 48f, WALL_FRAME_CLIP_TOP, 0.01f)
+        assertEquals(0.1438f, WALL_FRAME_CLIP_TOP / ROOM_CLIP_HEIGHT, 0.0001f)
     }
 
     @Test
-    fun `on a wide screen the information block still ends halfway down the video`() {
+    fun `on the Pixel the frame starts about 317 dp down and the information block ends 8 dp above it`() {
+        // 1080 x 2410 px at 420 dpi.
+        val frame = roomVideoFrame(containerWidth = 1080f / PIXEL_DENSITY, containerHeight = 2410f / PIXEL_DENSITY)
+        assertEquals(316.7f, frame.wallFrameTop, 0.1f)
+        assertEquals(frame.wallFrameTop - ROOM_INFO_FRAME_MARGIN_DP, frame.infoMaxBottom, 0.01f)
+        assertEquals(308.7f, frame.infoMaxBottom, 0.1f)
+    }
+
+    @Test
+    fun `on the emulator (1440 x 3120 px at 512 dpi) the block ends above the frame too`() {
+        val frame = roomVideoFrame(containerWidth = 1440f / EMULATOR_DENSITY, containerHeight = 3120f / EMULATOR_DENSITY)
+        assertEquals(317.3f, frame.wallFrameTop, 0.1f)
+        assertEquals(309.3f, frame.infoMaxBottom, 0.1f)
+    }
+
+    @Test
+    fun `on a wide screen the frame top follows the height-fitted video`() {
         val frame = roomVideoFrame(containerWidth = 800f, containerHeight = 1280f)
-        assertEquals(640f, frame.infoMaxBottom, 0.01f)
+        assertEquals(1280f * WALL_FRAME_CLIP_TOP / ROOM_CLIP_HEIGHT, frame.wallFrameTop, 0.01f)
+        assertEquals(frame.wallFrameTop - ROOM_INFO_FRAME_MARGIN_DP, frame.infoMaxBottom, 0.01f)
+    }
+
+    private companion object {
+        const val PIXEL_DENSITY = 420f / 160f
+        const val EMULATOR_DENSITY = 512f / 160f
     }
 }
