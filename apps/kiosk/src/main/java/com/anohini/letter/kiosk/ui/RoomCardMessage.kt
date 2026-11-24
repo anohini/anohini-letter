@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.SentNote
@@ -21,6 +22,9 @@ const val WRITING_LABEL = "Writing\u2026"
 
 /** What TalkBack says for the writing indicator. */
 const val WRITING_DESCRIPTION = "Writing a note"
+
+/** Who family words are from when the sender gave no name. */
+const val UNNAMED_FAMILY = "your family"
 
 /** Which side of the hybrid split wrote the note Ano just told the family about. */
 enum class NoteRoute {
@@ -54,9 +58,9 @@ sealed interface RoomCardMessage {
         override val route: NoteRoute = NoteRoute.NONE
     }
 
-    /** Words from the family. */
+    /** Words from the family: "From Haruto", or "From your family" without a name. */
     data class Family(val message: KioskMessage) : RoomCardMessage {
-        override val label: String = "From ${message.from}"
+        override val label: String = "From ${message.from ?: UNNAMED_FAMILY}"
         override val body: String = message.text
         override val route: NoteRoute = NoteRoute.NONE
     }
@@ -108,6 +112,13 @@ fun greetingFor(time: LocalTime): String =
         time >= AFTERNOON_STARTS -> "Good afternoon."
         else -> "Good morning."
     }
+
+/**
+ * The route patch under the room clock: which side wrote the last note of this session
+ * ([latest], newest caption on the kiosk), so it reads as the current mode; none before
+ * the first.
+ */
+fun lastNoteRoute(latest: CaptionEntry?): NoteRoute = latest?.source?.toNoteRoute() ?: NoteRoute.NONE
 
 private fun CaptionSource.toNoteRoute(): NoteRoute =
     when (this) {

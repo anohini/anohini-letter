@@ -19,26 +19,36 @@ import com.anohini.letter.designsystem.SectionLabel
 import com.anohini.letter.family.PhotoSendState
 import com.anohini.letter.family.photoProgressText
 import com.anohini.letter.family.photos.MAX_PHOTOS_PER_SEND
+import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SentPhoto
 
 const val PHOTO_INTRO_TEXT = "Photos are resized and sent without location data."
 
-/** "Send a photo" with the system photo picker (images only, up to five), progress, and the result. */
+/**
+ * "Send a photo" with the system photo picker (images only, up to five), a few optional
+ * words and the sender's name to go with them ([PhotoNoteFields]), progress, and the result.
+ */
 @Composable
 fun PhotoSection(
     state: PhotoSendState,
+    note: PhotoNoteDraft,
     sentPhotos: List<SentPhoto>,
-    onPhotosPicked: (List<String>) -> Unit,
-    onDeletePhoto: (String) -> Unit
+    callbacks: TimelineCallbacks
 ) {
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = MAX_PHOTOS_PER_SEND)
-    ) { uris -> onPhotosPicked(uris.map { it.toString() }) }
+    ) { uris -> callbacks.onPhotosPicked(uris.map { it.toString() }) }
 
     LetterCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel(text = "Photos for the home frame", color = AnohiniColors.DeepIndigo)
             Text(PHOTO_INTRO_TEXT, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.InkMuted)
+            PhotoNoteFields(
+                draft = note,
+                enabled = !state.isSending,
+                onMessageChanged = callbacks.onPhotoMessageChanged,
+                onNameChanged = callbacks.onPhotoNameChanged
+            )
             Button(
                 onClick = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -49,7 +59,7 @@ fun PhotoSection(
                 Text("Send a photo")
             }
             SendStatus(state)
-            if (sentPhotos.isNotEmpty()) SentPhotoStrip(sentPhotos, onDeletePhoto)
+            if (sentPhotos.isNotEmpty()) SentPhotoStrip(sentPhotos, callbacks.onDeletePhoto)
         }
     }
 }

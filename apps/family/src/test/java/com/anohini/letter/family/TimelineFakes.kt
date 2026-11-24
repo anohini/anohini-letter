@@ -7,6 +7,7 @@ import com.anohini.letter.family.digest.FakeDigestWriter
 import com.anohini.letter.family.notices.NoticeFeed
 import com.anohini.letter.family.photos.FakePhotoEncoder
 import com.anohini.letter.family.photos.FakePhotoRepository
+import com.anohini.letter.family.photos.FakeSenderNameStore
 import com.anohini.letter.family.photos.PhotoSender
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,11 +36,13 @@ class FakeServices(now: Long = TEST_NOW) {
     val encoder = FakePhotoEncoder()
     val digestRepository = FakeDigestRepository()
     val writer = FakeDigestWriter()
+    val senderName = FakeSenderNameStore()
     val services = TimelineServices(
         notices = notices,
         photos = photos,
         photoSender = PhotoSender(encoder, photos, uploadTimeoutMillis = 1_000L),
         digest = DigestFlow(digestRepository, writer, clock = { now }, zone = { TEST_ZONE }),
+        senderName = senderName,
         photoDeleteTimeoutMillis = 1_000L
     )
 }

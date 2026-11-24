@@ -3,6 +3,7 @@ package com.anohini.letter.kiosk.household
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.MAX_FRAME_PHOTOS
 import com.anohini.letter.kiosk.photos.PhotoSource
+import com.anohini.letter.kiosk.photos.photoText
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -16,6 +17,12 @@ object PhotoFields {
     const val WIDTH = "width"
     const val HEIGHT = "height"
     const val ADDED_AT = "addedAt"
+
+    /** Optional: a few words with the photo (1-80 characters). */
+    const val NOTE = "note"
+
+    /** Optional, only with [NOTE]: the name the sender typed (1-20 characters). */
+    const val FROM = "from"
 }
 
 /**
@@ -52,6 +59,9 @@ private fun DocumentSnapshot.toHomePhoto(): HomePhoto? {
         jpeg = jpeg,
         width = getLong(PhotoFields.WIDTH)?.toInt() ?: 0,
         height = getLong(PhotoFields.HEIGHT)?.toInt() ?: 0,
-        addedAtMillis = addedAt.toDate().time
+        addedAtMillis = addedAt.toDate().time,
+        // Read leniently: a malformed field is no words, never a skipped photo.
+        note = photoText(get(PhotoFields.NOTE)),
+        from = photoText(get(PhotoFields.FROM))
     )
 }

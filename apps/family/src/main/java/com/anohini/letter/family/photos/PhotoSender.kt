@@ -32,24 +32,26 @@ class PhotoSender(
     private val repository: PhotoRepository,
     private val uploadTimeoutMillis: Long = PHOTO_UPLOAD_TIMEOUT_MILLIS
 ) {
+    /** Sends [uris]; the few words in [note], if any, go with every photo of this send. */
     suspend fun send(
         householdId: String,
         uris: List<String>,
+        note: PhotoNote? = null,
         onProgress: (done: Int, total: Int) -> Unit
     ): PhotoSendReport {
         val batch = uris.take(MAX_PHOTOS_PER_SEND)
         onProgress(0, batch.size)
         return batch.foldIndexed(PhotoSendReport()) { index, report, uri ->
-            val next = report + sendOne(householdId, uri)
+            val next = report + sendOne(householdId, uri, note)
             onProgress(index + 1, batch.size)
             next
         }
     }
 
-    private suspend fun sendOne(householdId: String, uri: String): PhotoSendReport =
+    private suspend fun sendOne(householdId: String, uri: String, note: PhotoNote?): PhotoSendReport =
         try {
             val photo = encoder.encode(uri)
-            val written = withTimeoutOrNull(uploadTimeoutMillis) { repository.add(householdId, photo) }
+            val written = withTimeoutOrNull(uploadTimeoutMillis) { repository.add(householdId, photo, note) }
             if (written == null) PhotoSendReport(pending = 1) else PhotoSendReport(sent = 1)
         } catch (e: CancellationException) {
             throw e

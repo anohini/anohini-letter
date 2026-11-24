@@ -2,6 +2,7 @@ package com.anohini.letter.family
 
 import com.anohini.letter.core.AnomalyNotice
 import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.normalizePairingCode
@@ -39,6 +40,8 @@ sealed interface FamilyUiState {
         val notices: List<AnomalyNotice> = emptyList(),
         val digest: DigestCardState = DigestCardState.Loading,
         val photoSend: PhotoSendState = PhotoSendState(),
+        /** The few words and the name typed for the next photos. */
+        val photoNote: PhotoNoteDraft = PhotoNoteDraft(),
         /** Recently sent photos, newest first. */
         val sentPhotos: List<SentPhoto> = emptyList()
     ) : FamilyUiState {

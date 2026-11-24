@@ -33,6 +33,8 @@ const val BADGE_LEGEND_TEXT = "Gold: written on the home terminal. Silver: writt
 
 /** What the timeline screen can ask the ViewModel to do. */
 class TimelineCallbacks(
+    val onPhotoMessageChanged: (String) -> Unit,
+    val onPhotoNameChanged: (String) -> Unit,
     val onPhotosPicked: (List<String>) -> Unit,
     val onDeletePhoto: (String) -> Unit,
     val onWriteDigest: () -> Unit,
@@ -63,7 +65,7 @@ fun TimelineScreen(
                 DigestCard(state.digest, onWrite = callbacks.onWriteDigest, onRetry = callbacks.onRetryDigest)
             }
             item(key = "photos") {
-                PhotoSection(state.photoSend, state.sentPhotos, callbacks.onPhotosPicked, callbacks.onDeletePhoto)
+                PhotoSection(state.photoSend, state.photoNote, state.sentPhotos, callbacks)
             }
             when {
                 state.isLoading -> item(key = "loading") { MutedText("Loading notes...") }

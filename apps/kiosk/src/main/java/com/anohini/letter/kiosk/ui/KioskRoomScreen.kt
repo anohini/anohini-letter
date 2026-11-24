@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.room.AnoDirector
@@ -50,8 +51,13 @@ import com.anohini.letter.kiosk.room.ROOM_WALL_COLOR
 import com.anohini.letter.kiosk.room.roomVideoFrame
 
 internal val ROOM_OUTER_PADDING = 24.dp
-private val ROOM_PAIRING_CARD_MAX_WIDTH = 480.dp
+
+/** The pairing card and the family's words keep a readable width on a wide screen. */
+private val ROOM_CARD_MAX_WIDTH = 480.dp
 private val CLOCK_BUTTON_GAP = 16.dp
+
+/** Between the clock, the route patch and the card under them. */
+private val ROOM_INFO_GAP = 16.dp
 
 /** The menu panel overlaps the bottom of the menu button's felt a little, as if it hangs from it. */
 private val MENU_PANEL_OVERLAP = 6.dp
@@ -67,11 +73,13 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * Ano's room (portrait only): her video ([AnoRoomVideo]) with the wall above it, and
  * everything else on that wall, above her head (down to
  * [com.anohini.letter.kiosk.room.RoomVideoFrame.infoMaxBottom]): the embroidered clock
- * and date at the top-left, the felt menu button at the top-right (flush with the clock),
- * and the pairing code when needed. No card: what happens is told by Ano's motions and
- * the family's photo on the wall (owner, 2026-11-21; family words, the route and the
- * greeting will come back in another form). Ano's notes never appear here; they live in
- * the family app.
+ * and date at the top-left, the felt menu button at the top-right (flush with the clock);
+ * under the clock the embroidered route patch of the last note Ano wrote this session
+ * ([LastNoteRoutePatch]: gold "On device" or silver "On cloud", none before the first),
+ * and under that the pairing code when needed, or else the family's few words while
+ * their photo hangs on the wall ([RoomWordsCard], [wallWords]; owner, 2026-11-24). No
+ * other card: the rest is told by Ano's motions and the family's photo on the wall
+ * (owner, 2026-11-21). Ano's notes never appear here; they live in the family app.
  *
  * The menu button opens a felt panel with her motions and the settings (and, in debug
  * builds, the debug line); a tap outside or Back closes it.
@@ -83,7 +91,8 @@ internal fun KioskRoomScreen(
     faceMenu: FaceMenu?,
     director: AnoDirector,
     roomFade: RoomFade? = null,
-    roomVideo: RoomVideoSetup? = null
+    roomVideo: RoomVideoSetup? = null,
+    wallWords: KioskMessage? = null
 ) {
     val ano by director.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
@@ -103,6 +112,7 @@ internal fun KioskRoomScreen(
         RoomInfo(
             state = state,
             actions = actions,
+            wallWords = wallWords,
             infoMaxBottom = infoMaxBottom,
             screenWidth = maxWidth,
             screenHeight = maxHeight
@@ -137,6 +147,7 @@ internal fun KioskRoomScreen(
 private fun RoomInfo(
     state: KioskUiState,
     actions: KioskActions,
+    wallWords: KioskMessage?,
     infoMaxBottom: Dp,
     screenWidth: Dp,
     screenHeight: Dp
@@ -151,7 +162,7 @@ private fun RoomInfo(
             // Below the status bar and any display cutout; the wall behind stays edge to edge.
             .windowInsetsPadding(topContentInsets())
             .padding(ROOM_OUTER_PADDING),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(ROOM_INFO_GAP)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             FeltClockBlock(
@@ -161,21 +172,38 @@ private fun RoomInfo(
             )
             Spacer(modifier = Modifier.width(besideButton))
         }
-        val pairingCode = state.household.visiblePairingCode
+        LastNoteRoutePatch(route = lastNoteRoute(state.latest))
+        // Takes only what is left of the block, above Ano's head.
+        RoomInfoCard(state = state, actions = actions, wallWords = wallWords, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+/**
+ * The one card under the route patch: the pairing code when needed (it scrolls inside
+ * itself if the wall is short), or else the family's words while their photo hangs. They
+ * rarely coexist; the pairing card comes first. The words fade in and out without
+ * moving anything above them.
+ */
+@Composable
+private fun RoomInfoCard(state: KioskUiState, actions: KioskActions, wallWords: KioskMessage?, modifier: Modifier) {
+    val pairingCode = state.household.visiblePairingCode
+    val cardWidth = Modifier.widthIn(max = ROOM_CARD_MAX_WIDTH).fillMaxWidth()
+    Column(modifier = modifier) {
         AnimatedVisibility(
             visible = pairingCode != null,
             enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-            // Takes only what is left of the block, and scrolls inside itself.
-            modifier = Modifier.weight(1f, fill = false)
+            exit = shrinkVertically() + fadeOut()
         ) {
             pairingCode?.let {
                 RoomPairingCard(
                     code = it,
-                    modifier = Modifier.widthIn(max = ROOM_PAIRING_CARD_MAX_WIDTH).fillMaxWidth(),
+                    modifier = cardWidth,
                     onDone = if (state.household.isExtraPairing) actions.onPairingDone else null
                 )
             }
+        }
+        FadingText(targetState = wallWords.takeIf { pairingCode == null }) { words ->
+            words?.let { RoomWordsCard(message = it, modifier = cardWidth) }
         }
     }
 }

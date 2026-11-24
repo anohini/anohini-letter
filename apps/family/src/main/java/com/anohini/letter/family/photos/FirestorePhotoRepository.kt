@@ -28,10 +28,10 @@ class FirestorePhotoRepository(
 
     private val db by lazy { firestore() }
 
-    override suspend fun add(householdId: String, photo: EncodedPhoto) {
+    override suspend fun add(householdId: String, photo: EncodedPhoto, note: PhotoNote?) {
         firebaseCall {
             val uid = auth.currentOrAnonymousUid()
-            // Exactly the keys the rules allow for a photo.
+            // Exactly the keys the rules allow for a photo; note and from only with words.
             photos(householdId).document()
                 .set(
                     mapOf(
@@ -40,7 +40,7 @@ class FirestorePhotoRepository(
                         PhotoFields.HEIGHT to photo.height,
                         PhotoFields.ADDED_AT to FieldValue.serverTimestamp(),
                         PhotoFields.ADDED_BY to uid
-                    )
+                    ) + photoNoteFields(note)
                 )
                 .await()
         }
@@ -70,6 +70,11 @@ class FirestorePhotoRepository(
     private fun sentPhotoOrNull(doc: DocumentSnapshot): SentPhoto? {
         val jpeg = doc.getBlob(PhotoFields.JPEG)?.toBytes() ?: return null
         val addedAt = doc.getTimestamp(PhotoFields.ADDED_AT, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-        return SentPhoto(id = doc.id, addedAtMillis = addedAt?.toMillis() ?: 0L, jpeg = jpeg)
+        return SentPhoto(
+            id = doc.id,
+            addedAtMillis = addedAt?.toMillis() ?: 0L,
+            jpeg = jpeg,
+            note = trimmedOrNull(doc.get(PhotoFields.NOTE) as? String)
+        )
     }
 }

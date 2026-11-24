@@ -77,9 +77,12 @@ class SettingsEntriesTest {
     }
 
     @Test
-    fun `the room has no card, so no sample family message`() {
-        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = {}), null) {}
-        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now"), labels(entries))
+    fun `debug builds can show the sample family message in the room too, while a photo hangs`() {
+        var shownMessages = 0
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugFamilyMessage = { shownMessages++ }), null) {}
+        assertEquals(listOf("Show family photos", "Pair another phone", "Caption now", "Show a family message"), labels(entries))
+        entries.last().onClick()
+        assertEquals(1, shownMessages)
     }
 
     @Test

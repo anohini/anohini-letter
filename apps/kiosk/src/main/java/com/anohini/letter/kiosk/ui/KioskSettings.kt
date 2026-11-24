@@ -23,8 +23,8 @@ fun settingsEntries(
     MenuEntry("Pair another phone", actions.onPairAnotherPhone)
 ) + faceEntries(faceMenu, openFaceDialog) + listOfNotNull(
     actions.onDebugCapture?.let { MenuEntry("Caption now", it) },
-    // Family words show on the photo background's card only (the room has no card for now).
-    actions.onDebugFamilyMessage?.takeIf { background == HomeBackground.PHOTOS }?.let { MenuEntry("Show a family message", it) },
+    // On the photo background's card at once; in the room as the words of the photo on the wall.
+    actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) },
 ) + actions.debugTests + listOfNotNull(
     actions.onDebugNight?.let { MenuEntry("Night now", it) },
     actions.onDebugMorning?.let { MenuEntry("Morning now", it) },

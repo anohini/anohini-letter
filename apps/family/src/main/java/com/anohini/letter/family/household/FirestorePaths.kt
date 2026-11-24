@@ -33,6 +33,12 @@ object PhotoFields {
     const val HEIGHT = "height"
     const val ADDED_AT = "addedAt"
     const val ADDED_BY = "addedBy"
+
+    /** Optional: a few words with the photo (1-80 characters). */
+    const val NOTE = "note"
+
+    /** Optional, only with [NOTE]: the name the sender typed (1-20 characters). */
+    const val FROM = "from"
 }
 
 /** Field names of `households/{id}/notices/{noticeId}`, written by the kiosk. */

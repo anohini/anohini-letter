@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.brand
+import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.KioskUiState
 import com.anohini.letter.kiosk.debugStatus
 import com.anohini.letter.kiosk.photos.HomePhoto
@@ -46,7 +47,7 @@ data class KioskActions(
     val onPairingDone: () -> Unit,
     val onDebugCapture: (() -> Unit)?,
     val onShowBackground: (HomeBackground) -> Unit,
-    /** Debug builds only: shows a sample family message on the room card. */
+    /** Debug builds only: shows a sample family message on the card (in the room, while a photo hangs). */
     val onDebugFamilyMessage: (() -> Unit)? = null,
     /** Debug builds only: full-screen tests (photo composite, wall frame), in menu order. */
     val debugTests: List<MenuEntry> = emptyList(),
@@ -80,10 +81,12 @@ fun KioskHomeScreen(
     director: AnoDirector,
     faceMenu: FaceMenu? = null,
     roomFade: RoomFade? = null,
-    roomVideo: RoomVideoSetup? = null
+    roomVideo: RoomVideoSetup? = null,
+    /** The family's few words while their photo hangs in Ano's room (none: no card). */
+    wallWords: KioskMessage? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, actions, faceMenu, director, roomFade = roomFade, roomVideo = roomVideo)
+        HomeBackground.ROOM -> KioskRoomScreen(state, actions, faceMenu, director, roomFade = roomFade, roomVideo = roomVideo, wallWords = wallWords)
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }

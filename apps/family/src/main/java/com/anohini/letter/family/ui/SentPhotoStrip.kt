@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.BrandShapes
@@ -37,7 +39,15 @@ import kotlinx.coroutines.withContext
 /** Thumbnails are decoded at least this large on the long edge, then cropped to the tile. */
 private const val THUMBNAIL_DECODE_PX = 256
 
-/** Recently sent photos, newest first. Long-press a photo to take it back from the home frame. */
+private val THUMBNAIL_SIZE = 72.dp
+
+/** The few words sent with a photo take at most this many lines under it. */
+private const val NOTE_MAX_LINES = 2
+
+/**
+ * Recently sent photos, newest first, each with the few words sent with it (small, under
+ * it). Long-press a photo to take it back from the home frame.
+ */
 @Composable
 fun SentPhotoStrip(photos: List<SentPhoto>, onDeletePhoto: (String) -> Unit) {
     var pendingDelete by remember { mutableStateOf<String?>(null) }
@@ -49,7 +59,7 @@ fun SentPhotoStrip(photos: List<SentPhoto>, onDeletePhoto: (String) -> Unit) {
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(photos, key = { it.id }) { photo ->
-                Thumbnail(photo, onLongPress = { pendingDelete = photo.id })
+                SentPhotoTile(photo, onLongPress = { pendingDelete = photo.id })
             }
         }
     }
@@ -64,6 +74,22 @@ fun SentPhotoStrip(photos: List<SentPhoto>, onDeletePhoto: (String) -> Unit) {
     }
 }
 
+@Composable
+private fun SentPhotoTile(photo: SentPhoto, onLongPress: () -> Unit) {
+    Column(modifier = Modifier.width(THUMBNAIL_SIZE), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Thumbnail(photo, onLongPress)
+        photo.note?.let { note ->
+            Text(
+                text = note,
+                style = MaterialTheme.typography.labelSmall,
+                color = AnohiniColors.InkMuted,
+                maxLines = NOTE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Thumbnail(photo: SentPhoto, onLongPress: () -> Unit) {
@@ -72,7 +98,7 @@ private fun Thumbnail(photo: SentPhoto, onLongPress: () -> Unit) {
     }
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(THUMBNAIL_SIZE)
             .clip(BrandShapes.Tile)
             .background(AnohiniColors.SoftSilver)
             .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = "Remove photo")

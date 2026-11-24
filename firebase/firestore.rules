@@ -6,7 +6,9 @@ rules_version = '2';
 //   households/{householdId}                     { kioskUid, createdAt }
 //   households/{householdId}/members/{uid}       { role: "kiosk" | "family", joinedAt, code? }
 //   households/{householdId}/captions/{id}       { text, source, capturedAt, createdAt }
-//   households/{householdId}/photos/{id}         { jpeg, width, height, addedAt, addedBy }
+//   households/{householdId}/photos/{id}         { jpeg, width, height, addedAt, addedBy, note?, from? }
+//     note: a few words from the family with the photo (1-80 characters);
+//     from: the name the sender typed on their phone (1-20 characters), only with a note.
 //   households/{householdId}/notices/{id}        { kind, message, detectedAt, createdAt }
 //   households/{householdId}/digests/{weekId}    { summary, weekStart, captionCount, source, createdAt, createdBy }
 //   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
@@ -129,8 +131,9 @@ service cloud.firestore {
         allow delete: if isFamilyOf(householdId);
 
         // 700 KB = 716800 bytes, matching MAX_PHOTO_BYTES in the family app.
+        // note (80) and from (20) match the family app's limits; both are optional.
         function validPhoto(data) {
-          return data.keys().hasOnly(['jpeg', 'width', 'height', 'addedAt', 'addedBy'])
+          return data.keys().hasOnly(['jpeg', 'width', 'height', 'addedAt', 'addedBy', 'note', 'from'])
             && data.keys().hasAll(['jpeg', 'width', 'height', 'addedAt', 'addedBy'])
             && data.jpeg is bytes
             && data.jpeg.size() >= 1
@@ -142,7 +145,17 @@ service cloud.firestore {
             && data.height >= 1
             && data.height <= 4096
             && data.addedAt == request.time
-            && data.addedBy == request.auth.uid;
+            && data.addedBy == request.auth.uid
+            && optionalText(data, 'note', 80)
+            && optionalText(data, 'from', 20)
+            // A name only goes with words: no from without a note.
+            && (!('from' in data) || 'note' in data);
+        }
+
+        // Absent, or a string of 1 to max characters.
+        function optionalText(data, field, max) {
+          return !(field in data)
+            || (data[field] is string && data[field].size() >= 1 && data[field].size() <= max);
         }
       }
 

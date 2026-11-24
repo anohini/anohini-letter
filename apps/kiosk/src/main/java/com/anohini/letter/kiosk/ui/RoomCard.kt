@@ -45,10 +45,14 @@ internal const val FELT_TEXT_FADE_MILLIS = 300
 /** The card's words take at most this many lines, and always reserve them. */
 private const val CARD_BODY_LINES = 2
 
-private val CARD_CORNER = 24.dp
-private val CARD_ELEVATION = 8.dp
-private val CARD_PADDING_HORIZONTAL = 24.dp
-private val CARD_PADDING_VERTICAL = 16.dp
+/** The room card's felt, shared with the family's words in the room ([RoomWordsCard]). */
+internal val CARD_CORNER = 24.dp
+internal val CARD_ELEVATION = 8.dp
+internal val CARD_PADDING_HORIZONTAL = 24.dp
+internal val CARD_PADDING_VERTICAL = 16.dp
+
+/** Between the card's small label line and its words. */
+internal val CARD_LINE_GAP = 8.dp
 
 /** The header line is always this tall (at font scale 1), whatever it shows. */
 private val CARD_HEADER_MIN_HEIGHT = 24.dp
@@ -84,7 +88,7 @@ internal fun RoomCard(message: RoomCardMessage, isCaptioning: Boolean, modifier:
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = CARD_PADDING_HORIZONTAL, vertical = CARD_PADDING_VERTICAL),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(CARD_LINE_GAP)
             ) {
                 CardHeader(label = message.label, writing = isCaptioning)
                 CardBody(message)

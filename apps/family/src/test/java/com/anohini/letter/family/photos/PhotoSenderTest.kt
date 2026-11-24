@@ -25,6 +25,19 @@ class PhotoSenderTest {
     }
 
     @Test
+    fun `the few words go with every photo of the send`() = runTest {
+        val note = PhotoNote("We won on Sunday!", from = "Haruto")
+        sender.send("h1", listOf("a", "b"), note) { _, _ -> }
+        assertEquals(listOf(note, note), repository.addedNotes)
+    }
+
+    @Test
+    fun `without words the photos go without a note`() = runTest {
+        sender.send("h1", listOf("a")) { _, _ -> }
+        assertEquals(listOf<PhotoNote?>(null), repository.addedNotes)
+    }
+
+    @Test
     fun `at most five photos are sent at once`() = runTest {
         val report = sender.send("h1", (1..7).map { "uri-$it" }) { _, _ -> }
         assertEquals(5, report.sent)

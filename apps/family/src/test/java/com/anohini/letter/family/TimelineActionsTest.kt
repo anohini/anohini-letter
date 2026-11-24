@@ -10,7 +10,10 @@ import com.anohini.letter.family.household.PairingCodeRecord
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.RemoteFailure
 import com.anohini.letter.family.photos.PHOTO_REMOVED_TEXT
+import com.anohini.letter.family.photos.PHOTO_NOTE_MAX_CHARS
 import com.anohini.letter.family.photos.PHOTO_REMOVE_FAILED_TEXT
+import com.anohini.letter.family.photos.PhotoNote
+import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.PhotoTooLargeException
 import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.session.FakeAuth
@@ -104,6 +107,58 @@ class TimelineActionsTest {
         vm.onPhotosPicked(listOf("b"))
         runCurrent()
         assertEquals(listOf("a"), fakes.encoder.encoded)
+    }
+
+    @Test
+    fun `the name remembered on the phone is filled in when the timeline opens`() = runTest(dispatcher) {
+        fakes.senderName.name = "Haruto"
+        val vm = openTimeline()
+        assertEquals(PhotoNoteDraft(name = "Haruto"), vm.timeline.photoNote)
+    }
+
+    @Test
+    fun `typed words go with every photo, then the message clears and the name is remembered`() = runTest(dispatcher) {
+        val vm = openTimeline()
+        vm.onPhotoMessageChanged(" We won on Sunday! ")
+        vm.onPhotoNameChanged("Haruto ")
+        vm.onPhotosPicked(listOf("a", "b"))
+        assertEquals(PhotoNoteDraft(name = "Haruto "), vm.timeline.photoNote)
+        runCurrent()
+        val note = PhotoNote("We won on Sunday!", from = "Haruto")
+        assertEquals(listOf(note, note), fakes.photos.addedNotes)
+        assertEquals("Haruto", fakes.senderName.name)
+    }
+
+    @Test
+    fun `a blank message sends the photos without words`() = runTest(dispatcher) {
+        val vm = openTimeline()
+        vm.onPhotoMessageChanged("   ")
+        vm.onPhotoNameChanged("Haruto")
+        vm.onPhotosPicked(listOf("a"))
+        runCurrent()
+        assertEquals(listOf<PhotoNote?>(null), fakes.photos.addedNotes)
+        assertEquals("Haruto", fakes.senderName.name)
+    }
+
+    @Test
+    fun `words without a name are sent as a note only, and a cleared name is forgotten`() = runTest(dispatcher) {
+        fakes.senderName.name = "Haruto"
+        val vm = openTimeline()
+        vm.onPhotoMessageChanged("See you soon")
+        vm.onPhotoNameChanged("")
+        vm.onPhotosPicked(listOf("a"))
+        runCurrent()
+        assertEquals(listOf<PhotoNote?>(PhotoNote("See you soon", from = null)), fakes.photos.addedNotes)
+        assertEquals(null, fakes.senderName.name)
+    }
+
+    @Test
+    fun `typing stops at the limit, and an empty pick keeps the words`() = runTest(dispatcher) {
+        val vm = openTimeline()
+        vm.onPhotoMessageChanged("a".repeat(PHOTO_NOTE_MAX_CHARS + 10))
+        vm.onPhotosPicked(emptyList())
+        assertEquals("a".repeat(PHOTO_NOTE_MAX_CHARS), vm.timeline.photoNote.message)
+        assertEquals(0, fakes.senderName.saves)
     }
 
     @Test

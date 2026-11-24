@@ -180,7 +180,8 @@ private fun KioskHome(
         director = viewModel.ano,
         roomFade = viewModel.roomFade,
         roomVideo = viewModel.roomVideo,
-        faceMenu = faceMenu
+        faceMenu = faceMenu,
+        wallWords = viewModel.wallWords.collectAsState().value
     )
 }
 

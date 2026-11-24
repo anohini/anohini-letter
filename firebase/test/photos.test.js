@@ -1,11 +1,12 @@
+import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc,
 } from 'firebase/firestore';
 import {
-  FAMILY, HID, KIOSK, MAX_PHOTO_BYTES, OTHER_HID, OTHER_KIOSK, STRANGER, createTestEnv, db, jpegBytes, seed,
-  seededFamily, seededHousehold, validPhoto,
+  FAMILY, HID, KIOSK, MAX_FROM_CHARS, MAX_NOTE_CHARS, MAX_PHOTO_BYTES, OTHER_HID, OTHER_KIOSK, STRANGER,
+  createTestEnv, db, jpegBytes, seed, seededFamily, seededHousehold, validPhoto,
 } from './helpers.js';
 
 const OTHER_FAMILY = 'other-family-uid';
@@ -85,6 +86,51 @@ describe('photos', () => {
 
     it('denies addedBy naming someone else', async () => {
       await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { addedBy: KIOSK })));
+    });
+  });
+
+  describe('create with a few words (optional note and from)', () => {
+    it('still allows a photo without them', async () => {
+      const photo = validPhoto();
+      assert.ok(!('note' in photo) && !('from' in photo));
+      await assertSucceeds(addDoc(photos(FAMILY), photo));
+    });
+
+    it('allows a note with the sender\'s name', async () => {
+      await assertSucceeds(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'We won on Sunday!', from: 'Haruto' })));
+    });
+
+    it('allows a note without a name', async () => {
+      await assertSucceeds(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'We won on Sunday!' })));
+    });
+
+    it('allows a note of exactly 80 and a name of exactly 20 characters', async () => {
+      await assertSucceeds(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'a'.repeat(MAX_NOTE_CHARS), from: 'b'.repeat(MAX_FROM_CHARS) })));
+    });
+
+    it('counts characters, not bytes (an 80-character Japanese note, a 20-character name)', async () => {
+      await assertSucceeds(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'あ'.repeat(MAX_NOTE_CHARS), from: '陽'.repeat(MAX_FROM_CHARS) })));
+    });
+
+    it('denies from without note (a name only goes with words)', async () => {
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { from: 'Haruto' })));
+    });
+
+    it('denies a note over 80 or a name over 20 characters', async () => {
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'a'.repeat(MAX_NOTE_CHARS + 1) })));
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'Hi', from: 'b'.repeat(MAX_FROM_CHARS + 1) })));
+    });
+
+    it('denies an empty note or name', async () => {
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: '' })));
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'Hi', from: '' })));
+    });
+
+    it('denies a note or name that is not a string', async () => {
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 42 })));
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: ['We', 'won'] })));
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'Hi', from: { name: 'Haruto' } })));
+      await assertFails(addDoc(photos(FAMILY), validPhoto(FAMILY, { note: 'Hi', from: null })));
     });
   });
 

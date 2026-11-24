@@ -21,6 +21,7 @@ import com.anohini.letter.family.notices.FirestoreNoticeFeed
 import com.anohini.letter.family.photos.AndroidPhotoEncoder
 import com.anohini.letter.family.photos.FirestorePhotoRepository
 import com.anohini.letter.family.photos.PhotoSender
+import com.anohini.letter.family.photos.PrefsSenderNameStore
 import com.anohini.letter.family.session.PairingFlow
 import com.anohini.letter.family.session.StartupFlow
 import com.anohini.letter.family.timeline.FirestoreCaptionFeed
@@ -39,7 +40,7 @@ private const val TAG = "FamilyMainActivity"
  * reads the day at home as a live timeline of captions (letters from home), each
  * with its processing-route badge. Above the timeline: notices from the last
  * 24 hours, the weekly digest (written in the cloud from caption text), and
- * "Send a photo" for the home frame (letters back).
+ * "Send a photo" for the home frame (letters back), with a few optional words.
  *
  * TODO(hackathon): FCM notices, MediaStore incremental scan, ML Kit face/label
  * pre-filter for photo auto-selection.
@@ -61,7 +62,8 @@ class MainActivity : ComponentActivity() {
                         notices = FirestoreNoticeFeed(),
                         photos = photos,
                         photoSender = PhotoSender(AndroidPhotoEncoder(applicationContext), photos),
-                        digest = DigestFlow(FirestoreDigestRepository(auth), GeminiDigestWriter())
+                        digest = DigestFlow(FirestoreDigestRepository(auth), GeminiDigestWriter()),
+                        senderName = PrefsSenderNameStore(applicationContext)
                     ),
                     onFailure = { message, error -> Log.w(TAG, message, error) }
                 )
@@ -93,6 +95,8 @@ private fun FamilyRoute(viewModel: FamilyViewModel) {
         is FamilyUiState.Timeline -> TimelineScreen(
             state = current,
             callbacks = TimelineCallbacks(
+                onPhotoMessageChanged = viewModel::onPhotoMessageChanged,
+                onPhotoNameChanged = viewModel::onPhotoNameChanged,
                 onPhotosPicked = viewModel::onPhotosPicked,
                 onDeletePhoto = viewModel::onDeletePhoto,
                 onWriteDigest = viewModel::onWriteDigest,

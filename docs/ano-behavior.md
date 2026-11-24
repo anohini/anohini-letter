@@ -70,6 +70,32 @@ as the frame is not in the video; the next photo, if any, is hung after that.
 "Step out" (`D-to-r09`, `r09-hold`, `r09-to-D`) is in the motion menu, and the
 morning fades to the empty room (`r09-empty`) and brings Ano in with `r09-to-D`.
 
+## Under the clock
+
+The wall above Ano's head holds the embroidered clock and date, and under them
+two things (owner, 2026-11-24):
+
+- **The route patch of the last note.** The embroidered word patch of the side
+  that wrote the last note Ano wrote since the kiosk started: gold "On device" or
+  silver "On cloud". It reads as the current mode and is always true, because it
+  is the route of a note that was really written. Nothing shows before the first
+  note; its place is kept, so nothing moves when it appears, and a change of route
+  cross-fades. It stays at night, dimmed with the room.
+- **The family's words while their photo hangs.** A family member may send a few
+  words (up to 80 characters) and their name with a photo. A felt card ("From
+  Haruto", or "From your family" without a name, over the words in up to three
+  lines) fades in once Ano has hung that photo (`r18c-to-r19` has ended), never
+  while she carries it in. It stays while the photo hangs and fades out when she
+  starts to take the frame down (`r19-to-r18c`), at once when the family deletes
+  the photo (before the frame comes off the wall), and at night; in the morning it
+  comes back if the same photo still hangs. The next photo's words fade in only
+  after that photo is hung; a photo without words shows no card. When the pairing
+  code is shown, it takes this place first.
+
+For demos, the debug menu's "Show a family message" makes the sample ("From
+Haruto: We won on Sunday!") the words of every wall picture without its own
+(the placeholders too), so the card shows without the family app.
+
 ## Poses and their clips
 
 The clip graph (`apps/kiosk/.../room/ClipGraph.kt`): poses are nodes, clips

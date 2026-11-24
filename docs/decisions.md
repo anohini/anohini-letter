@@ -103,6 +103,11 @@ settled; raise a question with the owner before changing any of them.
   (PaperRaised #FAF7F5, owner OK) inside it, instead of being cropped.
   Portrait (3:4) and square frames with
   their own clips may follow if time allows before the deadline.
+- **The route patch and the family's words come back under the clock** (owner,
+  2026-11-24). The embroidered route patch shows which side wrote Ano's last note
+  (gold "On device", silver "On cloud"): the current mode, and always true. A few
+  words (up to 80 characters) can go with a photo and show on a felt card only
+  while that photo hangs; names are typed by the family and kept on their phone.
 - **Kiosk is portrait only** (owner, 2026-11-20): Ano's room is a portrait
   video. Supersedes "the kiosk follows the device orientation" (owner,
   2026-11-18), which had itself replaced the first portrait-only decision.

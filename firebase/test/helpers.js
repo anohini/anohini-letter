@@ -64,6 +64,10 @@ export function validCaption(overrides = {}) {
 /** Same limit as the rules and MAX_PHOTO_BYTES in the family app (700 KB). */
 export const MAX_PHOTO_BYTES = 700 * 1024;
 
+/** Same limits as the rules and the family app: a few words with a photo, and the sender's name. */
+export const MAX_NOTE_CHARS = 80;
+export const MAX_FROM_CHARS = 20;
+
 export function jpegBytes(size = 1024) {
   const data = new Uint8Array(size);
   data[0] = 0xff;

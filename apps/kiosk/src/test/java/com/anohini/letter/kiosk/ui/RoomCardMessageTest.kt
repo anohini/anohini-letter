@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.SentNote
@@ -81,6 +82,20 @@ class RoomCardMessageTest {
         assertEquals(NoteRoute.NONE, message().route)
         assertNull(message().label)
         assertEquals(NoteRoute.NONE, RoomCardMessage.Family(haruto).route)
+    }
+
+    @Test
+    fun `words without a name are from your family`() {
+        val unnamed = RoomCardMessage.Family(KioskMessage(from = null, text = "See you on Saturday."))
+        assertEquals("From your family", unnamed.label)
+        assertEquals("See you on Saturday.", unnamed.body)
+    }
+
+    @Test
+    fun `the patch under the clock is the route of the last note, none before the first`() {
+        assertEquals(NoteRoute.NONE, lastNoteRoute(null))
+        assertEquals(NoteRoute.ON_DEVICE, lastNoteRoute(CaptionEntry("c1", 1L, "Quiet room.", CaptionSource.ON_DEVICE)))
+        assertEquals(NoteRoute.CLOUD, lastNoteRoute(CaptionEntry("c2", 2L, "Quiet room.", CaptionSource.IN_CLOUD)))
     }
 
     @Test

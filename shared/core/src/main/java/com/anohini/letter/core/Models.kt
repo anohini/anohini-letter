@@ -47,5 +47,15 @@ data class FramePhoto(
     /** Epoch milliseconds when the photo was added. */
     val addedAtMillis: Long,
     /** Firebase Auth uid of the family member who sent it. */
-    val addedBy: String
+    val addedBy: String,
+    /**
+     * A few words the family wrote with the photo (1-80 characters), shown on the home
+     * terminal while the photo hangs; null when they wrote none.
+     */
+    val note: String? = null,
+    /**
+     * The name the sender typed on their phone (1-20 characters), only with a [note];
+     * null when they gave none (the terminal then says "From your family").
+     */
+    val from: String? = null
 )

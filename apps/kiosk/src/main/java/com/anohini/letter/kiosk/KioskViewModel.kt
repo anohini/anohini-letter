@@ -33,6 +33,8 @@ import com.anohini.letter.kiosk.room.composite.matForWall
 import com.anohini.letter.kiosk.room.frame.WallFrameClips
 import com.anohini.letter.kiosk.room.frame.WallFrameRunner
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
+import com.anohini.letter.kiosk.room.frame.wallNotes
+import com.anohini.letter.kiosk.room.frame.wallWordsFor
 import com.anohini.letter.kiosk.room.nihi.NihiVisitClips
 import com.anohini.letter.kiosk.room.nihi.NihiVisitRunner
 import com.anohini.letter.kiosk.room.nihi.mayStartNihiVisit
@@ -161,6 +163,21 @@ class KioskViewModel(
         allowed = { mayStartFramePlan(it, night = roomNight.phase.value == RoomPhase.NIGHT, writing = autoWriting.active) },
         fade = roomFade
     )
+
+    /**
+     * The family's few words for the felt card under the room clock, while their photo
+     * hangs ([wallWordsFor]). Debug builds: the menu's sample stands in as the words of
+     * any wall picture without its own ([wallNotes]).
+     */
+    val wallWords: StateFlow<KioskMessage?> = combine(
+        stage.wallFrame,
+        roomNight.phase,
+        wallPhotoIds,
+        _photos,
+        _state.map { it.familyMessage }.distinctUntilChanged()
+    ) { frame, phase, ids, photos, sample ->
+        wallWordsFor(frame, phase, ids, wallNotes(photos, ids, sample))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Nihi, the postal cat, collects the letters Ano posts; null without his clips. Main thread. */
     private val nihiVisits: NihiVisitRunner? = nihiClips?.let { clips ->
@@ -310,7 +327,10 @@ class KioskViewModel(
             frame.recycle()
         }
 
-    /** Debug builds: shows the sample family message on the room card. */
+    /**
+     * Debug builds: shows the sample family message on the photo frame's card, and in Ano's
+     * room as the words of the photo on the wall ([wallWords]) while one hangs.
+     */
     fun showSampleFamilyMessage() {
         _state.update { it.withFamilyMessage(SAMPLE_FAMILY_MESSAGE) }
     }

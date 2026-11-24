@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.anohini.letter.family.household.CaptionFeed
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.toRemoteFailure
+import com.anohini.letter.family.photos.PhotoNoteDraft
+import com.anohini.letter.family.photos.withName
 import com.anohini.letter.family.session.PairingFlow
 import com.anohini.letter.family.session.PairingOutcome
 import com.anohini.letter.family.session.StartupFlow
@@ -69,6 +71,12 @@ class FamilyViewModel(
         }
     }
 
+    /** The few words to send with the next photos (one line, at most 80 characters). */
+    fun onPhotoMessageChanged(raw: String) = actions.changePhotoMessage(raw)
+
+    /** The sender's name for those words (at most 20 characters), remembered on the phone. */
+    fun onPhotoNameChanged(raw: String) = actions.changePhotoName(raw)
+
     /** Content URIs from the photo picker. */
     fun onPhotosPicked(uris: List<String>) = actions.sendPhotos(uris)
 
@@ -94,7 +102,9 @@ class FamilyViewModel(
     }
 
     private fun showTimeline(householdId: String) {
-        _state.value = FamilyUiState.Timeline(householdId)
+        // The name typed last time on this phone is filled in again.
+        val draft = PhotoNoteDraft().withName(services.senderName.load().orEmpty())
+        _state.value = FamilyUiState.Timeline(householdId, photoNote = draft)
         timelineJob?.cancel()
         timelineJob = viewModelScope.launch {
             launch {

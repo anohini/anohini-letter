@@ -22,7 +22,11 @@ data class KioskUiState(
     val lastSend: String? = null,
     /** The last note sent to the family (time and route only), for "Ano told your family". */
     val lastSent: SentNote? = null,
-    /** Words from the family for Teruko, if any. */
+    /**
+     * Debug builds: the menu's sample family message, if shown (the photo frame's card; in
+     * Ano's room, the words of the photo on the wall). The family's own words come with
+     * their photos ([KioskViewModel.wallWords]).
+     */
     val familyMessage: KioskMessage? = null
 ) {
     val latest: CaptionEntry?
