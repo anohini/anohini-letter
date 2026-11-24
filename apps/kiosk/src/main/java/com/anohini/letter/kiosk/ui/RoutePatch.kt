@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -30,9 +29,6 @@ internal const val PATCH_SOURCE_HEIGHT = 220f
 private val PATCH_WIDTH = 62.dp
 private val PATCH_HEIGHT: Dp = PATCH_WIDTH * PATCH_SOURCE_HEIGHT / PATCH_SOURCE_WIDTH
 
-/** Ironed on by hand: a slight tilt. */
-private const val PATCH_TILT_DEGREES = 4f
-
 /** The card's running stitch: the told note's route thread (silver-grey in the cloud), Warm Gold otherwise. */
 internal fun routeStitchColor(route: NoteRoute): Color =
     when (route) {
@@ -41,8 +37,8 @@ internal fun routeStitchColor(route: NoteRoute): Color =
     }
 
 /**
- * The contour-cut embroidered word patch for a note Ano wrote: gold "On device" or silver
- * "On cloud", slightly tilted, [PATCH_WIDTH] wide unless [modifier] sets a fixed size
+ * The embroidered badge (a merrowed name tape) for a note Ano wrote: gold "On device" or silver
+ * "On cloud", level (not tilted), [PATCH_WIDTH] wide unless [modifier] sets a fixed size
  * (e.g. fillMaxSize in a sized slot). Nothing for [NoteRoute.NONE]. [dimmed] lays the
  * room's night veil over the patch's own stitches only (not its transparent canvas).
  * TalkBack: "Written on this device" / "Written in the cloud".
@@ -59,7 +55,6 @@ internal fun RoutePatch(route: NoteRoute, modifier: Modifier = Modifier, dimmed:
         contentDescription = routeWordDescription(route),
         colorFilter = if (dimmed) NIGHT_PATCH_VEIL else null,
         modifier = modifier
-            .rotate(PATCH_TILT_DEGREES)
             .size(width = PATCH_WIDTH, height = PATCH_HEIGHT)
     )
 }
