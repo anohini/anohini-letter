@@ -33,11 +33,15 @@ sealed interface RoomScenesState {
     data object Unavailable : RoomScenesState
 }
 
-/** What the room video needs besides the director: the shared [stage], the clips by name, and the effects' scenes. */
+/**
+ * What the room video needs besides the director: the shared [stage], the clips by name, the
+ * effects' scenes, and [shownCut], where its playlist reports each cut once it is on screen.
+ */
 class RoomVideoSetup(
     val stage: RoomStage,
     val resolve: (String) -> Int?,
-    val scenes: StateFlow<RoomScenesState>
+    val scenes: StateFlow<RoomScenesState>,
+    val shownCut: ShownCut
 )
 
 /**

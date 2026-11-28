@@ -47,8 +47,8 @@ it off as she leaves).
 | A family photo is on the wall (first after start) | Pushes the chair aside, walks out, carries the framed photo in, hangs it on the nail, puts the chair back and sits | `D-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | The family's photo is with her |
 | Time for the next photo (every 5-10 minutes, with two photos or more) | Takes the frame down, carries it out, brings the next one in and hangs it | `r19-to-r18c`, `r18c-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | Something new from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
-| Room goes dark (night) | The camera sees the room go dark (the lights off for about a minute, whatever the time): the room turns to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark. The kiosk's night theme comes with it | fade to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
-| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about two minutes): the room turns to day (empty), Ano walks in from the right, sits and stretches. The day theme comes back | fade to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
+| Room goes dark (night) | The camera sees the room go dark (the lights off for about 20 seconds, whatever the time): the room cuts at once (no fade) to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark. The kiosk's night theme switches on the cut's first frame | cut to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
+| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about 20 seconds): the room cuts at once (no fade) to day (empty), Ano walks in from the right, sits and stretches. The day theme comes back on the cut's first frame | cut to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
 | Daily letter sent (morning) | For now the same posting: she writes briefly, then posts the letter (no own clip yet). Not wired: the app has no daily-letter event yet; when it has, it asks for "post the letter", which from the desk plays these two clips | (`D-to-r04`, `r04-post-to-D`) | Yesterday's letter reached the family |
 | Camera off (permission denied) | Ano away from the desk (the empty room). The clips exist now ("Step out" in the motion menu); the camera-off event is not wired to them yet (see the open questions) | (`D-to-r09`, `r09-hold`, `r09-to-D`) | Ano cannot see now |
 | Long quiet afternoon (ambient) | Tea, the plant, looking at the photo on the wall, in turn | `r10`, `r14`, `r19-to-r20`, `r20-hold`, `r20-to-r19` | Nothing is happening, life goes on |
@@ -73,7 +73,7 @@ A photo the family deletes comes off the wall at once, behind a fade, as soon
 as the frame is not in the video; the next photo, if any, is hung after that.
 
 "Step out" (`D-to-r09`, `r09-hold`, `r09-to-D`) is in the motion menu, and the
-morning fades to the empty room (`r09-empty`) and brings Ano in with `r09-to-D`.
+morning cuts to the empty room (`r09-empty`) and brings Ano in with `r09-to-D`.
 
 ## Under the clock
 
@@ -125,8 +125,8 @@ and three of Nihi's of 10 s).
 | Tea (`r10`) | `D-to-r10` | `r10-hold` | `r10-to-D` |
 | Post the letter (a motion, not a place) | `D-to-r04` first if she is not writing, then `r04-post-to-D` | - | ends at Idle |
 | Water the plant (`r14`) | `D-to-r14` | `r14-hold` | `r14-to-D` |
-| Night (`r15`) | fade (cut) | - | `r15-to-r17` |
-| Night, empty room (`r17`) | `r15-to-r17` | - (rests on its last frame) | fade to the morning |
+| Night (`r15`) | cut (no fade) | - | `r15-to-r17` |
+| Night, empty room (`r17`) | `r15-to-r17` | - (rests on its last frame) | cut to the morning |
 | Out, chair moved (`r09b`) | `D-to-r09b` | - | `r09b-to-r18c` (carrying a frame in) |
 | Hang the frame (`r18c`) | `r09b-to-r18c`, `r19-to-r18c` | - | `r18c-to-r19` (hung), `r18c-to-r09b` (carried out) |
 | Look at the photo (`r20`, photo hung only) | `r19-to-r20` | `r20-hold` | `r20-to-r19` |
@@ -150,27 +150,42 @@ Nihi stay far below it).
 - Ambient motions start only after 15 minutes without events, at most one
   every 20 minutes, and only between 09:00 and 18:00.
 - Rest and night override everything else until they end, except Nihi's visit:
-  they wait until it has ended.
+  they wait until it has ended (the night at most 60 s; then it cuts to the
+  night anyway, see Nihi below).
 - Night and morning follow the room's light as the camera sees it, not the
   clock (owner, 2026-11-28); there is no night time window. While the room is
   lit, Ano stays in it, whatever the time. Each frame sampled for motion (every
   250 ms) gives one number, its mean luma (0-255); nothing else of the picture
-  is used or kept. The room turns dark when the mean stays below 20 for 60 s,
-  and bright again when it stays above 40 for 120 s; a value in between keeps
-  the current state and drops a change on its way. After the kiosk starts, the
-  first decision comes after a 10 s warm-up (auto exposure settles): dark if
-  every sample was below 20, otherwise bright, so a start in a dark room is
-  night within about 10 s. A pause in the samples of more than 5 s (a caption
-  running, a face request, the app in the background) starts a pending change
-  over from the next sample. Dark starts the night; light again after a night
+  is used or kept. The mean is smoothed first (a moving average with a 2 s
+  time constant), so a dip of a second (someone passing close to the camera,
+  auto exposure hunting) seldom changes anything (in a dimly lit room it can
+  restart a switch to bright that is on its way), while someone standing in
+  front of it for several seconds does. The room turns dark when the smoothed mean
+  stays below 60 for 20 s, and bright again when it stays above 90 for 20 s;
+  a value in between keeps the current state and drops a change on its way.
+  After the kiosk starts, the first decision comes after a 10 s warm-up (auto
+  exposure settles): dark if the smoothed mean is then below 60, otherwise
+  bright, so a start in a dark room is night within about 10 s. Pauses in the
+  samples (a caption running, a face request, the app in the background) do
+  not count, and do not reset: a change on its way, or the warm-up, goes on
+  from where it was. Dark starts the night; light again after a night
   brings the morning ("first movement" is not used). Without the camera
-  (permission denied, a camera error) the room stays day. The values are
-  starting points, to be calibrated on the device (`night/RoomLight.kt`).
+  (permission denied, a camera error) the room stays day. The thresholds
+  were calibrated on the Pixel on 2026-11-28 (smoothed mean: lit room
+  118-160, lights off 11-44; `night/RoomLight.kt`).
+- The switch between day and night is an instant cut, no fade (owner,
+  2026-11-28): the room goes straight from the day room to Ano reading by the
+  lamp, and from the dark empty room to the empty day room.
 - The kiosk's night theme (Deep Indigo ground, silver clock, dimmed photos,
-  route patch and menu button) follows the room's night: it switches when the
-  night or the morning starts, debug "Night now" and "Morning now" included. A
-  debug night or morning is not undone until the light changes.
-- For calibration, the debug line shows the light: "light 37 (bright)",
+  route patch and menu button) follows what the room shows: it switches, with
+  the wall above the video, on the frame where the new clip of the night's or
+  the morning's cut first shows (the player reports that first frame; at most
+  1 s after the cut if it never does), not before it (while the night waits for
+  Nihi, the clock stays day over the day room), debug "Night now" and "Morning
+  now" included. The night's rules (no Nihi visit, no frame change) apply at
+  once, from the moment the room turns dark. A debug night or morning is not
+  undone until the light changes.
+- For calibration, the debug line shows the light: "light 137 (bright)",
   "light 8 (dark)", "light 30 (warming up)" before the first decision, or
   "light -" without a camera. Logcat tag `RoomLight` logs the mean and the
   state every 30 s, and each change.
@@ -186,7 +201,17 @@ Nihi stay far below it).
 - The visit is one uninterrupted plan (about 35 s). A request during it (writing,
   posting, a nap, the motion menu) waits until she has waved and is back at the
   desk. The night waits for Nihi to leave: the room turns dark only after her
-  wave. The letters leave the mailbox when he takes them out (`r21-to-r22`).
+  wave, but it waits at most 60 s (owner, 2026-11-28); then the night cuts
+  anyway, and the cut ends the visit. The letters leave the mailbox when
+  he takes them out (`r21-to-r22`): letters he took before the cut are delivered;
+  letters still in the box stay there, and he comes for them again by day (at
+  the first free moment, as his time has passed).
+- Nothing plays while the kiosk is not on screen (another app in front, the
+  screen off): a motion asked for meanwhile (Nihi's visit, a frame change) waits
+  on its first frame and plays once the room is back. A room video that fails,
+  or stands still mid-clip for 5 s while the room is on screen, starts again
+  with a new player from where Ano is (that clip from its start) instead of
+  staying frozen until the app restarts (2026-11-28; logcat tag `AnoPlaylist`).
 - The mailbox lives in memory only: letters still waiting when the app restarts
   are forgotten, and Nihi does not come for them.
 

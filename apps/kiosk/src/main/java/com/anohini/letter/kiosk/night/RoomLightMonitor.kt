@@ -5,12 +5,11 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val TAG = "RoomLight"
 
-/** The mean luma and the light are logged this often (by the sample clock), for calibration. */
+/** The calibration line ([calibrationText]) is logged this often (by the sample clock). */
 const val LIGHT_LOG_INTERVAL_MILLIS = 30_000L
 
 /** The debug [RoomLightMonitor.reading] is refreshed at most this often (and at once when the light changes). */
@@ -30,6 +29,8 @@ class RoomLightMonitor(
     private val log: (String) -> Unit = { Log.d(TAG, it) }
 ) {
     private var state = RoomLightState()
+    /** The raw luma range since the last calibration line; null right after it. */
+    private var window: LumaRange? = null
     private var lastLogAtMillis: Long? = null
     private var lastReadingAtMillis: Long? = null
 
@@ -55,10 +56,13 @@ class RoomLightMonitor(
             _isDark.value = light == RoomLight.DARK
             log("now ${light?.label} (mean luma ${oneDecimal(meanLuma)})")
         }
-        if (isDue(lastLogAtMillis, now, LIGHT_LOG_INTERVAL_MILLIS)) {
+        val range = window?.including(meanLuma) ?: LumaRange.of(meanLuma)
+        val logNow = isDue(lastLogAtMillis, now, LIGHT_LOG_INTERVAL_MILLIS)
+        if (logNow) {
             lastLogAtMillis = now
-            log("mean luma ${oneDecimal(meanLuma)}, ${light?.label ?: "unknown"}")
+            log(calibrationText(meanLuma, state, range, config))
         }
+        window = if (logNow) null else range
         if (changed || isDue(lastReadingAtMillis, now, LIGHT_READING_REFRESH_MILLIS)) {
             lastReadingAtMillis = now
             _reading.value = RoomLightReading(meanLuma = meanLuma.roundToInt(), light = light)
@@ -67,6 +71,4 @@ class RoomLightMonitor(
 
     private fun isDue(lastAtMillis: Long?, nowMillis: Long, intervalMillis: Long): Boolean =
         lastAtMillis == null || nowMillis - lastAtMillis !in 0 until intervalMillis
-
-    private fun oneDecimal(value: Float): String = String.format(Locale.ROOT, "%.1f", value)
 }

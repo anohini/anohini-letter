@@ -2,6 +2,8 @@ package com.anohini.letter.kiosk.room.frame
 
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
+import com.anohini.letter.kiosk.room.MORNING_CLIP
+import com.anohini.letter.kiosk.room.NIGHT_CLIP
 import com.anohini.letter.kiosk.room.ROOM_FADE_MILLIS
 import com.anohini.letter.kiosk.room.ROOM_FADE_SETTLE_MILLIS
 import com.anohini.letter.kiosk.room.RoomFade
@@ -23,6 +25,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Far longer than anything here waits for. */
+private const val LONG_ENOUGH = 3_600_000L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class WallFrameRunnerTest {
 
@@ -31,9 +36,10 @@ class WallFrameRunnerTest {
     private val fade = RoomFade()
     private val photoIds = MutableStateFlow(listOf<String>())
     private val prepared = mutableListOf<String>()
+    private var night = false
 
     private fun TestScope.runner(prepare: suspend (String) -> Boolean = { prepared += it; true }) =
-        WallFrameRunner(director, stage, photoIds, prepare, allowed = { mayStartFramePlan(it, false, false) }, fade = fade, nextInterval = { 300_000L })
+        WallFrameRunner(director, stage, photoIds, prepare, allowed = { mayStartFramePlan(it, night, false) }, fade = fade, nextInterval = { 300_000L })
             .also { runner -> backgroundScope.launch { runner.run() } }
 
     /** Hangs [photo] as if the hang plan had played (the stage advanced by the playlist). */
@@ -115,5 +121,36 @@ class WallFrameRunnerTest {
         assertEquals("b", stage.incoming)
         assertEquals(clips.toAway, director.state.value.playing)
         assertEquals(AnoPose.IDLE, director.state.value.target)
+    }
+
+    @Test
+    fun `a frame change the night cuts mid-way leaves the runner free, and the wall is hung again by day`() = runTest {
+        hungOnTheWall("a")
+        photoIds.value = listOf("b", "a")
+        runner()
+        runCurrent()
+        // The swap starts at once: she takes the frame down.
+        assertEquals(clips.takeDown, director.state.value.playing)
+        stage.clipStarted(clips.takeDown)
+        assertEquals(WallFrame(carried = "a"), stage.wallFrame.value)
+        // The night cuts it (the playlist drops a carried frame at a cut).
+        night = true
+        director.cut(NIGHT_CLIP)
+        stage.cut()
+        runCurrent()
+        assertEquals(WallFrame(), stage.wallFrame.value)
+        assertTrue(director.state.value.plan.isEmpty())
+        advanceTimeBy(LONG_ENOUGH)
+        assertEquals("nothing new at night", NIGHT_CLIP, director.state.value.playing)
+        // The morning: she walks in and rests at her desk; the empty wall gets its first hang.
+        night = false
+        director.cut(MORNING_CLIP)
+        stage.cut()
+        director.request(AnoPose.IDLE)
+        director.clipEnded()
+        runCurrent()
+        assertEquals(clips.toAway, director.state.value.playing)
+        assertEquals(listOf(clips.carryIn, clips.hang), director.state.value.plan)
+        assertEquals("b", stage.incoming)
     }
 }

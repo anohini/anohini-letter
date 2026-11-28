@@ -153,8 +153,9 @@ class AnoDirector(
 
     /**
      * Jumps to [clip] at once, paused on its first frame: she rests there (in
-     * `clip.from`) until the next request. Drops any queued clip and plan. Use it only
-     * behind a fade: the picture changes without a transition.
+     * `clip.from`) until the next request. Drops any queued clip and plan. The picture
+     * changes without a transition: use it behind a fade, or where an instant switch is
+     * meant (night and morning, [RoomNight]).
      */
     fun cut(clip: AnoClip) {
         val now = _state.value

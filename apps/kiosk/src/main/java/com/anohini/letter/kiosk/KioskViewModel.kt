@@ -29,6 +29,7 @@ import com.anohini.letter.kiosk.room.RoomScenes
 import com.anohini.letter.kiosk.room.RoomScenesState
 import com.anohini.letter.kiosk.room.RoomStage
 import com.anohini.letter.kiosk.room.RoomVideoSetup
+import com.anohini.letter.kiosk.room.ShownCut
 import com.anohini.letter.kiosk.room.composite.Motion2WallFrame
 import com.anohini.letter.kiosk.room.composite.matForWall
 import com.anohini.letter.kiosk.room.frame.HungPhotoStore
@@ -136,8 +137,11 @@ class KioskViewModel(
 
     private val _roomScenes = MutableStateFlow<RoomScenesState>(RoomScenesState.Loading)
 
+    /** The director's cut the room's video shows: its playlist reports each cut on the cut's first frame. */
+    private val shownCut = ShownCut()
+
     /** What the room video needs; null without clip resources (tests). */
-    val roomVideo: RoomVideoSetup? = clipResources?.let { RoomVideoSetup(stage, it, _roomScenes.asStateFlow()) }
+    val roomVideo: RoomVideoSetup? = clipResources?.let { RoomVideoSetup(stage, it, _roomScenes.asStateFlow(), shownCut) }
 
     private val _wallUsesRealPhotos = MutableStateFlow(wallPictures == null)
 
@@ -158,7 +162,7 @@ class KioskViewModel(
     /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
     private var autoWriting = AutoWriting()
 
-    /** The fade through dark over the room (night and morning). */
+    /** The fade through dark over the room (the wall photo restored or taken down; night and morning cut without it). */
     val roomFade: RoomFade = RoomFade()
 
     /** Nihi's visit clips in the director's graph; null while any is missing (then he never comes). */
@@ -166,12 +170,19 @@ class KioskViewModel(
 
     /**
      * Night and morning in the room; runs on the main thread (viewModelScope), like the director.
-     * The night never cuts into Nihi's visit: its fade waits until he has gone.
+     * The night does not cut into Nihi's visit: its cut waits until he has gone, at most a minute.
+     * What the room shows turns once the room's video has drawn the cut (at most a second later).
      */
-    private val roomNight = RoomNight(ano, roomFade, viewModelScope, busy = { nihiClips?.inProgress(it) == true })
+    private val roomNight = RoomNight(ano, viewModelScope, shownCut.id, busy = { nihiClips?.inProgress(it) == true })
 
-    /** Day or night in Ano's room; the kiosk's night theme follows it (and so debug "Night now"). */
+    /** Day or night in Ano's room for the scheduling rules: it turns at once (and so debug "Night now"). */
     val roomPhase: StateFlow<RoomPhase> = roomNight.phase
+
+    /**
+     * Day or night as the room shows it: it turns on the first frame of the night's and the
+     * morning's cut (the room's video reports it), not before; the night theme follows it.
+     */
+    val roomShownPhase: StateFlow<RoomPhase> = roomNight.shownPhase
 
     private val wallFrames = WallFrameRunner(
         director = ano,

@@ -57,9 +57,13 @@ scrims, and family photos dimmed under a Deep Indigo veil at 40%
 (`NIGHT_PHOTO_DIM_ALPHA`). Night follows the room's light as the camera sees
 it, not the clock (`docs/decisions.md`, "Night follows the room's light, not
 the clock"; thresholds in `apps/kiosk/.../night/RoomLight.kt`). `MainActivity`
-feeds the room's phase (`KioskViewModel.roomPhase` is `RoomPhase.NIGHT`) to
-`AnohiniTheme(kiosk = true, night = ...)`, so the theme switches when the
-room's night or morning starts, debug "Night now" and "Morning now" included.
+feeds what the room shows (`KioskViewModel.roomShownPhase` is `RoomPhase.NIGHT`)
+to `AnohiniTheme(kiosk = true, night = ...)`, so the theme switches on the first
+frame of the room's instant cut to the night or the morning (no fade; the room's
+player reports that frame, at most 1 s after the cut otherwise), not before it,
+debug "Night now" and "Morning now" included. The room's wall above the video
+follows the same shown phase, so the wall, the clock and the picture change
+together. (`KioskViewModel.roomPhase` turns at once, for the scheduling rules.)
 The family app always stays on ivory.
 
 **Room clock at night: silver thread.** Ano's wall turns dark at night, so the

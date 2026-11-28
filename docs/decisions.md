@@ -319,13 +319,19 @@ settled; raise a question with the owner before changing any of them.
   room, whatever the time; when the room turns light again (morning light,
   the lights on), she comes back with the morning sequence. The kiosk's night
   theme follows the room's night. The camera's frames give one number each,
-  their mean luma (0-255); nothing else is used, logged or kept. Start values,
-  to be calibrated on the device (kiosk `night/RoomLight.kt`): dark below 20
-  for 60 s, bright above 40 for 120 s (in between keeps the state), a 10 s
-  warm-up for the first decision after start, and a pause of more than 5 s in
-  the samples restarts a pending change. Without the camera the room stays
-  day. Why: the terminal should go to bed when the room does, not at a fixed
-  hour; while the room is lit and people are up, Ano stays with them.
+  their mean luma (0-255); nothing else is used, logged or kept. Values
+  (kiosk `night/RoomLight.kt`): the mean is smoothed first (a moving average
+  with a 2 s time constant, so a dip of a second seldom changes anything), then dark
+  below 60 for 20 s, bright above 90 for 20 s (thresholds calibrated on the
+  Pixel on 2026-11-28: lit room 118-160, lights off 11-44; both holds
+  owner-set on 2026-11-28; in between keeps the state), and
+  a 10 s warm-up for the first decision after start. Pauses in the samples (a
+  caption running) do not count, and do not reset a pending change. Without
+  the camera the room stays day. Why: the terminal should go to bed when the
+  room does, not at a fixed hour; while the room is lit and people are up,
+  Ano stays with them. The switch is an instant cut, no fade (owner,
+  2026-11-28): the room goes straight from day to night and back, and the
+  theme switches with the picture, not before it.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.

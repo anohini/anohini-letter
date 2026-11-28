@@ -2,11 +2,11 @@ package com.anohini.letter.kiosk.room.nihi
 
 import com.anohini.letter.kiosk.room.AnoClipGraph
 import com.anohini.letter.kiosk.room.AnoDirector
+import com.anohini.letter.kiosk.room.NIGHT_BUSY_WAIT_MILLIS
 import com.anohini.letter.kiosk.room.NIGHT_CLIP
-import com.anohini.letter.kiosk.room.ROOM_FADE_MILLIS
-import com.anohini.letter.kiosk.room.RoomFade
 import com.anohini.letter.kiosk.room.RoomNight
 import com.anohini.letter.kiosk.room.RoomPhase
+import com.anohini.letter.kiosk.room.everyCutShown
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -17,19 +17,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Longer than a whole visit. */
-private const val LONG_ENOUGH = 60_000L
+/** One of the visit's clips (10 s; the wave 5 s). */
+private const val CLIP_MILLIS = 10_000L
 
-/** The night never cuts into Nihi's visit: it waits until he has gone and she has waved. */
+/**
+ * The night never cuts into Nihi's visit while it goes on: it waits until he has gone and
+ * she has waved, but at most [NIGHT_BUSY_WAIT_MILLIS]; then it cuts to the night anyway.
+ * The theme follows the picture: the room shows the day until the cut (the room's video
+ * here shows each cut at once; the wait for its first frame is in RoomNightTest).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NihiVisitNightTest {
 
     private val visit = requireNotNull(NihiVisitClips.motion2(AnoClipGraph))
     private val director = AnoDirector(AnoClipGraph)
-    private val fade = RoomFade()
     private val state get() = director.state.value
 
-    private fun TestScope.roomNight() = RoomNight(director, fade, backgroundScope, busy = visit::inProgress)
+    private fun TestScope.roomNight() = RoomNight(director, backgroundScope, everyCutShown(director), busy = visit::inProgress)
 
     private fun TestScope.finishClip() {
         val next = state.next
@@ -44,21 +48,39 @@ class NihiVisitNightTest {
         night.night()
         runCurrent()
         assertEquals("no new visit may start", RoomPhase.NIGHT, night.phase.value)
-        advanceTimeBy(LONG_ENOUGH)
-        assertFalse("the fade waits", fade.dark.value)
+        assertEquals("the day room still shows", RoomPhase.DAY, night.shownPhase.value)
+        advanceTimeBy(CLIP_MILLIS)
         assertEquals(visit.walkIn, state.playing)
         repeat(3) {
             finishClip()
-            advanceTimeBy(LONG_ENOUGH)
-            assertFalse(fade.dark.value)
+            advanceTimeBy(CLIP_MILLIS)
+            assertEquals("the night waits", RoomPhase.DAY, night.shownPhase.value)
         }
         assertEquals(visit.wave, state.playing)
         assertFalse(state.resting)
         finishClip()
-        assertTrue("the wave ended: the room fades", fade.dark.value)
-        advanceTimeBy(ROOM_FADE_MILLIS + 1)
+        // The wave ended: the room cuts to the night at once, the theme with it.
         assertEquals(NIGHT_CLIP, state.playing)
         assertTrue(state.restingAtStart)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+    }
+
+    @Test
+    fun `night goes ahead after a minute with the visit still in progress`() = runTest {
+        val night = roomNight()
+        director.requestPlan(visit.inOrder)
+        night.night()
+        // The player never moves on (stuck on the walk-in).
+        advanceTimeBy(NIGHT_BUSY_WAIT_MILLIS - 1)
+        assertEquals("still waiting", visit.walkIn, state.playing)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+        assertTrue(visit.inProgress(state))
+        advanceTimeBy(2)
+        assertEquals("a minute has passed: the cut replaces the visit", NIGHT_CLIP, state.playing)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+        assertTrue(state.restingAtStart)
+        assertTrue(state.plan.isEmpty())
+        assertFalse(visit.inProgress(state))
     }
 
     @Test
@@ -66,9 +88,8 @@ class NihiVisitNightTest {
         val night = roomNight()
         night.night()
         runCurrent()
-        assertTrue(fade.dark.value)
-        advanceTimeBy(ROOM_FADE_MILLIS + 1)
         assertEquals(NIGHT_CLIP, state.playing)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
     }
 
     @Test
@@ -76,8 +97,10 @@ class NihiVisitNightTest {
         val night = roomNight()
         director.requestPlan(visit.inOrder)
         director.cut(NIGHT_CLIP)
+        val cutBefore = state.cutId
         night.night()
         runCurrent()
-        assertTrue(fade.dark.value)
+        assertEquals(cutBefore + 1, state.cutId)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
     }
 }

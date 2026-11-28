@@ -68,9 +68,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            // Deep Indigo ground while it is night in Ano's room (the room went dark, or debug "Night now").
-            val roomPhase by viewModel.roomPhase.collectAsState()
-            AnohiniTheme(kiosk = true, night = roomPhase == RoomPhase.NIGHT) {
+            // Deep Indigo ground while Ano's room shows the night (the room went dark, or debug
+            // "Night now"): it switches on the first frame of the room's cut, not before it.
+            val shownPhase by viewModel.roomShownPhase.collectAsState()
+            AnohiniTheme(kiosk = true, night = shownPhase == RoomPhase.NIGHT) {
                 KioskRoute(
                     viewModel = viewModel,
                     hasCameraPermission = ::hasCameraPermission,

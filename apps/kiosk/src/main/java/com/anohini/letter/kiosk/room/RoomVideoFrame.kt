@@ -14,8 +14,20 @@ val ROOM_WALL_COLOR = Color(0xFFECD4CC)
 /** The wall of the night room, sampled the same way from r15-to-r17 (every frame agrees). Not a brand token. */
 val ROOM_NIGHT_WALL_COLOR = Color(0xFF392F4A)
 
-/** The wall color to extend above the video while Ano is in [pose]. */
-fun roomWallColor(pose: AnoPose): Color = if (pose.isNight) ROOM_NIGHT_WALL_COLOR else ROOM_WALL_COLOR
+/** The wall color to extend above the video, and whether the whole room is [dimmed] (veiled like the photos at night). */
+data class RoomWall(val color: Color, val dimmed: Boolean)
+
+/**
+ * The wall while the room shows the [night] or the day: [night] is the room's shown phase
+ * (the theme follows it too), so the wall changes on the frame the picture does. At night
+ * the night room's dark wall extends its own dark clips; without them ([hasNightClips]
+ * false) the day clips play on, and the room keeps the day wall, dimmed.
+ */
+fun roomWall(night: Boolean, hasNightClips: Boolean): RoomWall = when {
+    night && hasNightClips -> RoomWall(ROOM_NIGHT_WALL_COLOR, dimmed = false)
+    night -> RoomWall(ROOM_WALL_COLOR, dimmed = true)
+    else -> RoomWall(ROOM_WALL_COLOR, dimmed = false)
+}
 
 /** Clip size after the import crops the ceiling trim (724 x 1284, top 48 px dropped). */
 const val ROOM_CLIP_WIDTH = 724f

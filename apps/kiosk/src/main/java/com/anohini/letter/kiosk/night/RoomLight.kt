@@ -1,44 +1,62 @@
 package com.anohini.letter.kiosk.night
 
+import kotlin.math.exp
+
 /*
  * Night in the kiosk follows the room's light, not the clock (docs/decisions.md, "Night
- * follows the room's light, not the clock"). The values below are starting points, to be
- * calibrated on the device: the debug line shows the camera's mean luma ("light 37 (bright)").
+ * follows the room's light, not the clock"). The thresholds were calibrated on the Pixel on
+ * 2026-11-28 (smoothed mean luma: lit room 118-160, lights off 11-44). For calibration, the
+ * debug line shows the camera's mean luma ("light 137 (bright)"), and every 30 s the log (tag
+ * RoomLight) gives the smoothed luma, the raw min and max and a pending switch.
  */
 
-/** The room counts as dark while the camera's mean luma (0..255) stays below this. */
-const val DARK_LUMA = 20f
+/** The room counts as dark while the smoothed mean luma (0..255) is below this. */
+const val DARK_LUMA = 60f
 
-/** The room counts as bright while the camera's mean luma (0..255) stays above this. */
-const val BRIGHT_LUMA = 40f
+/** The room counts as bright while the smoothed mean luma (0..255) is above this. */
+const val BRIGHT_LUMA = 90f
 
-/** A bright room turns dark after this long below [DARK_LUMA] (the lights are off, not a shadow). */
-const val DARK_HOLD_MILLIS = 60_000L
+/** A bright room turns dark after this much observed time below [DARK_LUMA] (the lights are off; owner, 2026-11-28). */
+const val DARK_HOLD_MILLIS = 20_000L
 
-/** A dark room turns bright after this long above [BRIGHT_LUMA] (morning light or the lights on, not a phone screen). */
-const val BRIGHT_HOLD_MILLIS = 120_000L
+/** A dark room turns bright after this much observed time above [BRIGHT_LUMA] (morning light or the lights on; owner, 2026-11-28). */
+const val BRIGHT_HOLD_MILLIS = 20_000L
 
-/** The first decision after start comes after this long of samples (auto exposure settles first). */
+/** The first decision after start comes after this much observed time (auto exposure settles first). */
 const val LIGHT_WARMUP_MILLIS = 10_000L
 
-/** Samples further apart than this (the camera paused) restart a pending switch or the warm-up. */
-const val MAX_LIGHT_SAMPLE_GAP_MILLIS = 5_000L
+/**
+ * Time constant of the exponential moving average the luma is smoothed with before the
+ * thresholds: a dip of a second (auto exposure hunting, a hand) does not break a hold; a
+ * person standing in front of the camera for several seconds does.
+ */
+const val LIGHT_SMOOTHING_MILLIS = 2_000L
+
+/**
+ * One sample counts for at most this much observed time (frames come every 250 ms): a pause
+ * in the samples (a caption running, the app in the background) does not count, and does
+ * not reset a pending switch or the warm-up.
+ */
+const val MAX_LIGHT_SAMPLE_STEP_MILLIS = 1_000L
 
 enum class RoomLight(val label: String) { DARK("dark"), BRIGHT("bright") }
 
-/** Thresholds and hold times of [nextRoomLight]; the defaults are the constants above. */
+/** Thresholds and times of [nextRoomLight]; the defaults are the constants above. */
 data class RoomLightConfig(
     val darkLuma: Float = DARK_LUMA,
     val brightLuma: Float = BRIGHT_LUMA,
     val darkHoldMillis: Long = DARK_HOLD_MILLIS,
     val brightHoldMillis: Long = BRIGHT_HOLD_MILLIS,
     val warmupMillis: Long = LIGHT_WARMUP_MILLIS,
-    val maxSampleGapMillis: Long = MAX_LIGHT_SAMPLE_GAP_MILLIS
+    /** 0: no smoothing (each sample is taken as it is). */
+    val smoothingMillis: Long = LIGHT_SMOOTHING_MILLIS,
+    val maxSampleStepMillis: Long = MAX_LIGHT_SAMPLE_STEP_MILLIS
 ) {
     init {
         require(darkLuma <= brightLuma) { "The dark threshold must not be above the bright one." }
         require(darkHoldMillis >= 0 && brightHoldMillis >= 0 && warmupMillis >= 0) { "Hold times must not be negative." }
-        require(maxSampleGapMillis > 0) { "The sample gap must be positive." }
+        require(smoothingMillis >= 0) { "The smoothing time must not be negative." }
+        require(maxSampleStepMillis > 0) { "The sample step must be positive." }
     }
 }
 
@@ -46,25 +64,34 @@ data class RoomLightConfig(
 data class RoomLightState(
     /** The room's light; null until the warm-up has decided it. */
     val light: RoomLight? = null,
-    /** When the current run began: the warm-up (while [light] is null) or a pending switch. Null: nothing pending. */
-    val pendingSinceMillis: Long? = null,
-    /** During the warm-up: every sample so far was below the dark threshold. */
-    val warmupAllDark: Boolean = true,
+    /**
+     * Observed time of the current run: the warm-up while [light] is null, otherwise a pending
+     * switch to the other light. Null: nothing pending (or no sample yet).
+     */
+    val pendingMillis: Long? = null,
+    /** The smoothed mean luma the thresholds are applied to; null before the first sample. */
+    val smoothedLuma: Float? = null,
     /** When the last sample came; null before the first. */
     val lastSampleAtMillis: Long? = null
 )
 
+/** A switch on its way: to [light], after [remainingMillis] more of observed time. */
+data class PendingRoomLight(val light: RoomLight, val remainingMillis: Long)
+
 /**
  * The room's light after one more sample ([meanLuma], 0..255, at [nowMillis]). Pure.
  *
- * - Warm-up: the first decision comes once samples have run for [RoomLightConfig.warmupMillis]:
- *   DARK if every one of them was below the dark threshold, otherwise BRIGHT.
- * - Then, with hysteresis: a BRIGHT room turns DARK once the luma stays below
+ * - The luma is smoothed first ([smoothLuma], time constant [RoomLightConfig.smoothingMillis],
+ *   over the real time since the last sample); every threshold below applies to the smoothed value.
+ * - Time is observed time: each sample adds the time since the last one, but at most
+ *   [RoomLightConfig.maxSampleStepMillis]. A pause in the samples pauses the warm-up or a
+ *   pending switch; it never resets them.
+ * - Warm-up: after [RoomLightConfig.warmupMillis] of observed time, DARK if the smoothed luma
+ *   is below the dark threshold, otherwise BRIGHT.
+ * - Then, with hysteresis: a BRIGHT room turns DARK once the smoothed luma has stayed below
  *   [RoomLightConfig.darkLuma] for [RoomLightConfig.darkHoldMillis]; a DARK room turns BRIGHT
- *   once it stays above [RoomLightConfig.brightLuma] for [RoomLightConfig.brightHoldMillis].
- *   A sample in between, or on the current side, keeps the state and drops the pending switch.
- * - A gap of more than [RoomLightConfig.maxSampleGapMillis] between samples is not time in
- *   the pending state: the hold (or the warm-up) starts again from the new sample.
+ *   once it has stayed above [RoomLightConfig.brightLuma] for [RoomLightConfig.brightHoldMillis].
+ *   A smoothed value that is no longer past the target's threshold cancels the pending switch.
  */
 fun nextRoomLight(
     state: RoomLightState,
@@ -72,35 +99,58 @@ fun nextRoomLight(
     nowMillis: Long,
     config: RoomLightConfig = RoomLightConfig()
 ): RoomLightState {
-    val resumed = if (isGap(state.lastSampleAtMillis, nowMillis, config)) state.withNothingPending() else state
-    val light = resumed.light
-    val next = if (light == null) warmUp(resumed, meanLuma, nowMillis, config) else hold(resumed, light, meanLuma, nowMillis, config)
-    return next.copy(lastSampleAtMillis = nowMillis)
+    val elapsed = state.lastSampleAtMillis?.let { (nowMillis - it).coerceAtLeast(0L) } ?: 0L
+    val smoothed = smoothLuma(state.smoothedLuma, meanLuma, elapsed, config.smoothingMillis)
+    val step = elapsed.coerceAtMost(config.maxSampleStepMillis)
+    val sampled = state.copy(smoothedLuma = smoothed, lastSampleAtMillis = nowMillis)
+    val light = state.light
+    return if (light == null) warmUp(sampled, smoothed, step, config) else hold(sampled, light, smoothed, step, config)
 }
 
-private fun isGap(lastSampleAtMillis: Long?, nowMillis: Long, config: RoomLightConfig): Boolean =
-    lastSampleAtMillis != null && nowMillis - lastSampleAtMillis !in 0..config.maxSampleGapMillis
-
-private fun RoomLightState.withNothingPending(): RoomLightState = copy(pendingSinceMillis = null, warmupAllDark = true)
-
-private fun warmUp(state: RoomLightState, meanLuma: Float, nowMillis: Long, config: RoomLightConfig): RoomLightState {
-    val since = state.pendingSinceMillis ?: nowMillis
-    val allDark = state.warmupAllDark && meanLuma < config.darkLuma
-    if (nowMillis - since < config.warmupMillis) return state.copy(pendingSinceMillis = since, warmupAllDark = allDark)
-    return state.copy(light = if (allDark) RoomLight.DARK else RoomLight.BRIGHT).withNothingPending()
+/**
+ * One step of the exponential moving average: [previous] moves toward [meanLuma] by
+ * alpha = 1 - exp(-elapsed / smoothing), so after a long pause it simply jumps to the new
+ * sample. Without a [previous] value, or without smoothing ([smoothingMillis] 0), the sample
+ * is taken as it is.
+ */
+internal fun smoothLuma(previous: Float?, meanLuma: Float, elapsedMillis: Long, smoothingMillis: Long): Float {
+    if (previous == null || smoothingMillis <= 0L) return meanLuma
+    val alpha = 1.0 - exp(-elapsedMillis.coerceAtLeast(0L).toDouble() / smoothingMillis)
+    return (previous + alpha * (meanLuma - previous)).toFloat()
 }
 
-private fun hold(state: RoomLightState, light: RoomLight, meanLuma: Float, nowMillis: Long, config: RoomLightConfig): RoomLightState {
-    val toward = switchToward(light, meanLuma, config) ?: return state.copy(pendingSinceMillis = null)
-    val since = state.pendingSinceMillis ?: nowMillis
-    if (nowMillis - since < config.holdFor(toward)) return state.copy(pendingSinceMillis = since)
-    return state.copy(light = toward, pendingSinceMillis = null)
+/** The switch [state] is on its way to, if any; none during the warm-up. */
+fun pendingRoomLight(state: RoomLightState, config: RoomLightConfig = RoomLightConfig()): PendingRoomLight? {
+    val light = state.light ?: return null
+    val pending = state.pendingMillis ?: return null
+    val toward = light.other()
+    return PendingRoomLight(toward, (config.holdFor(toward) - pending).coerceAtLeast(0L))
 }
 
-/** The other light, if [meanLuma] is past its threshold; null in between or on [light]'s own side. */
-private fun switchToward(light: RoomLight, meanLuma: Float, config: RoomLightConfig): RoomLight? = when (light) {
-    RoomLight.BRIGHT -> RoomLight.DARK.takeIf { meanLuma < config.darkLuma }
-    RoomLight.DARK -> RoomLight.BRIGHT.takeIf { meanLuma > config.brightLuma }
+private fun warmUp(state: RoomLightState, smoothed: Float, step: Long, config: RoomLightConfig): RoomLightState {
+    val observed = state.pendingMillis?.plus(step) ?: 0L
+    if (observed < config.warmupMillis) return state.copy(pendingMillis = observed)
+    val light = if (smoothed < config.darkLuma) RoomLight.DARK else RoomLight.BRIGHT
+    return state.copy(light = light, pendingMillis = null)
+}
+
+private fun hold(state: RoomLightState, light: RoomLight, smoothed: Float, step: Long, config: RoomLightConfig): RoomLightState {
+    val toward = light.other()
+    if (!toward.isPast(smoothed, config)) return state.copy(pendingMillis = null)
+    val pending = state.pendingMillis?.plus(step) ?: 0L
+    if (pending < config.holdFor(toward)) return state.copy(pendingMillis = pending)
+    return state.copy(light = toward, pendingMillis = null)
+}
+
+private fun RoomLight.other(): RoomLight = when (this) {
+    RoomLight.DARK -> RoomLight.BRIGHT
+    RoomLight.BRIGHT -> RoomLight.DARK
+}
+
+/** Whether [luma] is past this light's threshold: below the dark one, or above the bright one. */
+private fun RoomLight.isPast(luma: Float, config: RoomLightConfig): Boolean = when (this) {
+    RoomLight.DARK -> luma < config.darkLuma
+    RoomLight.BRIGHT -> luma > config.brightLuma
 }
 
 private fun RoomLightConfig.holdFor(light: RoomLight): Long = when (light) {

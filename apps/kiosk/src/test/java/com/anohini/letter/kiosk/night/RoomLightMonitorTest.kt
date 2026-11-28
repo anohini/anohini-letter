@@ -7,6 +7,9 @@ import org.junit.Test
 
 private const val STEP = 250L
 
+/** The smoothed luma has followed a step change of the light by then (three time constants). */
+private const val SETTLE = 3 * LIGHT_SMOOTHING_MILLIS
+
 class RoomLightMonitorTest {
 
     private var now = 0L
@@ -32,31 +35,58 @@ class RoomLightMonitorTest {
 
     @Test
     fun `bright at the start, dark after the dark hold, bright again after the bright hold`() {
-        feed(90f, 0L, LIGHT_WARMUP_MILLIS)
+        feed(150f, 0L, LIGHT_WARMUP_MILLIS)
         assertEquals(false, monitor.isDark.value)
         val darkFrom = LIGHT_WARMUP_MILLIS + STEP
-        feed(5f, darkFrom, darkFrom + DARK_HOLD_MILLIS)
+        feed(5f, darkFrom, darkFrom + DARK_HOLD_MILLIS + SETTLE)
         assertEquals(true, monitor.isDark.value)
-        val brightFrom = darkFrom + DARK_HOLD_MILLIS + STEP
-        feed(90f, brightFrom, brightFrom + BRIGHT_HOLD_MILLIS)
+        val brightFrom = darkFrom + DARK_HOLD_MILLIS + SETTLE + STEP
+        feed(150f, brightFrom, brightFrom + BRIGHT_HOLD_MILLIS + SETTLE)
         assertEquals(false, monitor.isDark.value)
     }
 
     @Test
     fun `each change of the light is logged`() {
         feed(90f, 0L, LIGHT_WARMUP_MILLIS)
-        feed(5f, LIGHT_WARMUP_MILLIS + STEP, LIGHT_WARMUP_MILLIS + STEP + DARK_HOLD_MILLIS)
+        feed(5f, LIGHT_WARMUP_MILLIS + STEP, LIGHT_WARMUP_MILLIS + STEP + DARK_HOLD_MILLIS + SETTLE)
         val changes = logs.filter { it.startsWith("now ") }
         assertEquals(listOf("now bright (mean luma 90.0)", "now dark (mean luma 5.0)"), changes)
     }
 
     @Test
     fun `the luma and the state are logged once every 30 seconds`() {
-        feed(37.24f, 0L, 2 * LIGHT_LOG_INTERVAL_MILLIS)
+        feed(137.24f, 0L, 2 * LIGHT_LOG_INTERVAL_MILLIS)
         val periodic = logs.filter { it.startsWith("mean luma") }
         assertEquals(3, periodic.size)
-        assertEquals("mean luma 37.2, unknown", periodic[0])
-        assertEquals("mean luma 37.2, bright", periodic[1])
+        assertEquals("mean luma 137.2 (smoothed 137.2, min 137.2, max 137.2), unknown", periodic[0])
+        assertEquals("mean luma 137.2 (smoothed 137.2, min 137.2, max 137.2), bright", periodic[1])
+    }
+
+    @Test
+    fun `the log gives the window's raw min and max, the smoothed luma and the pending switch`() {
+        // No smoothing here, so the smoothed luma is the sample and the hold starts with the first dark frame.
+        val plain = RoomLightMonitor(RoomLightConfig(smoothingMillis = 0L), clock = { now }, log = { logs += it })
+        fun plainFeed(luma: Float, fromMillis: Long, toMillis: Long) = (fromMillis..toMillis step STEP).forEach { at ->
+            now = at
+            plain.onLuma(luma)
+        }
+        // Dark for the last 8 s of the window, after one very bright frame.
+        val darkFrom = LIGHT_LOG_INTERVAL_MILLIS - 8_000L
+        plainFeed(90f, 0L, darkFrom - 2 * STEP)
+        plainFeed(140.3f, darkFrom - STEP, darkFrom - STEP)
+        plainFeed(12f, darkFrom, LIGHT_LOG_INTERVAL_MILLIS)
+        val periodic = logs.filter { it.startsWith("mean luma") }
+        assertEquals(2, periodic.size)
+        val seconds = (DARK_HOLD_MILLIS - 8_000L) / 1_000L
+        assertEquals("mean luma 12.0 (smoothed 12.0, min 12.0, max 140.3), bright, dark in $seconds s", periodic[1])
+    }
+
+    @Test
+    fun `the smoothed luma lags the raw one in the log`() {
+        feed(90f, 0L, LIGHT_LOG_INTERVAL_MILLIS - STEP)
+        feed(8f, LIGHT_LOG_INTERVAL_MILLIS, LIGHT_LOG_INTERVAL_MILLIS)
+        val line = logs.filter { it.startsWith("mean luma") }[1]
+        assertEquals("mean luma 8.0 (smoothed 80.4, min 8.0, max 90.0), bright", line)
     }
 
     @Test
@@ -96,7 +126,7 @@ class RoomLightMonitorTest {
     fun `the debug text`() {
         assertEquals("light -", RoomLightReading().debugText())
         assertEquals("light 30 (warming up)", RoomLightReading(meanLuma = 30).debugText())
-        assertEquals("light 37 (bright)", RoomLightReading(meanLuma = 37, light = RoomLight.BRIGHT).debugText())
+        assertEquals("light 137 (bright)", RoomLightReading(meanLuma = 137, light = RoomLight.BRIGHT).debugText())
         assertEquals("light 8 (dark)", RoomLightReading(meanLuma = 8, light = RoomLight.DARK).debugText())
     }
 }

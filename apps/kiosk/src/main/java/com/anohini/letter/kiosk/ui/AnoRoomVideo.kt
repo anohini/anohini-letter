@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
+import android.os.SystemClock
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
@@ -16,7 +17,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -34,6 +39,8 @@ import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPlaylist
+import com.anohini.letter.kiosk.room.NIGHT_CLIP
+import com.anohini.letter.kiosk.room.PLAYBACK_CHECK_MILLIS
 import com.anohini.letter.kiosk.room.ROOM_FADE_MILLIS
 import com.anohini.letter.kiosk.room.RoomFade
 import com.anohini.letter.kiosk.room.RoomScenes
@@ -41,10 +48,12 @@ import com.anohini.letter.kiosk.room.RoomScenesState
 import com.anohini.letter.kiosk.room.RoomVideoSetup
 import com.anohini.letter.kiosk.room.composite.PhotoCompositeEffect
 import com.anohini.letter.kiosk.room.composite.WallFrameEffect
-import com.anohini.letter.kiosk.room.roomWallColor
 import com.anohini.letter.kiosk.room.RoomVideoFrame
+import com.anohini.letter.kiosk.room.rawClipItems
 import com.anohini.letter.kiosk.room.roomVideoFrame
+import com.anohini.letter.kiosk.room.roomWall
 import com.anohini.letter.kiosk.room.runRestTimer
+import kotlinx.coroutines.delay
 
 /**
  * Ano's room: silent clips played by [AnoPlaylist]. She mostly rests, still, on a pose
@@ -53,28 +62,48 @@ import com.anohini.letter.kiosk.room.runRestTimer
  * The video fits the width and sits at the bottom ([roomVideoFrame]); the space above
  * is the room's wall color, and a gradient from that color over the top of the video
  * hides the seam, so it reads as one continuous wall; the night room has its own dark
- * wall ([roomWallColor]). Day clips are dimmed at night like the photos (the night clips
- * are dark already). [fade] fades the whole room through dark, so a cut is never seen.
+ * wall ([roomWall]). Should the night have no clips of its own, the day clips are dimmed
+ * at night like the photos. [fade] fades the whole room through dark, so a cut is never
+ * seen (the wall photo restored or taken down). Night and morning cut without it: the
+ * [TextureView] keeps the last frame until the new clip's first frame is drawn. The wall,
+ * the seam and the dim follow the theme's night, which is what the room shows
+ * ([com.anohini.letter.kiosk.room.RoomNight.shownPhase]): it turns once the player has
+ * drawn the first frame of the night's or the morning's cut ([AnoPlaylist] reports it in
+ * [RoomVideoSetup.shownCut]), so the wall, the clock and the picture change together.
  *
  * The player lives while this is on screen: it pauses when the activity stops, resumes
- * when it starts, and is released when the room is replaced by the photos. Its surface
+ * when it starts, and is released when the room is replaced by the photos. Nothing plays
+ * while the activity is stopped: a motion asked for meanwhile (Nihi's visit, a frame
+ * change) waits on its first frame and plays once the room is back on screen. Its surface
  * ([RoomVideoSurface]) stays through a stop, so the frame on screen is still there when
  * the activity starts again. After a rotation it starts again from the director's state
- * (a rest shows the pose keyframe).
+ * (a rest shows the pose keyframe), and so does a new player (with a new surface) that
+ * replaces one found stuck while the activity is started ([AnoPlaylist.stuck]: failed,
+ * or standing still mid-clip), instead of leaving the room frozen.
  */
 @Composable
 fun AnoRoomVideo(director: AnoDirector, setup: RoomVideoSetup?, modifier: Modifier = Modifier, fade: RoomFade? = null) {
-    val pose = director.state.collectAsState().value.current
-    val wall = roomWallColor(pose)
-    BoxWithConstraints(modifier = modifier.background(wall)) {
+    val hasNightClips = remember(director) { director.graph.clipNamed(NIGHT_CLIP.name) != null }
+    val wall = roomWall(night = MaterialTheme.brand.isNight, hasNightClips = hasNightClips)
+    BoxWithConstraints(modifier = modifier.background(wall.color)) {
         val frame = roomVideoFrame(maxWidth.value, maxHeight.value)
         // The wall shows alone for the moment the effects take to load.
         val scenes = setup?.scenes?.collectAsState()?.value
         if (setup != null && scenes != null && scenes !is RoomScenesState.Loading) {
-            RoomPlayer(director = director, setup = setup, scenes = (scenes as? RoomScenesState.Ready)?.scenes, frame = frame)
+            // A stuck player is replaced: a new key, a new player and surface.
+            var generation by remember { mutableIntStateOf(0) }
+            key(generation) {
+                RoomPlayer(
+                    director = director,
+                    setup = setup,
+                    scenes = (scenes as? RoomScenesState.Ready)?.scenes,
+                    frame = frame,
+                    onStuck = { generation++ }
+                )
+            }
         }
-        SeamGradient(frame = frame, wall = wall)
-        if (MaterialTheme.brand.isNight && !pose.isNight) NightDim()
+        SeamGradient(frame = frame, wall = wall.color)
+        if (wall.dimmed) NightDim()
         fade?.let { FadeThroughDark(it) }
     }
 }
@@ -93,7 +122,7 @@ private fun FadeThroughDark(fade: RoomFade) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: RoomScenes?, frame: RoomVideoFrame) {
+private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: RoomScenes?, frame: RoomVideoFrame, onStuck: () -> Unit) {
     val context = LocalContext.current
     val player = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -102,7 +131,9 @@ private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: Roo
             scenes?.let { setVideoEffects(listOf(PhotoCompositeEffect(it.composite), WallFrameEffect(it.wall))) }
         }
     }
-    val playlist = remember(player) { AnoPlaylist(player, director, context.packageName, setup.stage, setup.resolve) }
+    val playlist = remember(player) {
+        AnoPlaylist(player, director, setup.stage, rawClipItems(context.packageName, setup.resolve), setup.shownCut)
+    }
     // Declared before the lifecycle effect, so it is disposed after it: pause, then release.
     DisposableEffect(playlist) {
         playlist.start()
@@ -121,6 +152,14 @@ private fun RoomPlayer(director: AnoDirector, setup: RoomVideoSetup, scenes: Roo
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(director, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { director.runRestTimer() }
+    }
+    // While the activity is started, a player that failed or stands still mid-clip is replaced.
+    val stuck by rememberUpdatedState(onStuck)
+    LaunchedEffect(playlist, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (!playlist.stuck(SystemClock.elapsedRealtime())) delay(PLAYBACK_CHECK_MILLIS)
+            stuck()
+        }
     }
     RoomVideoSurface(player = player, frame = frame)
 }

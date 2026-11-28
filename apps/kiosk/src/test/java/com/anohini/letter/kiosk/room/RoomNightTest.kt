@@ -15,42 +15,58 @@ import org.junit.Test
 /** Longer than any sequence (backgroundScope work runs only as virtual time advances). */
 private const val LONG_ENOUGH = 60_000L
 
+/** The player takes this long to draw a cut's first frame in these tests (it seeks and decodes first). */
+private const val FIRST_FRAME_MILLIS = 100L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomNightTest {
 
     private val director = AnoDirector()
-    private val fade = RoomFade()
     private val state get() = director.state.value
 
-    private fun TestScope.roomNight() = RoomNight(director, fade, backgroundScope)
+    /** The cut the room's video shows, set by the tests about that wait ([showCut]). */
+    private val shown = MutableStateFlow(0)
+
+    /** The room's video shows every cut at once. */
+    private fun TestScope.roomNight() = RoomNight(director, backgroundScope, everyCutShown(director))
+
+    /** The room's video shows a cut when the test says so ([showCut]). */
+    private fun TestScope.roomNightShownByHand(busy: (AnoState) -> Boolean = { false }, busyWaitMillis: Long = NIGHT_BUSY_WAIT_MILLIS) =
+        RoomNight(director, backgroundScope, shown, busy = busy, busyWaitMillis = busyWaitMillis)
+
+    /** The player draws the first frame of the director's last cut. */
+    private fun TestScope.showCut() {
+        shown.value = state.cutId
+        runCurrent()
+    }
 
     @Test
-    fun `night fades through dark to her reading, then she leaves`() = runTest {
+    fun `night cuts straight to her reading, then she leaves`() = runTest {
         val night = roomNight()
         night.night()
         runCurrent()
-        assertTrue(fade.dark.value)
-        assertEquals("ano_idle", state.playing.name)
-        advanceTimeBy(ROOM_FADE_MILLIS + 1)
-        // Cut while dark: resting on her reading by the lamp.
+        // No fade: the cut comes at once, with no time passing.
         assertEquals(NIGHT_CLIP, state.playing)
         assertTrue(state.restingAtStart)
-        advanceTimeBy(ROOM_FADE_SETTLE_MILLIS)
-        assertFalse(fade.dark.value)
-        advanceTimeBy(NIGHT_READING_MILLIS)
+        advanceTimeBy(NIGHT_READING_MILLIS - 1)
+        assertTrue("still reading", state.resting)
+        advanceTimeBy(2)
         assertFalse(state.resting)
         assertEquals(AnoPose.NIGHT_EMPTY, state.target)
         assertEquals(RoomPhase.NIGHT, night.phase.value)
     }
 
     @Test
-    fun `morning fades to the empty room, then she walks in and stretches`() = runTest {
+    fun `morning cuts straight to the empty room, then she walks in and stretches`() = runTest {
         val night = roomNight()
         night.morning()
-        advanceTimeBy(ROOM_FADE_MILLIS + 1)
+        runCurrent()
         assertEquals(MORNING_CLIP, state.playing)
         assertEquals(AnoPose.AWAY, state.current)
-        advanceTimeBy(ROOM_FADE_SETTLE_MILLIS + MORNING_EMPTY_MILLIS)
+        assertTrue(state.restingAtStart)
+        advanceTimeBy(MORNING_EMPTY_MILLIS - 1)
+        assertTrue("the empty room still shows", state.resting)
+        advanceTimeBy(2)
         assertEquals("ano_r09_to_d", state.playing.name)
         assertFalse(state.resting)
         assertEquals(AnoPose.STRETCH, state.target)
@@ -58,23 +74,92 @@ class RoomNightTest {
     }
 
     @Test
-    fun `a new sequence cancels the running one and the fade comes back`() = runTest {
+    fun `what the room shows turns on the first frame of the cut, not at the cut`() = runTest {
+        val night = roomNightShownByHand()
+        night.night()
+        runCurrent()
+        assertEquals(NIGHT_CLIP, state.playing)
+        assertEquals("the day picture is still on screen", RoomPhase.DAY, night.shownPhase.value)
+        advanceTimeBy(FIRST_FRAME_MILLIS)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+        showCut()
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+        advanceTimeBy(LONG_ENOUGH)
+        night.morning()
+        runCurrent()
+        assertEquals(MORNING_CLIP, state.playing)
+        assertEquals(RoomPhase.DAY, night.phase.value)
+        assertEquals("the night picture is still on screen", RoomPhase.NIGHT, night.shownPhase.value)
+        showCut()
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+    }
+
+    @Test
+    fun `without the cut's first frame, what the room shows turns after the timeout`() = runTest {
+        val night = roomNightShownByHand()
+        night.night()
+        advanceTimeBy(CUT_SHOWN_TIMEOUT_MILLIS - 1)
+        assertEquals(NIGHT_CLIP, state.playing)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+        advanceTimeBy(2)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+        advanceTimeBy(LONG_ENOUGH)
+        night.morning()
+        advanceTimeBy(CUT_SHOWN_TIMEOUT_MILLIS - 1)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+        advanceTimeBy(2)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+    }
+
+    @Test
+    fun `she reads by the lamp from the moment the cut is on screen`() = runTest {
+        val night = roomNightShownByHand()
+        night.night()
+        advanceTimeBy(FIRST_FRAME_MILLIS)
+        showCut()
+        advanceTimeBy(NIGHT_READING_MILLIS - 1)
+        assertTrue("still reading", state.resting)
+        advanceTimeBy(2)
+        assertFalse(state.resting)
+        assertEquals(AnoPose.NIGHT_EMPTY, state.target)
+    }
+
+    @Test
+    fun `the phase turns at once, and what the room shows waits for the night's cut to be on screen`() = runTest {
+        val wait = 1_000L
+        val night = roomNightShownByHand(busy = { true }, busyWaitMillis = wait)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+        night.night()
+        runCurrent()
+        assertEquals("nothing new may start", RoomPhase.NIGHT, night.phase.value)
+        assertEquals("the day room still shows", RoomPhase.DAY, night.shownPhase.value)
+        assertEquals("ano_idle", state.playing.name)
+        advanceTimeBy(wait + 1)
+        assertEquals(NIGHT_CLIP, state.playing)
+        assertEquals("cut, but not on screen yet", RoomPhase.DAY, night.shownPhase.value)
+        showCut()
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+    }
+
+    @Test
+    fun `a new sequence cancels the running one`() = runTest {
         val night = roomNight()
         night.night()
-        advanceTimeBy(ROOM_FADE_MILLIS / 2)
+        advanceTimeBy(NIGHT_READING_MILLIS / 2)
         night.morning()
         advanceTimeBy(LONG_ENOUGH)
-        assertFalse(fade.dark.value)
-        // Only the morning ran: she walks in from the empty room (no player here, so the clip keeps "playing").
+        // The night's lamp-off never came: she walks in from the empty room (no player here, so the clip keeps "playing").
         assertEquals(MORNING_CLIP, state.playing)
         assertEquals(AnoPose.STRETCH, state.target)
+        assertEquals(RoomPhase.DAY, night.phase.value)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
     }
 
     @Test
     fun `the morning request does not override something else asked for meanwhile`() = runTest {
         val night = roomNight()
         night.morning()
-        advanceTimeBy(ROOM_FADE_MILLIS + ROOM_FADE_SETTLE_MILLIS + 1)
+        runCurrent()
         director.request(AnoPose.TEA)
         advanceTimeBy(LONG_ENOUGH)
         assertEquals(AnoPose.TEA, state.target)
@@ -87,14 +172,17 @@ class RoomNightTest {
         backgroundScope.launch { night.follow(dark) }
         runCurrent()
         assertEquals(RoomPhase.DAY, night.phase.value)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
         assertEquals("ano_idle", state.playing.name)
         dark.value = true
         runCurrent()
         assertEquals(RoomPhase.NIGHT, night.phase.value)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
         advanceTimeBy(LONG_ENOUGH)
         dark.value = false
         runCurrent()
         assertEquals(RoomPhase.DAY, night.phase.value)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
     }
 
     @Test
@@ -103,6 +191,7 @@ class RoomNightTest {
         backgroundScope.launch { night.follow(MutableStateFlow(true)) }
         runCurrent()
         assertEquals(RoomPhase.NIGHT, night.phase.value)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
     }
 
     @Test
@@ -116,20 +205,34 @@ class RoomNightTest {
         dark.value = false
         advanceTimeBy(LONG_ENOUGH)
         assertEquals(RoomPhase.NIGHT, night.phase.value)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
         assertEquals(NIGHT_CLIP, state.playing)
         assertEquals(AnoPose.NIGHT_EMPTY, state.target)
     }
 
     @Test
-    fun `without the walk-in clip, morning fades straight to her at the desk and she stretches`() = runTest {
+    fun `without the walk-in clip, morning cuts straight to her at the desk and she stretches`() = runTest {
         val withoutAway = AnoDirector(AnoClipGraph.onlyAvailable { it != MORNING_CLIP.name })
-        val night = RoomNight(withoutAway, fade, backgroundScope)
+        val night = RoomNight(withoutAway, backgroundScope, everyCutShown(withoutAway))
         night.morning()
-        advanceTimeBy(ROOM_FADE_MILLIS + 1)
+        runCurrent()
         assertEquals("ano_idle", withoutAway.state.value.playing.name)
         assertTrue(withoutAway.state.value.restingAtStart)
-        advanceTimeBy(ROOM_FADE_SETTLE_MILLIS + MORNING_EMPTY_MILLIS)
+        assertEquals(RoomPhase.DAY, night.shownPhase.value)
+        advanceTimeBy(MORNING_EMPTY_MILLIS + 1)
         assertEquals(AnoPose.STRETCH, withoutAway.state.value.target)
         assertEquals("ano_d_to_r06", withoutAway.state.value.playing.name)
+    }
+
+    @Test
+    fun `without the night clip, the room still turns to night at once`() = runTest {
+        val withoutNight = AnoDirector(AnoClipGraph.onlyAvailable { it != NIGHT_CLIP.name })
+        // Nothing to wait for: no cut, so the room shows the night at once.
+        val night = RoomNight(withoutNight, backgroundScope, shown)
+        night.night()
+        assertEquals(RoomPhase.NIGHT, night.phase.value)
+        assertEquals(RoomPhase.NIGHT, night.shownPhase.value)
+        runCurrent()
+        assertEquals("ano_idle", withoutNight.state.value.playing.name)
     }
 }

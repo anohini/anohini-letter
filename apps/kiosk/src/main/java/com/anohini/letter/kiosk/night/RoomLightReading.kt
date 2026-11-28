@@ -8,7 +8,7 @@ data class RoomLightReading(
     val light: RoomLight? = null
 )
 
-/** "light 37 (bright)", "light 8 (dark)", "light 30 (warming up)", or "light -" without a sample. */
+/** "light 137 (bright)", "light 8 (dark)", "light 30 (warming up)", or "light -" without a sample. */
 fun RoomLightReading.debugText(): String {
     val luma = meanLuma ?: return "light -"
     return "light $luma (${light?.label ?: "warming up"})"

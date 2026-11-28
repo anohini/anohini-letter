@@ -131,8 +131,8 @@ class KioskUiStateTest {
 
     @Test
     fun `debug status shows the room's light`() {
-        val state = KioskUiState().withLight(RoomLightReading(meanLuma = 37, light = RoomLight.BRIGHT))
-        assertEquals("Debug: tap to caption the next frame | light 37 (bright)", state.debugStatus())
+        val state = KioskUiState().withLight(RoomLightReading(meanLuma = 137, light = RoomLight.BRIGHT))
+        assertEquals("Debug: tap to caption the next frame | light 137 (bright)", state.debugStatus())
         assertEquals(
             "Debug: tap to caption the next frame | light 8 (dark)",
             state.withLight(RoomLightReading(meanLuma = 8, light = RoomLight.DARK)).debugStatus()
