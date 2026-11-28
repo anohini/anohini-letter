@@ -1,0 +1,13 @@
+// Shared build settings for the LetterHome app target.
+// Signing (DEVELOPMENT_TEAM) lives in the git-ignored Local.xcconfig;
+// copy Local.xcconfig.example to Local.xcconfig and fill in your team ID.
+// Simulator builds work without it.
+
+#include? "../Local.xcconfig"
+
+// Foundation Models exists from iOS 26 (its LanguageModel API from iOS 27); the app also
+// runs on iOS 18, so the framework must be weak-linked.
+OTHER_LDFLAGS = $(inherited) -weak_framework FoundationModels
+
+// The simulator's sample frame is for Debug builds only.
+EXCLUDED_SOURCE_FILE_NAMES[config=Release] = sample-room.jpg

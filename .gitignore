@@ -10,6 +10,7 @@ captures/
 # Never commit production API keys or secrets.
 # The hackathon debug google-services.json may be committed only if the team agrees.
 google-services.json
+GoogleService-Info.plist
 .kotlin/
 
 # Firebase rules tests (firebase/)
@@ -17,3 +18,11 @@ firebase/node_modules/
 *-debug.log
 firebase/.firebase/
 __pycache__/
+
+# iOS kiosk (apps/ios-kiosk)
+apps/ios-kiosk/DerivedData/
+apps/ios-kiosk/Local.xcconfig
+apps/ios-kiosk/KioskCore/.build/
+apps/ios-kiosk/KioskCore/.swiftpm/
+xcuserdata/
+*.xcuserstate
