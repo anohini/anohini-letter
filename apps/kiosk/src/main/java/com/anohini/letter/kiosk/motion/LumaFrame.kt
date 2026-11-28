@@ -21,6 +21,16 @@ class LumaFrame(
     fun sameSizeAs(other: LumaFrame): Boolean = width == other.width && height == other.height
 }
 
+/**
+ * The frame's mean luma, 0 (black) to 255 (white): how bright the room looks to the camera.
+ * A single number; nothing of the picture is kept.
+ */
+fun LumaFrame.meanLuma(): Float {
+    var sum = 0L
+    for (value in pixels) sum += value.toInt() and 0xFF
+    return sum.toFloat() / pixels.size
+}
+
 /** Sampling step that brings [width] down to roughly [targetWidth]. */
 fun lumaStepFor(width: Int, targetWidth: Int): Int = max(1, width / targetWidth)
 

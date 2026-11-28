@@ -39,6 +39,9 @@ settled; raise a question with the owner before changing any of them.
   `NightConfig` (kiosk `night/NightWindow.kt`) and follows the minute clock.
   Why: the terminal sits in a living room or bedroom; at night it should be
   a calm, dark object, not a bright panel. The family app stays on ivory.
+  *Superseded (2026-11-28) by "Night follows the room's light, not the
+  clock": the night colours stay, but there is no 19:00-06:00 window any
+  more; `NightConfig` and `night/NightWindow.kt` are gone.*
 
 - **Ano, the AI in between** (owner, 2026-11-18). Anohini Letter places an
   AI named **Ano** between the older adult and the family. The camera is
@@ -309,6 +312,20 @@ settled; raise a question with the owner before changing any of them.
   later. Otherwise (nothing saved, the photo deleted, or it cannot be
   decoded), the first photo is hung right after start, as before. Why:
   re-hanging the photo on every launch looked like a glitch.
+- **Night follows the room's light, not the clock** (owner, 2026-11-28;
+  supersedes the clock window of "Kiosk night theme 19:00-06:00 on Deep
+  Indigo"). There is no night time window. Night starts when the camera sees
+  the room go dark (the lights off); while the room is lit, Ano stays in the
+  room, whatever the time; when the room turns light again (morning light,
+  the lights on), she comes back with the morning sequence. The kiosk's night
+  theme follows the room's night. The camera's frames give one number each,
+  their mean luma (0-255); nothing else is used, logged or kept. Start values,
+  to be calibrated on the device (kiosk `night/RoomLight.kt`): dark below 20
+  for 60 s, bright above 40 for 120 s (in between keeps the state), a 10 s
+  warm-up for the first decision after start, and a pause of more than 5 s in
+  the samples restarts a pending change. Without the camera the room stays
+  day. Why: the terminal should go to bed when the room does, not at a fixed
+  hour; while the room is lit and people are up, Ano stays with them.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.

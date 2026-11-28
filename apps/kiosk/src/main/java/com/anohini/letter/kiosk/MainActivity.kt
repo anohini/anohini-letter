@@ -28,6 +28,7 @@ import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.motion.KioskCamera
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.photos.HomePhoto
+import com.anohini.letter.kiosk.room.RoomPhase
 import com.anohini.letter.kiosk.ui.CameraAccess
 import com.anohini.letter.kiosk.ui.DebugScreen
 import com.anohini.letter.kiosk.ui.FaceMenu
@@ -35,7 +36,6 @@ import com.anohini.letter.kiosk.ui.HomeBackground
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
 import com.anohini.letter.kiosk.ui.MenuEntry
-import com.anohini.letter.kiosk.ui.rememberIsNight
 
 /**
  * Home terminal (kiosk).
@@ -68,8 +68,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            // Deep Indigo ground from 19:00 to 06:00 (NightConfig), driven by the minute clock.
-            AnohiniTheme(kiosk = true, night = rememberIsNight()) {
+            // Deep Indigo ground while it is night in Ano's room (the room went dark, or debug "Night now").
+            val roomPhase by viewModel.roomPhase.collectAsState()
+            AnohiniTheme(kiosk = true, night = roomPhase == RoomPhase.NIGHT) {
                 KioskRoute(
                     viewModel = viewModel,
                     hasCameraPermission = ::hasCameraPermission,
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
             onFrame = viewModel::onFrameCaptured,
             onFrameObserved = viewModel.motionActivity::onFrameObserved,
             onMotion = viewModel.motionActivity::onMotion,
+            onLuma = viewModel::onRoomLuma,
             frameRequests = viewModel.frameRequests
         )
         camera.start(owner = this, analyzer = analyzer, onError = viewModel::onCameraError)

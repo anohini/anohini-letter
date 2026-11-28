@@ -28,13 +28,16 @@ private const val SAMPLE_INTERVAL_MILLIS = 250L
  * owns) before any motion or caption logic runs.
  *
  * [onFrameObserved] and [onMotion] report what the camera saw (for the late wake-up
- * rule) without coupling this class to any storage.
+ * rule) without coupling this class to any storage. [onLuma] gets the mean luma (0..255)
+ * of every frame sampled for motion (the room's light, for night and morning): a number
+ * only, never the picture.
  */
 class MotionAnalyzer(
     private val gate: CaptureGate,
     private val onFrame: (Bitmap, CaptureReason) -> Unit,
     private val onFrameObserved: () -> Unit = {},
     private val onMotion: () -> Unit = {},
+    private val onLuma: (Float) -> Unit = {},
     private val frameRequests: FrameRequests<Bitmap>? = null,
     private val detector: MotionDetector = MotionDetector(),
     private val clock: () -> Long = SystemClock::elapsedRealtime
@@ -72,7 +75,9 @@ class MotionAnalyzer(
         lastSampleAtMillis = now
 
         onFrameObserved()
-        val decision = detector.evaluate(state, image.toLumaFrame(), now)
+        val luma = image.toLumaFrame()
+        onLuma(luma.meanLuma())
+        val decision = detector.evaluate(state, luma, now)
         state = decision.state
         if (!decision.motion) return
         onMotion()

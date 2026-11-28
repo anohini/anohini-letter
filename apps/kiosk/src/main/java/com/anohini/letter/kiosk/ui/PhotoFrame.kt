@@ -53,7 +53,7 @@ internal const val NIGHT_PHOTO_DIM_ALPHA = 0.4f
 /**
  * Idle photo frame: the family's photos, newest first, crossfading every 30 seconds.
  * Draws nothing when there are no photos, so the calm ground shows through. At night
- * (see NightConfig) the photos are dimmed under an indigo veil.
+ * (the night theme, while it is night in Ano's room) the photos are dimmed under an indigo veil.
  * A photo shaped like the screen fills it; any other shape (e.g. a landscape photo on
  * a portrait screen, or a portrait photo on a landscape tablet) is shown whole over a
  * blurred copy of itself (see [photoFit]). Turning the device changes the frame size,

@@ -20,7 +20,7 @@ import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
-import com.anohini.letter.kiosk.night.nightWindowFlow
+import com.anohini.letter.kiosk.night.RoomLightMonitor
 import com.anohini.letter.kiosk.room.AnoClipGraph
 import com.anohini.letter.kiosk.room.AnoClipResources
 import com.anohini.letter.kiosk.room.frame.PrefsHungPhotoStore
@@ -91,8 +91,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         },
         frameRequests = frameRequests,
         tierCooldown = tierCooldown,
-        // Night and morning in Ano's room follow the night theme's clock window for now.
-        nightWindow = nightWindowFlow(),
+        // Night and morning in Ano's room, and the night theme, follow the room's light (the camera's mean luma).
+        roomLight = RoomLightMonitor(),
         // Ano's room plays the motion-2 clips that are imported (looked up by name).
         clipGraph = AnoClipGraph.onlyAvailable(clipResources::isAvailable),
         clipResources = clipResources::resolve,

@@ -3,6 +3,8 @@ package com.anohini.letter.kiosk
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.household.HouseholdState
+import com.anohini.letter.kiosk.night.RoomLightReading
+import com.anohini.letter.kiosk.night.debugText
 import com.anohini.letter.kiosk.pipeline.CaptureReason
 import com.anohini.letter.kiosk.pipeline.SendOutcome
 
@@ -27,7 +29,9 @@ data class KioskUiState(
      * Ano's room, the words of the photo on the wall). The family's own words come with
      * their photos ([KioskViewModel.wallWords]).
      */
-    val familyMessage: KioskMessage? = null
+    val familyMessage: KioskMessage? = null,
+    /** Debug line only: the room's light as the camera sees it (a mean number, never a picture). */
+    val light: RoomLightReading = RoomLightReading()
 ) {
     val latest: CaptionEntry?
         get() = captions.firstOrNull()
@@ -56,6 +60,9 @@ fun KioskUiState.withNoteSent(atMillis: Long, source: CaptionSource): KioskUiSta
 fun KioskUiState.withFamilyMessage(message: KioskMessage): KioskUiState =
     copy(familyMessage = message)
 
+fun KioskUiState.withLight(reading: RoomLightReading): KioskUiState =
+    copy(light = reading)
+
 fun KioskUiState.withUploadFailed(message: String): KioskUiState =
     copy(uploadError = message)
 
@@ -65,10 +72,11 @@ fun KioskUiState.withUploadSucceeded(): KioskUiState =
 fun KioskUiState.withSendOutcome(reason: CaptureReason, outcome: SendOutcome): KioskUiState =
     copy(lastSend = "${reason.name}: ${outcome.name} (${if (outcome.send) "sent" else "not sent"})")
 
-/** One line for the debug build: the tap hint or last error, the last send decision, and problems. */
+/** One line for the debug build: the tap hint or last error, the last send decision, the room's light, and problems. */
 fun KioskUiState.debugStatus(): String = listOfNotNull(
     lastError?.let { "last error - $it" } ?: "tap to caption the next frame",
     lastSend?.let { "last $it" },
+    light.debugText(),
     household.lastError?.let { "sync - $it" },
     uploadError?.let { "upload failed - $it" }
 ).joinToString(separator = " | ", prefix = "Debug: ")

@@ -81,39 +81,39 @@ class RoomNightTest {
     }
 
     @Test
-    fun `the window starts the night and ends it in the morning, by its changes only`() = runTest {
+    fun `the dark room starts the night and the light again ends it in the morning, by its changes only`() = runTest {
         val night = roomNight()
-        val window = MutableStateFlow(false)
-        backgroundScope.launch { night.followWindow(window) }
+        val dark = MutableStateFlow(false)
+        backgroundScope.launch { night.follow(dark) }
         runCurrent()
         assertEquals(RoomPhase.DAY, night.phase.value)
         assertEquals("ano_idle", state.playing.name)
-        window.value = true
+        dark.value = true
         runCurrent()
         assertEquals(RoomPhase.NIGHT, night.phase.value)
         advanceTimeBy(LONG_ENOUGH)
-        window.value = false
+        dark.value = false
         runCurrent()
         assertEquals(RoomPhase.DAY, night.phase.value)
     }
 
     @Test
-    fun `a start at night is a change`() = runTest {
+    fun `a start in a dark room is a change`() = runTest {
         val night = roomNight()
-        backgroundScope.launch { night.followWindow(MutableStateFlow(true)) }
+        backgroundScope.launch { night.follow(MutableStateFlow(true)) }
         runCurrent()
         assertEquals(RoomPhase.NIGHT, night.phase.value)
     }
 
     @Test
-    fun `a debug night in daytime stays until the morning`() = runTest {
+    fun `a debug night in a bright room stays until the morning`() = runTest {
         val night = roomNight()
-        val window = MutableStateFlow(false)
-        backgroundScope.launch { night.followWindow(window) }
+        val dark = MutableStateFlow(false)
+        backgroundScope.launch { night.follow(dark) }
         runCurrent()
         night.night()
         advanceTimeBy(LONG_ENOUGH)
-        window.value = false
+        dark.value = false
         advanceTimeBy(LONG_ENOUGH)
         assertEquals(RoomPhase.NIGHT, night.phase.value)
         assertEquals(NIGHT_CLIP, state.playing)

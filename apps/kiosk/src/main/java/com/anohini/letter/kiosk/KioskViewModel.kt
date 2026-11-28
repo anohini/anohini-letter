@@ -12,6 +12,7 @@ import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
+import com.anohini.letter.kiosk.night.RoomLightMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoSource
@@ -47,12 +48,12 @@ import com.anohini.letter.kiosk.pipeline.TierCooldown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.SharingStarted
@@ -97,8 +98,11 @@ class KioskViewModel(
     val frameRequests: FrameRequests<Bitmap> = FrameRequests(),
     /** Shared on-device tier cooldown; cleared when the kiosk returns to the foreground. */
     private val tierCooldown: TierCooldown? = null,
-    /** True while it is night by the clock; drives night and morning in Ano's room. Null: always day. */
-    nightWindow: Flow<Boolean>? = null,
+    /**
+     * The room's light seen by the camera ([onRoomLuma]); night and morning in Ano's room
+     * (and the night theme) follow it. Null: always day.
+     */
+    private val roomLight: RoomLightMonitor? = null,
     /** Ano's clips that are imported (the motion-2 graph limited to them). */
     clipGraph: ClipGraph = AnoClipGraph,
     /** Raw clips by name, for the room video. Null: no room video (tests). */
@@ -166,6 +170,9 @@ class KioskViewModel(
      */
     private val roomNight = RoomNight(ano, roomFade, viewModelScope, busy = { nihiClips?.inProgress(it) == true })
 
+    /** Day or night in Ano's room; the kiosk's night theme follows it (and so debug "Night now"). */
+    val roomPhase: StateFlow<RoomPhase> = roomNight.phase
+
     private val wallFrames = WallFrameRunner(
         director = ano,
         stage = stage,
@@ -210,7 +217,7 @@ class KioskViewModel(
             launchPerHousehold(session) { householdId -> listenToPhotos(householdId) }
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
-        nightWindow?.let { window -> viewModelScope.launch { roomNight.followWindow(window) } }
+        roomLight?.let { light -> followRoomLight(light) }
         if (roomVideo != null) {
             viewModelScope.launch(Dispatchers.IO) {
                 val scenes = loadScenes?.invoke(stage)
@@ -267,7 +274,7 @@ class KioskViewModel(
     private fun wallPrintAspect(): Float =
         (_roomScenes.value as? RoomScenesState.Ready)?.scenes?.printAspect ?: Motion2WallFrame.HOLE_PRINT_ASPECT
 
-    /** Debug only: night in the room now (until "Morning now" or the end of the next night window). */
+    /** Debug only: night in the room now (until "Morning now", or the room turns dark and then bright again). */
     fun nightNow() {
         roomNight.night()
     }
@@ -297,6 +304,20 @@ class KioskViewModel(
 
     fun dismissExtraPairing() {
         household?.dismissExtraPairing()
+    }
+
+    /**
+     * Called on the analysis thread with the mean luma (0..255) of each frame sampled for
+     * motion. Only that number comes here; the frame is not kept.
+     */
+    fun onRoomLuma(meanLuma: Float) {
+        roomLight?.onLuma(meanLuma)
+    }
+
+    /** Dark: night in the room; bright again after a night: morning. The debug line shows the light. */
+    private fun followRoomLight(light: RoomLightMonitor) {
+        viewModelScope.launch { roomNight.follow(light.isDark.filterNotNull()) }
+        viewModelScope.launch { light.reading.collect { reading -> _state.update { it.withLight(reading) } } }
     }
 
     fun onCameraError(error: Exception) {

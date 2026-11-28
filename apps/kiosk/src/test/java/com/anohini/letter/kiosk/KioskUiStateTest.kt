@@ -4,6 +4,8 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.household.HouseholdState
 import com.anohini.letter.kiosk.household.PairingCode
+import com.anohini.letter.kiosk.night.RoomLight
+import com.anohini.letter.kiosk.night.RoomLightReading
 import com.anohini.letter.kiosk.pipeline.CaptureReason
 import com.anohini.letter.kiosk.pipeline.SendOutcome
 import org.junit.Assert.assertEquals
@@ -96,7 +98,7 @@ class KioskUiStateTest {
 
     @Test
     fun `debug status shows the tap hint when all is well`() {
-        assertEquals("Debug: tap to caption the next frame", KioskUiState().debugStatus())
+        assertEquals("Debug: tap to caption the next frame | light -", KioskUiState().debugStatus())
     }
 
     @Test
@@ -107,7 +109,7 @@ class KioskUiStateTest {
             uploadError = "denied"
         )
         assertEquals(
-            "Debug: last error - BUSY | sync - offline | upload failed - denied",
+            "Debug: last error - BUSY | light - | sync - offline | upload failed - denied",
             state.debugStatus()
         )
     }
@@ -124,7 +126,17 @@ class KioskUiStateTest {
     @Test
     fun `debug status shows the last send decision`() {
         val state = KioskUiState().withSendOutcome(CaptureReason.MANUAL, SendOutcome.NEW)
-        assertEquals("Debug: tap to caption the next frame | last MANUAL: NEW (sent)", state.debugStatus())
+        assertEquals("Debug: tap to caption the next frame | last MANUAL: NEW (sent) | light -", state.debugStatus())
+    }
+
+    @Test
+    fun `debug status shows the room's light`() {
+        val state = KioskUiState().withLight(RoomLightReading(meanLuma = 37, light = RoomLight.BRIGHT))
+        assertEquals("Debug: tap to caption the next frame | light 37 (bright)", state.debugStatus())
+        assertEquals(
+            "Debug: tap to caption the next frame | light 8 (dark)",
+            state.withLight(RoomLightReading(meanLuma = 8, light = RoomLight.DARK)).debugStatus()
+        )
     }
 
     @Test

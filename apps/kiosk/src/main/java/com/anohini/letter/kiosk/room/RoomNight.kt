@@ -32,10 +32,11 @@ enum class RoomPhase { DAY, NIGHT }
  * [busy] is true for the director's state, the night's fade waits (the phase is night
  * at once, so nothing new of that kind starts).
  *
- * [followWindow] reacts to changes of the night window only (a start at night is a
- * change), so [night] and [morning] can also be called directly (debug) without the
- * clock undoing them. A new sequence cancels one still running. Call from the main
- * thread ([director] is not thread-safe); sequences run in [scope].
+ * [follow] reacts to changes of the night signal only (the room's light seen by the
+ * camera; a start in a dark room is a change), so [night] and [morning] can also be
+ * called directly (debug) without the signal undoing them. A new sequence cancels one
+ * still running. Call from the main thread ([director] is not thread-safe); sequences
+ * run in [scope].
  */
 class RoomNight(
     private val director: AnoDirector,
@@ -73,9 +74,12 @@ class RoomNight(
         }
     }
 
-    /** Follows the night window ([windowNight]: true while it is night by the clock); runs until cancelled. */
-    suspend fun followWindow(windowNight: Flow<Boolean>) {
-        windowNight.distinctUntilChanged().collect { isNight ->
+    /**
+     * Follows [nightSignal] (true while the room is dark): true starts the night, false after
+     * a night brings the morning. Reacts to its changes only; runs until cancelled.
+     */
+    suspend fun follow(nightSignal: Flow<Boolean>) {
+        nightSignal.distinctUntilChanged().collect { isNight ->
             when {
                 isNight -> night()
                 _phase.value == RoomPhase.NIGHT -> morning()

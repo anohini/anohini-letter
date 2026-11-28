@@ -51,14 +51,16 @@ sit on paper / indigo, not Material's baseline tints).
 
 ## Kiosk night theme
 
-From **19:00 to 06:00** local time the kiosk uses the night roles above:
+While it is night in Ano's room, the kiosk uses the night roles above:
 Deep Indigo ground, Warm Ivory text, Soft Silver secondary text, indigo
 scrims, and family photos dimmed under a Deep Indigo veil at 40%
-(`NIGHT_PHOTO_DIM_ALPHA`). The window is `NightConfig` in
-`apps/kiosk/.../night/NightWindow.kt`; `isNightAt` is a pure, unit-tested
-function (handles the window crossing midnight; start == end turns night off).
-`rememberIsNight()` (in `ui/LiveClock.kt`) follows the minute clock and feeds
-`AnohiniTheme(kiosk = true, night = ...)`. The family app always stays on ivory.
+(`NIGHT_PHOTO_DIM_ALPHA`). Night follows the room's light as the camera sees
+it, not the clock (`docs/decisions.md`, "Night follows the room's light, not
+the clock"; thresholds in `apps/kiosk/.../night/RoomLight.kt`). `MainActivity`
+feeds the room's phase (`KioskViewModel.roomPhase` is `RoomPhase.NIGHT`) to
+`AnohiniTheme(kiosk = true, night = ...)`, so the theme switches when the
+room's night or morning starts, debug "Night now" and "Morning now" included.
+The family app always stays on ivory.
 
 **Room clock at night: silver thread.** Ano's wall turns dark at night, so the
 room clock's embroidered digits are re-dyed from Deep Indigo to **Soft Silver**
