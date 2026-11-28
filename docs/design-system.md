@@ -60,6 +60,15 @@ function (handles the window crossing midnight; start == end turns night off).
 `rememberIsNight()` (in `ui/LiveClock.kt`) follows the minute clock and feeds
 `AnohiniTheme(kiosk = true, night = ...)`. The family app always stays on ivory.
 
+**Room clock at night: silver thread.** Ano's wall turns dark at night, so the
+room clock's embroidered digits are re-dyed from Deep Indigo to **Soft Silver**
+(the moon) while keeping their stitch shading: a `ColorFilter.colorMatrix` on
+each glyph image maps luminance L to `SoftSilver * (0.45 + 0.55 * L / 110)`
+(`threadRecolorMatrix` in `apps/kiosk/.../ui/ClockNightColors.kt`). The date
+under it turns Soft Silver at 85% alpha. Both follow `MaterialTheme.brand.isNight`;
+by day nothing changes. The pairing code (same glyph images, on ivory felt day
+and night) stays Deep Indigo.
+
 ## Typography
 
 - **Jost** (geometric sans, SIL OFL 1.1, from google/fonts) for every

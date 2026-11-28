@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.AlignmentLine
@@ -20,7 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -28,10 +32,17 @@ import java.util.Locale
 /** Short weekday and month, as on the stitched-clock design: "Thu, Nov 20". */
 val ROOM_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
+/** The digits re-dyed in Soft Silver thread at night ([threadRecolorMatrix]); made on first use. */
+private val NIGHT_THREAD_FILTER: ColorFilter by lazy {
+    ColorFilter.colorMatrix(ColorMatrix(threadRecolorMatrix(ROOM_CLOCK_NIGHT_THREAD)))
+}
+
 /**
- * The room's clock at the top-left: HH:mm embroidered in Deep Indigo thread (one image per
- * glyph, fixed advance, [glyphHeight] tall) with the date under it, both left-aligned,
- * and on the date's line the route patch of the last note ([route], [DateWithRoutePatch]),
+ * The room's clock at the top-left: HH:mm embroidered in Deep Indigo thread by day and in
+ * Soft Silver thread at night (the same images re-dyed, stitch shading kept; the date
+ * turns Soft Silver too, [roomDateColor]), one image per glyph, fixed advance,
+ * [glyphHeight] tall, with the date under it, both left-aligned, and on the date's line
+ * the route patch of the last note ([route], [DateWithRoutePatch]),
  * its right edge at the stitched digits' right edge. The stitched digits (not their
  * transparent canvases) line up with the date's left edge and, at [topAlignTo] below the
  * block's top, with the top of the menu button's felt. Refreshed at the top of every
@@ -40,15 +51,22 @@ val ROOM_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM 
 @Composable
 internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, route: NoteRoute, modifier: Modifier = Modifier) {
     val now = rememberCurrentMinute()
+    val night = MaterialTheme.brand.isNight
     val capTop = glyphHeight * GLYPH_CAP_TOP / GLYPH_CANVAS_HEIGHT
     Column(
         // Offsets only shift the drawing; the block's layout size stays the same.
         modifier = modifier.offset(x = -(glyphHeight * GLYPH_LEFT_INSET / GLYPH_CANVAS_HEIGHT), y = topAlignTo - capTop),
         horizontalAlignment = Alignment.Start
     ) {
-        EmbroideredTime(glyphs = clockGlyphs(now.toLocalTime()), text = now.format(CLOCK_FORMAT), glyphHeight = glyphHeight)
+        EmbroideredTime(
+            glyphs = clockGlyphs(now.toLocalTime()),
+            text = now.format(CLOCK_FORMAT),
+            glyphHeight = glyphHeight,
+            threadFilter = if (night) NIGHT_THREAD_FILTER else null
+        )
         DateWithRoutePatch(
             date = now.format(ROOM_DATE_FORMAT),
+            dateColor = roomDateColor(night),
             route = route,
             // The date line sits right under the digits' canvases.
             digits = ClockDigits(end = clockDigitsWidth(glyphHeight.value), bottom = -clockDigitsBottomInset(glyphHeight.value)),
@@ -66,10 +84,16 @@ internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, route: NoteRoute, m
  * first note, so nothing moves when it appears.
  */
 @Composable
-private fun DateWithRoutePatch(date: String, route: NoteRoute, digits: ClockDigits, modifier: Modifier = Modifier) {
+private fun DateWithRoutePatch(
+    date: String,
+    dateColor: Color,
+    route: NoteRoute,
+    digits: ClockDigits,
+    modifier: Modifier = Modifier
+) {
     Layout(
         content = {
-            Text(text = date, style = RoomType.date, color = AnohiniColors.DeepIndigo)
+            Text(text = date, style = RoomType.date, color = dateColor)
             LastNoteRoutePatch(route)
         },
         modifier = modifier
@@ -94,14 +118,16 @@ private fun DateWithRoutePatch(date: String, route: NoteRoute, digits: ClockDigi
     }
 }
 
+/** The stitched HH:mm; [threadFilter] re-dyes the thread (null keeps the images' Deep Indigo). */
 @Composable
-private fun EmbroideredTime(glyphs: List<ClockGlyph>, text: String, glyphHeight: Dp) {
+private fun EmbroideredTime(glyphs: List<ClockGlyph>, text: String, glyphHeight: Dp, threadFilter: ColorFilter?) {
     // Read as one piece of text ("10:42"), not as five images.
     Row(modifier = Modifier.clearAndSetSemantics { contentDescription = "Time $text" }) {
         glyphs.forEach { glyph ->
             Image(
                 bitmap = ImageBitmap.imageResource(glyph.drawable()),
                 contentDescription = null,
+                colorFilter = threadFilter,
                 filterQuality = FilterQuality.Medium,
                 modifier = Modifier.size(width = glyphHeight * glyph.advance / GLYPH_CANVAS_HEIGHT, height = glyphHeight)
             )
