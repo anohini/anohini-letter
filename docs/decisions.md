@@ -302,6 +302,13 @@ settled; raise a question with the owner before changing any of them.
   holds everything else (Ano's motions, settings, debug actions). Nothing under
   the clock (the pairing card, the family's words) may cover the wall frame:
   the block stops 8 dp above it, and both cards are compact enough to fit.
+- **The wall photo survives a restart** (owner, 2026-11-28). The kiosk
+  remembers on the device which photo hangs (its id only). After a restart,
+  if the family still has that photo, it is on the wall from the start (it
+  fades in; Ano does not carry it in), and the next swap is 5-10 minutes
+  later. Otherwise (nothing saved, the photo deleted, or it cannot be
+  decoded), the first photo is hung right after start, as before. Why:
+  re-hanging the photo on every launch looked like a glitch.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.

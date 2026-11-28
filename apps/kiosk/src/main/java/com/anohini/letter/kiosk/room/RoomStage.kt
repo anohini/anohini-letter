@@ -88,6 +88,20 @@ class RoomStage(val wallClips: WallFrameClips?) : RoomFrames {
     }
 
     /**
+     * [photo] goes on the wall now, as if it had hung there all along (restored after a
+     * restart): hung, and drawn by the effects from the next video frame on, over the clip
+     * playing and those after it. Its decoded picture must already be in [photos], which
+     * keeps it. Only on an empty wall: never replaces a frame that hangs or that she
+     * carries. Call while the frame is not in the video (behind a fade).
+     */
+    fun restoreHung(photo: String) {
+        if (_wallFrame.value != WallFrame()) return
+        _wallFrame.value = WallFrame(hung = photo)
+        frameAtClipStart = frameAtClipStart.copy(hung = photo)
+        updateSequence { it.copy(frameAtStart = it.frameAtStart.copy(hung = photo), withdrawn = it.withdrawn - photo) }
+    }
+
+    /**
      * The hung photo comes off the wall now (it was withdrawn): no longer drawn by the
      * effects from the next video frame on, and no longer kept decoded. Call while the
      * frame is not in the video (behind a fade).

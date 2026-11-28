@@ -58,12 +58,17 @@ only while a photo hangs) takes its place. `r11` (pointing at the photo stand)
 is dropped with the stand. `r13` (holding up the sealed envelope) is dropped
 too: Ano posting the letter into the mailbox (`r04-post-to-D`) replaces it.
 
-The wall photo has its own schedule, not the ambient one: the first photo is
-hung right after the kiosk starts (as soon as Ano rests at the desk), then the
-next one every 5 to 10 minutes (only with two photos or more). It never happens
-in the night window, never while a note is being written or the letter goes
-out, and waits until Ano rests at the desk. A note written while she carries
-the frame is not lost: the writing and the letter follow once the frame hangs.
+The wall photo has its own schedule, not the ambient one. The photo that hangs
+is remembered on the device: after a restart, the same photo is on the wall
+from the start (it fades in; she does not carry it in) if the family still has
+it, and the next swap is 5 to 10 minutes later. Otherwise the first photo is
+hung right after the kiosk starts (as soon as Ano rests at the desk), as before.
+A restart while she is changing the frame starts with an empty wall and that
+first hang. Then the next one comes every 5 to 10 minutes (only with two photos
+or more). A hang or swap never happens in the night window, never while a note
+is being written or the letter goes out, and waits until Ano rests at the desk.
+A note written while she carries the frame is not lost: the writing and the
+letter follow once the frame hangs.
 A photo the family deletes comes off the wall at once, behind a fade, as soon
 as the frame is not in the video; the next photo, if any, is hung after that.
 

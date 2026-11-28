@@ -4,6 +4,7 @@ import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.SAMPLE_FAMILY_MESSAGE
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.RoomPhase
+import com.anohini.letter.kiosk.room.RoomStage
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryIn
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.carryOut
 import com.anohini.letter.kiosk.room.frame.WallFrameFixtures.clips
@@ -55,6 +56,14 @@ class WallWordsTest {
         assertNull(words(carriedOut))
         assertNull(words(holdingUp))
         assertEquals(mika, words(holdingUp.onClipFinished(hang, clips)))
+    }
+
+    @Test
+    fun `a photo restored after a restart shows its words like any hung photo`() {
+        val stage = RoomStage(clips)
+        stage.restoreHung("p1")
+        assertEquals(haruto, words(stage.wallFrame.value))
+        assertNull("not at night", words(stage.wallFrame.value, RoomPhase.NIGHT))
     }
 
     @Test

@@ -30,6 +30,7 @@ import com.anohini.letter.kiosk.room.RoomStage
 import com.anohini.letter.kiosk.room.RoomVideoSetup
 import com.anohini.letter.kiosk.room.composite.Motion2WallFrame
 import com.anohini.letter.kiosk.room.composite.matForWall
+import com.anohini.letter.kiosk.room.frame.HungPhotoStore
 import com.anohini.letter.kiosk.room.frame.WallFrameClips
 import com.anohini.letter.kiosk.room.frame.WallFrameRunner
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
@@ -106,6 +107,8 @@ class KioskViewModel(
     loadScenes: (suspend (RoomStage) -> RoomScenes?)? = null,
     /** Debug builds: placeholder pictures hung in the room instead of the family's photos (never a real photo in tests). */
     wallPictures: List<Pair<String, Bitmap>>? = null,
+    /** Remembers the photo on the wall across restarts. Null: not remembered (every start hangs the first photo). */
+    hungPhotoStore: HungPhotoStore? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -113,9 +116,13 @@ class KioskViewModel(
     private val _state = MutableStateFlow(KioskUiState())
     val state: StateFlow<KioskUiState> = _state.asStateFlow()
 
-    /** Family photos for the idle photo frame, newest first. Never camera frames. */
-    private val _photos = MutableStateFlow<List<HomePhoto>>(emptyList())
-    val photos: StateFlow<List<HomePhoto>> = _photos.asStateFlow()
+    /**
+     * Family photos for the idle photo frame, newest first. Never camera frames. Null until
+     * the first snapshot of the household's photos (from Firestore's cache or the server).
+     */
+    private val _photos = MutableStateFlow<List<HomePhoto>?>(null)
+    val photos: StateFlow<List<HomePhoto>> =
+        _photos.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The room's state shared with the video's GL effects: the wall frame, the clips playing, decoded photos. */
     private val stage = RoomStage(WallFrameClips.motion2(clipGraph))
@@ -133,11 +140,15 @@ class KioskViewModel(
     /** Debug builds: whether the wall shows the family's photos instead of the placeholders. */
     val wallUsesRealPhotos: StateFlow<Boolean> = _wallUsesRealPhotos.asStateFlow()
 
-    /** The pictures for the wall: the family's photos, or (debug) the placeholders; ids, newest first. */
-    private val wallPhotoIds: StateFlow<List<String>> =
+    /**
+     * The pictures for the wall: the family's photos, or (debug) the placeholders; ids, newest
+     * first. Null while the family's photos have not loaded yet; the placeholders are there
+     * at once. One source ([_photos]), so "loaded" and the ids always change together.
+     */
+    private val wallPhotoIds: StateFlow<List<String>?> =
         combine(_photos, _wallUsesRealPhotos) { photos, real ->
-            if (real || wallPictures == null) photos.map(HomePhoto::id) else wallPictures.map { it.first }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, wallPictures?.map { it.first } ?: emptyList())
+            if (real || wallPictures == null) photos?.map(HomePhoto::id) else wallPictures.map { it.first }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, wallPictures?.map { it.first })
 
 
     /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
@@ -161,7 +172,8 @@ class KioskViewModel(
         photoIds = wallPhotoIds,
         prepare = { id -> prepareWallPicture(id, wallPictures) },
         allowed = { mayStartFramePlan(it, night = roomNight.phase.value == RoomPhase.NIGHT, writing = autoWriting.active) },
-        fade = roomFade
+        fade = roomFade,
+        store = hungPhotoStore
     )
 
     /**
@@ -176,7 +188,8 @@ class KioskViewModel(
         _photos,
         _state.map { it.familyMessage }.distinctUntilChanged()
     ) { frame, phase, ids, photos, sample ->
-        wallWordsFor(frame, phase, ids, wallNotes(photos, ids, sample))
+        val wallIds = ids.orEmpty()
+        wallWordsFor(frame, phase, wallIds, wallNotes(photos.orEmpty(), wallIds, sample))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Nihi, the postal cat, collects the letters Ano posts; null without his clips. Main thread. */
@@ -246,7 +259,7 @@ class KioskViewModel(
 
     private suspend fun decodeWallPicture(id: String, pictures: List<Pair<String, Bitmap>>?): Bitmap? {
         pictures?.firstOrNull { it.first == id }?.let { return it.second }
-        val photo = _photos.value.firstOrNull { it.id == id } ?: return null
+        val photo = _photos.value?.firstOrNull { it.id == id } ?: return null
         return withContext(Dispatchers.Default) { decodeSampled(photo.jpeg, WALL_PHOTO_DECODE_PX, WALL_PHOTO_DECODE_PX) }
     }
 

@@ -105,6 +105,22 @@ class WallFrameScheduleTest {
     }
 
     @Test
+    fun `with a first wait, nothing starts before it has passed`() = runTest {
+        val director = AnoDirector(WallFrameFixtures.graph)
+        val started = mutableListOf<FramePlan>()
+        backgroundScope.launch {
+            runWallFrameSchedule(director.state, MutableStateFlow(listOf("a", "b")), MutableStateFlow(WallFrame(hung = "a")), clips,
+                allowed = { mayStartFramePlan(it, false, false) }, start = { started += it; true },
+                nextInterval = { 300_000L }, initialWaitMillis = 420_000L)
+        }
+        runCurrent()
+        advanceTimeBy(419_000)
+        assertTrue("a swap is due, but the first wait has not passed", started.isEmpty())
+        advanceTimeBy(2_000)
+        assertEquals(listOf("b"), started.map { it.incoming })
+    }
+
+    @Test
     fun `the schedule waits while she is busy`() = runTest {
         val director = AnoDirector(WallFrameFixtures.graph)
         director.request(AnoPose.TEA)

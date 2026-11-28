@@ -23,6 +23,7 @@ import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.night.nightWindowFlow
 import com.anohini.letter.kiosk.room.AnoClipGraph
 import com.anohini.letter.kiosk.room.AnoClipResources
+import com.anohini.letter.kiosk.room.frame.PrefsHungPhotoStore
 import com.anohini.letter.kiosk.room.loadRoomScenes
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
@@ -96,7 +97,9 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         clipGraph = AnoClipGraph.onlyAvailable(clipResources::isAvailable),
         clipResources = clipResources::resolve,
         loadScenes = { stage -> loadRoomScenes(appContext, stage) },
-        wallPictures = debugWallPictures()
+        wallPictures = debugWallPictures(),
+        // The photo on the wall survives a restart (only its id is kept on the device).
+        hungPhotoStore = PrefsHungPhotoStore(appContext)
     )
 }
 

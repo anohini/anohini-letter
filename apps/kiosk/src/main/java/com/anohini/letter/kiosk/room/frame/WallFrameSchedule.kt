@@ -56,11 +56,13 @@ fun mayStartFramePlan(state: AnoState, night: Boolean, writing: Boolean): Boolea
 
 /**
  * Runs the wall frame until cancelled: the first plan as soon as one is due and allowed
- * (the first hang after start), then each next one at least [nextInterval] after the
- * one before started. [allowed] says whether a plan may start in a director state
- * ([mayStartFramePlan] with the current night and writing state); [start] carries it out
- * (decodes the incoming photo, records it and asks the director for the plan) and says
- * whether it did; if not, it is tried again after [FRAME_PLAN_RETRY_MILLIS].
+ * once [initialWaitMillis] has passed (0: at once, the first hang after start; after a
+ * photo was restored on the wall, a swap interval), then each next one at least
+ * [nextInterval] after the one before started. [allowed] says whether a plan may start in
+ * a director state ([mayStartFramePlan] with the current night and writing state);
+ * [start] carries it out (decodes the incoming photo, records it and asks the director
+ * for the plan) and says whether it did; if not, it is tried again after
+ * [FRAME_PLAN_RETRY_MILLIS].
  */
 suspend fun runWallFrameSchedule(
     states: Flow<AnoState>,
@@ -69,9 +71,10 @@ suspend fun runWallFrameSchedule(
     clips: WallFrameClips,
     allowed: (AnoState) -> Boolean,
     start: suspend (FramePlan) -> Boolean,
-    nextInterval: () -> Long = { frameSwapIntervalMillis() }
+    nextInterval: () -> Long = { frameSwapIntervalMillis() },
+    initialWaitMillis: Long = 0L
 ) {
-    var waitMillis = 0L
+    var waitMillis = initialWaitMillis
     while (true) {
         if (waitMillis > 0) delay(waitMillis)
         val plan = combine(states, photoIds, frame) { state, ids, wall ->
