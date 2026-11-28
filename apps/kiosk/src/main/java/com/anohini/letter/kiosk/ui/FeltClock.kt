@@ -109,7 +109,8 @@ private fun EmbroideredTime(glyphs: List<ClockGlyph>, text: String, glyphHeight:
     }
 }
 
-private fun ClockGlyph.drawable(): Int =
+/** The glyph's embroidered image (the room clock and the pairing code, [EmbroideredCode]). */
+internal fun ClockGlyph.drawable(): Int =
     when (this) {
         ClockGlyph.D0 -> R.drawable.felt_digit_0
         ClockGlyph.D1 -> R.drawable.felt_digit_1

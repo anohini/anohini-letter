@@ -13,8 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,30 +20,30 @@ import com.anohini.letter.kiosk.household.PairingCode
 
 private val PAIRING_CORNER = 24.dp
 private val PAIRING_ELEVATION = 8.dp
-
-/** The Done pill is narrowed so the code and the hint keep their room in the one row. */
-private val PAIRING_DONE_PADDING_HORIZONTAL = 12.dp
+private val PAIRING_DONE_GAP = PAIRING_DONE_GAP_DP.dp
 
 /** The hint, one short sentence per line. */
 const val PAIRING_HINT = "Enter it in the family app.\nNew code every 10 minutes."
 
-/** Beside the Done pill a phone-wide row has room for the first sentence only (on two lines). */
+/** Above the small Done pill the hint is the first sentence only, on one line. */
 const val PAIRING_HINT_SHORT = "Enter it in the family app."
 
 /**
  * The pairing prompt in the room, cut from the same stitched felt as the words card and
- * compact, so it fits between the clock and the wall frame: one row with the code in
- * large Deep Indigo digits at the start (a new code cross-fades in, the card keeps its
- * size), the hint at the end in at most [PAIRING_HINT_LINES] small lines, and Done as a
- * felt pill when [onDone] is set ("Pair another phone"). The small title shows above the
- * row only when the card still fits with it ([pairingTitleFits]). It scrolls inside itself
- * only on a wall far shorter than a phone's.
+ * compact, so it fits between the clock and the wall frame: one row with the hint at the
+ * end in its own width, in at most [PAIRING_HINT_LINES] small lines, and the code at the
+ * start in the room clock's embroidered digits ([EmbroideredCode]), as large as the rest
+ * of the row allows, up to [PAIRING_CODE_MAX_GLYPH_HEIGHT_DP] canvases (a new code
+ * cross-fades in, the card keeps its size). When [onDone] is set ("Pair another phone")
+ * the hint is the short sentence and Done is a small felt pill under it, at the end. The
+ * small title shows above the row only when the card still fits with it
+ * ([pairingTitleFits]). It scrolls inside itself only on a wall far shorter than a phone's.
  */
 @Composable
 internal fun RoomPairingCard(code: PairingCode, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null) {
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier = modifier) {
-        val withTitle = pairingTitleFits(maxHeight.value, fontScale)
+        val withTitle = pairingTitleFits(maxHeight.value, withDone = onDone != null, fontScale = fontScale)
         FeltPatch(
             felt = Felt.IVORY,
             shape = FeltShape(PAIRING_CORNER),
@@ -75,24 +73,24 @@ private fun PairingRow(code: PairingCode, onDone: (() -> Unit)?) {
         horizontalArrangement = Arrangement.spacedBy(PAIRING_ROW_GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FadingText(targetState = code.displayText) { text ->
-            Text(
-                text = text,
-                style = RoomType.pairingCode,
-                color = FeltInk,
-                maxLines = 1,
-                modifier = Modifier.semantics { contentDescription = "Pairing code ${text.filter { it.isDigit() }.toList().joinToString(" ")}" }
-            )
+        // Unweighted, the hint is measured first at its own width; the code takes the rest.
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val glyphHeight = codeGlyphHeight(code.displayText, maxWidth.value, PAIRING_CODE_MAX_GLYPH_HEIGHT_DP).dp
+            FadingText(targetState = code.displayText) { text -> EmbroideredCode(code = text, glyphHeight = glyphHeight) }
         }
-        Text(
-            text = if (onDone == null) PAIRING_HINT else PAIRING_HINT_SHORT,
-            style = RoomType.pairingHint,
-            color = FeltInkMuted,
-            textAlign = TextAlign.End,
-            maxLines = PAIRING_HINT_LINES,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        onDone?.let { FeltPillButton(label = "Done", onClick = it, horizontalPadding = PAIRING_DONE_PADDING_HORIZONTAL) }
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(PAIRING_DONE_GAP)
+        ) {
+            Text(
+                text = if (onDone == null) PAIRING_HINT else PAIRING_HINT_SHORT,
+                style = RoomType.pairingHint,
+                color = FeltInkMuted,
+                textAlign = TextAlign.End,
+                maxLines = PAIRING_HINT_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+            onDone?.let { FeltPillButton(label = "Done", onClick = it, small = true) }
+        }
     }
 }

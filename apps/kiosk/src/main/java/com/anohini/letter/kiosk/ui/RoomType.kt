@@ -5,7 +5,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.anohini.letter.kiosk.R
 
@@ -56,8 +55,11 @@ internal object RoomType {
     /** Pose pills in the menu. */
     val menuItem = roomStyle(20.sp, 24.sp, weight = FontWeight.Bold)
 
-    /** Settings pills, dialog buttons and the pairing card's Done. */
+    /** Settings pills and dialog buttons. */
     val menuSetting = roomStyle(MENU_SETTING_SP.sp, MENU_SETTING_LINE_SP.sp, weight = FontWeight.Bold)
+
+    /** A small felt pill's words (the pairing card's Done): label-sized, as bold as [menuSetting]. */
+    val smallPill = roomStyle(ROOM_LABEL_SP.sp, ROOM_LABEL_LINE_SP.sp, weight = FontWeight.Bold)
 
     /** Second lines in the menu ("Plays once"), the debug line. */
     val menuSmall = roomStyle(13.sp, 16.sp)
@@ -67,7 +69,4 @@ internal object RoomType {
 
     /** Dialog and pairing card body text. */
     val body = roomStyle(17.sp, 24.sp)
-
-    /** The pairing code, large enough to copy from across the room, on one row with its hint. */
-    val pairingCode = roomStyle(PAIRING_CODE_SP.sp, PAIRING_CODE_LINE_SP.sp, weight = FontWeight.Bold, spacing = 0.08.em)
 }

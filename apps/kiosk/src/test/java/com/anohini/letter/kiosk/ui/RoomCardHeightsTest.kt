@@ -31,18 +31,70 @@ class RoomCardHeightsTest {
     }
 
     @Test
-    fun `the compact pairing card fits the Pixel with room to spare, without its title`() {
-        assertEquals(76.1f, pairingCardHeight(withTitle = false), delta)
-        assertTrue(pairingCardHeight(withTitle = false) <= 96f)
-        assertTrue(pairingCardHeight(withTitle = false) + 20f <= pixelCardSpace)
-        assertEquals(100.4f, pairingCardHeight(withTitle = true), delta)
-        assertFalse(pairingTitleFits(pixelCardSpace))
+    fun `the small felt pill is 32 dp to the eye, a little more for its words`() {
+        // 14 sp words (20.3 dp) padded 6 dp above and below.
+        assertEquals(32.3f, smallFeltPillHeight(), delta)
+        assertTrue(smallFeltPillHeight() >= FELT_PILL_SMALL_MIN_HEIGHT_DP)
+        assertTrue(smallFeltPillHeight() < FELT_PILL_MIN_HEIGHT_DP)
+    }
+
+    @Test
+    fun `the code counts at its largest, its stitched digits only`() {
+        // 48 dp canvases: 48 x 392 / 480 dp.
+        assertEquals(39.2f, codeHeight(PAIRING_CODE_MAX_GLYPH_HEIGHT_DP), delta)
+        // An image: smaller text leaves the code (and so the card without Done) as it is.
+        assertEquals(pairingCardHeight(withTitle = false, withDone = false), pairingCardHeight(withTitle = false, withDone = false, fontScale = 0.85f), delta)
+    }
+
+    @Test
+    fun `without Done the pairing card is the code row and its padding`() {
+        // 16 dp above and below the code (39.2 dp); the two-line hint (33.4 dp) is shorter.
+        assertEquals(32f + 39.2f, pairingCardHeight(withTitle = false, withDone = false), delta)
+        assertEquals(95.5f, pairingCardHeight(withTitle = true, withDone = false), delta)
+    }
+
+    @Test
+    fun `with Done the one-line hint and the small pill under it set the height`() {
+        // Hint 17.4 dp + 6 dp gap + pill 32.3 dp = 55.6 dp, taller than the code.
+        assertEquals(55.6f, roomTextHeight(PAIRING_HINT_SP, PAIRING_HINT_LINE_SP, 1) + PAIRING_DONE_GAP_DP + smallFeltPillHeight(), delta)
+        assertEquals(32f + 55.6f, pairingCardHeight(withTitle = false, withDone = true), delta)
+        assertEquals(111.9f, pairingCardHeight(withTitle = true, withDone = true), delta)
+    }
+
+    @Test
+    fun `on a 411 dp phone the code takes what the hint leaves of the row`() {
+        // 411.4 dp (Pixel 10 Pro, the emulator) less 24 dp of room padding and 16 dp of card padding at each side, less the gap.
+        val row = 411.4f - 2 * 24f - 2 * PAIRING_PADDING_HORIZONTAL_DP - PAIRING_ROW_GAP_DP
+        // The hints' widest lines at 12 sp, measured on the emulator.
+        val withDone = codeGlyphHeight("817 962", row - 134.9f, PAIRING_CODE_MAX_GLYPH_HEIGHT_DP)
+        val withoutDone = codeGlyphHeight("817 962", row - 146.0f, PAIRING_CODE_MAX_GLYPH_HEIGHT_DP)
+        assertEquals(43.9f, withDone, delta)
+        assertEquals(41.3f, withoutDone, delta)
+        assertTrue(codeHeight(withDone) < codeHeight(PAIRING_CODE_MAX_GLYPH_HEIGHT_DP))
+    }
+
+    @Test
+    fun `both pairing cards fit the Pixel, only the shorter one with its title`() {
+        listOf(false, true).forEach { withDone ->
+            assertTrue(pairingCardHeight(withTitle = false, withDone = withDone) + 10f <= pixelCardSpace)
+        }
+        assertTrue(pairingTitleFits(pixelCardSpace, withDone = false))
+        assertFalse(pairingTitleFits(pixelCardSpace, withDone = true))
     }
 
     @Test
     fun `on a taller wall the pairing card keeps its small title`() {
-        assertTrue(pairingTitleFits(120f))
-        assertTrue(pairingTitleFits(Float.POSITIVE_INFINITY))
+        listOf(false, true).forEach { withDone ->
+            assertTrue(pairingTitleFits(120f, withDone = withDone))
+            assertTrue(pairingTitleFits(Float.POSITIVE_INFINITY, withDone = withDone))
+        }
+    }
+
+    @Test
+    fun `larger text makes the pairing card taller`() {
+        listOf(false, true).forEach { withDone ->
+            assertTrue(pairingCardHeight(withTitle = false, withDone = withDone, fontScale = 1.3f) > pairingCardHeight(withTitle = false, withDone = withDone))
+        }
     }
 
     @Test

@@ -13,8 +13,6 @@ const val ROOM_LABEL_SP = 14f
 const val ROOM_LABEL_LINE_SP = 24f
 const val WORDS_BODY_SP = 17f
 const val WORDS_BODY_LINE_SP = 22f
-const val PAIRING_CODE_SP = 36f
-const val PAIRING_CODE_LINE_SP = 44f
 const val PAIRING_HINT_SP = 12f
 const val PAIRING_HINT_LINE_SP = 16f
 const val MENU_SETTING_SP = 17f
@@ -31,11 +29,21 @@ const val WORDS_LINE_GAP_DP = 2f
 /** The words take at most this many lines (fewer when the wall is short); longer ones end in an ellipsis. */
 const val WORDS_BODY_MAX_LINES = 2
 
-/** The compact pairing card (dp): one row of the code, the hint and the Done pill. */
+/** The compact pairing card (dp): one row of the code and, at the end, the hint with the small Done pill under it. */
 const val PAIRING_PADDING_HORIZONTAL_DP = 16f
-const val PAIRING_PADDING_VERTICAL_DP = 12f
+const val PAIRING_PADDING_VERTICAL_DP = 16f
 const val PAIRING_ROW_GAP_DP = 12f
 const val PAIRING_TITLE_GAP_DP = 4f
+
+/**
+ * The pairing code's embroidered digits ([EmbroideredCode]) are drawn on glyph canvases at
+ * most this tall (dp): the stitched digits are then about 38 dp, 1.5 times the earlier 36 sp
+ * text digits. On a phone the row usually leaves less, and the code takes what is left.
+ */
+const val PAIRING_CODE_MAX_GLYPH_HEIGHT_DP = 48f
+
+/** Between the pairing hint and the small Done pill under it (dp). */
+const val PAIRING_DONE_GAP_DP = 6f
 
 /** The pairing hint takes at most this many small lines. */
 const val PAIRING_HINT_LINES = 2
@@ -43,6 +51,16 @@ const val PAIRING_HINT_LINES = 2
 /** A felt pill is at least the 48 dp touch target, its words padded by 8 dp above and below. */
 const val FELT_PILL_MIN_HEIGHT_DP = 48f
 const val FELT_PILL_PADDING_VERTICAL_DP = 8f
+
+/**
+ * A small felt pill (the pairing card's Done, dp): at least 32 dp to the eye, its words
+ * ([ROOM_LABEL_SP] on [ROOM_LABEL_LINE_SP]) padded 6 dp above and below and 16 dp at the
+ * sides. Its touch target is still 48 dp tall: Compose widens a smaller clickable's hit
+ * area without changing its layout.
+ */
+const val FELT_PILL_SMALL_MIN_HEIGHT_DP = 32f
+const val FELT_PILL_SMALL_PADDING_VERTICAL_DP = 6f
+const val FELT_PILL_SMALL_PADDING_HORIZONTAL_DP = 16f
 
 /** Height (dp) of [lines] lines of room text in [fontSize] sp on [lineHeight] sp lines, at [fontScale]. */
 fun roomTextHeight(fontSize: Float, lineHeight: Float, lines: Int, fontScale: Float = 1f): Float =
@@ -59,14 +77,31 @@ fun wordsCardHeight(bodyLines: Int, fontScale: Float = 1f): Float =
 fun wordsBodyLines(maxHeight: Float, fontScale: Float = 1f): Int =
     (WORDS_BODY_MAX_LINES downTo 1).firstOrNull { wordsCardHeight(it, fontScale) <= maxHeight } ?: 1
 
-/** Height (dp) of the compact pairing card, with its small title above the row or without. */
-fun pairingCardHeight(withTitle: Boolean, fontScale: Float = 1f): Float {
-    val code = roomTextHeight(PAIRING_CODE_SP, PAIRING_CODE_LINE_SP, 1, fontScale)
-    val hint = roomTextHeight(PAIRING_HINT_SP, PAIRING_HINT_LINE_SP, PAIRING_HINT_LINES, fontScale)
-    val pill = maxOf(FELT_PILL_MIN_HEIGHT_DP, roomTextHeight(MENU_SETTING_SP, MENU_SETTING_LINE_SP, 1, fontScale) + 2 * FELT_PILL_PADDING_VERTICAL_DP)
+/** Height (dp) of a small felt pill with one line of words. */
+fun smallFeltPillHeight(fontScale: Float = 1f): Float =
+    maxOf(FELT_PILL_SMALL_MIN_HEIGHT_DP, roomTextHeight(ROOM_LABEL_SP, ROOM_LABEL_LINE_SP, 1, fontScale) + 2 * FELT_PILL_SMALL_PADDING_VERTICAL_DP)
+
+/**
+ * Height (dp) of the compact pairing card, with its small title above the row or without.
+ * Without Done the row is the code beside the hint in [PAIRING_HINT_LINES] lines; with
+ * Done ([withDone]) the hint is the short sentence on one line with the small Done pill
+ * under it. The hint keeps its own width and the code takes the rest of the row.
+ *
+ * The code counts at its largest, [codeHeight] of [PAIRING_CODE_MAX_GLYPH_HEIGHT_DP]
+ * (39.2 dp): its box is the stitched digits themselves. It is an image, so it does not
+ * grow with the font scale; on a narrow row it is smaller.
+ */
+fun pairingCardHeight(withTitle: Boolean, withDone: Boolean, fontScale: Float = 1f): Float {
+    val code = codeHeight(PAIRING_CODE_MAX_GLYPH_HEIGHT_DP)
+    val end = if (withDone) {
+        roomTextHeight(PAIRING_HINT_SP, PAIRING_HINT_LINE_SP, 1, fontScale) + PAIRING_DONE_GAP_DP + smallFeltPillHeight(fontScale)
+    } else {
+        roomTextHeight(PAIRING_HINT_SP, PAIRING_HINT_LINE_SP, PAIRING_HINT_LINES, fontScale)
+    }
     val title = if (withTitle) roomTextHeight(ROOM_LABEL_SP, ROOM_LABEL_LINE_SP, 1, fontScale) + PAIRING_TITLE_GAP_DP else 0f
-    return 2 * PAIRING_PADDING_VERTICAL_DP + title + maxOf(code, hint, pill)
+    return 2 * PAIRING_PADDING_VERTICAL_DP + title + maxOf(code, end)
 }
 
 /** The pairing card's small title shows only when the card still fits [maxHeight] (dp) with it. */
-fun pairingTitleFits(maxHeight: Float, fontScale: Float = 1f): Boolean = pairingCardHeight(withTitle = true, fontScale) <= maxHeight
+fun pairingTitleFits(maxHeight: Float, withDone: Boolean, fontScale: Float = 1f): Boolean =
+    pairingCardHeight(withTitle = true, withDone = withDone, fontScale = fontScale) <= maxHeight

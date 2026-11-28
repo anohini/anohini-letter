@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,10 +37,21 @@ private val FELT_PILL_ELEVATION = 2.dp
 private val FELT_PILL_PADDING_HORIZONTAL = 24.dp
 private val FELT_PILL_PADDING_VERTICAL = FELT_PILL_PADDING_VERTICAL_DP.dp
 
+/** The small pill's size (see [FELT_PILL_SMALL_MIN_HEIGHT_DP]). */
+private val FELT_PILL_SMALL_MIN_HEIGHT = FELT_PILL_SMALL_MIN_HEIGHT_DP.dp
+private val FELT_PILL_SMALL_PADDING_HORIZONTAL = FELT_PILL_SMALL_PADDING_HORIZONTAL_DP.dp
+private val FELT_PILL_SMALL_PADDING_VERTICAL = FELT_PILL_SMALL_PADDING_VERTICAL_DP.dp
+
+/** One pill size: its visual minimum height (the corner radius is half of it), padding and type. */
+private data class FeltPillSize(val minHeight: Dp, val paddingHorizontal: Dp, val paddingVertical: Dp, val style: TextStyle)
+
+private val REGULAR_PILL = FeltPillSize(FELT_PILL_MIN_HEIGHT, FELT_PILL_PADDING_HORIZONTAL, FELT_PILL_PADDING_VERTICAL, RoomType.menuSetting)
+private val SMALL_PILL = FeltPillSize(FELT_PILL_SMALL_MIN_HEIGHT, FELT_PILL_SMALL_PADDING_HORIZONTAL, FELT_PILL_SMALL_PADDING_VERTICAL, RoomType.smallPill)
+
 /**
  * A felt pill button. [emphasized] is the Deep Indigo felt with ivory text (a dialog's
- * main action); otherwise the lighter ivory felt with Deep Indigo text. [horizontalPadding]
- * narrows it where a row is tight (the compact pairing card's Done).
+ * main action); otherwise the lighter ivory felt with Deep Indigo text. [small] is the
+ * 32 dp pill with label-sized words (the compact pairing card's Done, under its hint).
  */
 @Composable
 internal fun FeltPillButton(
@@ -48,24 +60,28 @@ internal fun FeltPillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     emphasized: Boolean = false,
-    horizontalPadding: Dp = FELT_PILL_PADDING_HORIZONTAL
+    small: Boolean = false
 ) {
+    val size = if (small) SMALL_PILL else REGULAR_PILL
     FeltPatch(
         felt = if (emphasized) Felt.INDIGO else Felt.IVORY_LIGHT,
-        shape = FeltShape(FELT_PILL_MIN_HEIGHT / 2),
+        shape = FeltShape(size.minHeight / 2),
         elevation = FELT_PILL_ELEVATION,
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = FELT_PILL_MIN_HEIGHT)
+        // Not padded to 48 dp: for touch, Compose already widens the hit area of a clickable
+        // smaller than ViewConfiguration.minimumTouchTargetSize (48 dp) without changing its
+        // layout (NodeCoordinator hit testing, "hitNear"); this applies to FeltPatch's clickable.
+        modifier = modifier.heightIn(min = size.minHeight)
     ) {
         Text(
             text = label,
-            style = RoomType.menuSetting,
+            style = size.style,
             color = if (emphasized) AnohiniColors.WarmIvory else FeltInk,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = horizontalPadding, vertical = FELT_PILL_PADDING_VERTICAL)
+                .padding(horizontal = size.paddingHorizontal, vertical = size.paddingVertical)
         )
     }
 }

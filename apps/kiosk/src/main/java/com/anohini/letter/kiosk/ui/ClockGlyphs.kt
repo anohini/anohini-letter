@@ -59,6 +59,9 @@ fun clockGlyphs(time: LocalTime): List<ClockGlyph> =
 
 private fun twoDigits(value: Int): List<ClockGlyph> = listOf(DIGIT_GLYPHS[value / 10], DIGIT_GLYPHS[value % 10])
 
+/** The glyph of one decimal [digit] (0 to 9). */
+fun digitGlyph(digit: Int): ClockGlyph = DIGIT_GLYPHS[digit]
+
 /** Total advance of [glyphs] in source pixels. */
 fun clockAdvance(glyphs: List<ClockGlyph>): Int = glyphs.sumOf { it.advance }
 
