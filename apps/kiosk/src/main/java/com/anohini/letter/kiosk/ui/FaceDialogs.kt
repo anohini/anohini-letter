@@ -1,23 +1,17 @@
 package com.anohini.letter.kiosk.ui
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import com.anohini.letter.designsystem.FeltDialogAction
-import com.anohini.letter.designsystem.feltTextFieldColors
 import com.anohini.letter.kiosk.faces.FaceUiState
 import com.anohini.letter.kiosk.faces.RegisteredPerson
+import com.anohini.letter.kiosk.motion.LivePreview
 
 /**
  * The People panel's state and actions. [loadFace] reads a person's face crop on this
  * terminal only (shown in the panel, never sent). [onImportSamples] is debug only.
+ * [livePreview] is the front camera's live picture in "Add a person" (drawn on this
+ * screen only); null leaves its frame empty.
  */
 data class FaceMenu(
     val state: FaceUiState,
@@ -25,7 +19,8 @@ data class FaceMenu(
     val onForget: (String) -> Unit,
     val onImportSamples: (() -> Unit)?,
     val onDialogOpened: () -> Unit,
-    val loadFace: suspend (RegisteredPerson) -> Bitmap?
+    val loadFace: suspend (RegisteredPerson) -> Bitmap?,
+    val livePreview: LivePreview? = null
 )
 
 /** The face dialogs: the People panel (menu "People") and its steps, and the debug import. */
@@ -33,7 +28,7 @@ sealed interface FaceDialog {
     /** The registered people as felt name patches, the note and "Add a person". */
     data object People : FaceDialog
 
-    /** "Add a person": a name, then one face in front of the camera. */
+    /** "Add a person": a name, then one face in front of the camera, seen live ([AddPersonDialog]). */
     data object AddPerson : FaceDialog
 
     /** "Forget <name>?", from a name patch's remove mark. */
@@ -87,37 +82,6 @@ fun FaceDialogHost(dialog: FaceDialog, menu: FaceMenu, onShow: (FaceDialog?) -> 
 }
 
 @Composable
-private fun AddPersonDialog(menu: FaceMenu, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val state = menu.state
-    val actions = if (state.saved) {
-        listOf(FeltDialogAction("Done", onDismiss, main = true))
-    } else {
-        listOf(
-            FeltDialogAction("Cancel", onDismiss),
-            FeltDialogAction("Take photo", { menu.onRemember(name) }, enabled = !state.busy && name.isNotBlank(), main = true)
-        )
-    }
-    FeltDialog(title = ADD_PERSON_LABEL, onDismiss = onDismiss, actions = actions) {
-        FeltBodyText(
-            "Type a name, then look at the camera and tap Take photo. " +
-                "Only a small picture of the face is kept, on this device."
-        )
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Name", style = RoomType.label) },
-            singleLine = true,
-            enabled = !state.busy,
-            textStyle = RoomType.body,
-            colors = feltTextFieldColors(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        StatusText(state, busyText = "Looking at the camera...")
-    }
-}
-
-@Composable
 private fun ConfirmForgetDialog(name: String, onForget: () -> Unit, onDismiss: () -> Unit) {
     FeltDialog(
         title = forgetQuestion(name),
@@ -137,8 +101,9 @@ private fun ImportSamplesDialog(state: FaceUiState, onDismiss: () -> Unit) {
     }
 }
 
+/** The face work's line: [busyText] while it runs, then its outcome until cleared. */
 @Composable
-private fun StatusText(state: FaceUiState, busyText: String) {
+internal fun StatusText(state: FaceUiState, busyText: String) {
     when {
         state.busy -> FeltBodyText(busyText)
         state.message != null -> FeltBodyText(state.message)

@@ -62,10 +62,12 @@ dependencies {
     implementation(libs.media3.ui)
     // GL video effect: a photo composited into a tracked grey picture area of a clip.
     implementation(libs.media3.effect)
-    // Camera frames for non-AI motion detection (ImageAnalysis only, no preview).
+    // Camera frames for non-AI motion detection (ImageAnalysis). A Preview is bound only
+    // while "Add a person" is open, drawn on the kiosk screen and never stored or sent.
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
     // Face detection for registering household faces on the kiosk (bundled model, on-device).
     implementation(libs.mlkit.face.detection)
     // ListenableFuture.await() for ProcessCameraProvider (CameraX 1.4 has no suspend getter).

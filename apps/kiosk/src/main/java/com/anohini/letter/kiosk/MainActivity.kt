@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.motion.KioskCamera
+import com.anohini.letter.kiosk.motion.LivePreview
 import com.anohini.letter.kiosk.motion.MotionAnalyzer
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.room.RoomPhase
@@ -76,7 +77,8 @@ class MainActivity : ComponentActivity() {
                 KioskRoute(
                     viewModel = viewModel,
                     hasCameraPermission = ::hasCameraPermission,
-                    startCamera = ::startCamera
+                    startCamera = ::startCamera,
+                    livePreview = camera
                 )
             }
         }
@@ -117,7 +119,8 @@ class MainActivity : ComponentActivity() {
 private fun KioskRoute(
     viewModel: KioskViewModel,
     hasCameraPermission: () -> Boolean,
-    startCamera: () -> Unit
+    startCamera: () -> Unit,
+    livePreview: LivePreview
 ) {
     // Saved across rotation, so turning the device never asks for the camera again
     // after the person has already answered.
@@ -141,7 +144,7 @@ private fun KioskRoute(
     var background by rememberSaveable { mutableStateOf(HomeBackground.ROOM) }
     val state by viewModel.state.collectAsState()
     val photos by viewModel.photos.collectAsState()
-    val faceMenu = viewModel.faces?.let { rememberFaceMenu(it) }
+    val faceMenu = viewModel.faces?.let { rememberFaceMenu(it, livePreview) }
     // Debug builds only: a test screen covers the room while it plays.
     var openTest by remember { mutableStateOf<DebugScreen?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -193,7 +196,7 @@ private fun KioskHome(
 }
 
 @Composable
-private fun rememberFaceMenu(faces: FaceController): FaceMenu {
+private fun rememberFaceMenu(faces: FaceController, livePreview: LivePreview): FaceMenu {
     val faceState by faces.state.collectAsState()
     return FaceMenu(
         state = faceState,
@@ -203,6 +206,8 @@ private fun rememberFaceMenu(faces: FaceController): FaceMenu {
         onImportSamples = if (faces.sampleDirectory != null) faces::importSamples else null,
         onDialogOpened = faces::clearMessage,
         // Face crops for the People panel, read on this terminal only.
-        loadFace = faces::loadFace
+        loadFace = faces::loadFace,
+        // "Add a person"'s live picture: drawn on this screen only, never kept or sent.
+        livePreview = livePreview
     )
 }
