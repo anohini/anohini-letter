@@ -113,6 +113,11 @@ fun withoutNames(text: String, names: List<String>): String {
     return if (replaced.startsWith("someone")) replaced.replaceFirstChar { it.uppercaseChar() } else replaced
 }
 
+/** The registered [names] that [text] mentions, lower-case, matched as in [withoutNames] (whole words, any case). */
+fun namesIn(text: String, names: List<String>): Set<String> =
+    names.map(String::trim).filter(String::isNotEmpty).filter { wholeWord(it).containsMatchIn(text) }
+        .map(String::lowercase).toSet()
+
 private fun wholeWord(name: String): Regex =
     Regex("(?<![\\p{L}\\p{N}])${Regex.escape(name)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
 

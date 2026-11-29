@@ -152,6 +152,14 @@ class LetterPromptTest {
     }
 
     @Test
+    fun `the registered names in a text are found as withoutNames finds them`() {
+        val names = listOf("Teruko", "Mom", " ", "Hana")
+        assertEquals(setOf("teruko", "mom"), namesIn("teruko seems to be reading Mom's book.", names))
+        assertEquals(emptySet<String>(), namesIn("Terukoo and someone seem to be here.", names))
+        assertEquals(emptySet<String>(), namesIn("Teruko seems to be here.", emptyList()))
+    }
+
+    @Test
     fun `a day without notes gets the one-line quiet letter`() {
         assertEquals(1, QUIET_DAY_LETTER.count { it == '.' })
         assertTrue(QUIET_DAY_LETTER.contains("quiet day"))

@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.pipeline
 
+import com.anohini.letter.kiosk.letter.namesIn
 import com.anohini.letter.kiosk.letter.withoutNames
 import kotlinx.coroutines.CancellationException
 
@@ -79,11 +80,27 @@ fun changeCheckPrompts(previous: String, current: String, names: List<String>?):
     )
 
 /**
+ * True when [previous] and [current] name different registered people and are otherwise the
+ * same words (every one of [names] as "someone", [withoutNames]): one person in place of
+ * another. Both must name someone, and neither's names may include the other's, so a name
+ * gained or lost (a face match that missed, "Teruko" then "someone") is not a swap.
+ */
+private fun namesSwapped(previous: String, current: String, names: List<String>): Boolean {
+    val before = namesIn(previous, names)
+    val now = namesIn(current, names)
+    if (before.isEmpty() || now.isEmpty() || before.containsAll(now) || now.containsAll(before)) return false
+    return normalizeForComparison(withoutNames(previous, names)) == normalizeForComparison(withoutNames(current, names))
+}
+
+/**
  * Content half of the caption send policy: is this caption worth sending to the family?
  * Never throws (except cancellation): any model problem means "send".
  *
- * Captions may name registered people ([registeredNames], read only when a model is asked);
- * the cloud tier never gets those names ([changeCheckPrompts]). If they cannot be read, the
+ * Captions may name registered people ([registeredNames], read only when the captions
+ * differ); the cloud tier never gets those names ([changeCheckPrompts]). Captions that only
+ * swap one registered person for another ([namesSwapped]) are NEW without asking any model:
+ * a different person is a change, and the cloud could not see it. A name gained or lost goes
+ * to the model as any other change. If the names cannot be read, the model decides and the
  * cloud is not asked, so a check that falls through to it fails and the caption is sent.
  */
 class CaptionChangeCheck(
@@ -96,6 +113,7 @@ class CaptionChangeCheck(
         val previous = lastSentText ?: return SendOutcome.FIRST
         if (normalizeForComparison(previous) == normalizeForComparison(current)) return SendOutcome.IDENTICAL
         val names = runCatching { registeredNames() }.getOrNull()
+        if (names != null && namesSwapped(previous, current, names)) return SendOutcome.NEW
         val answer = try {
             model.generate(changeCheckPrompts(previous, current, names))
         } catch (e: CancellationException) {

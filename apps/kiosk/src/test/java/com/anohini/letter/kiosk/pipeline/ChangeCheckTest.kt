@@ -267,7 +267,63 @@ class ChangeCheckTest {
     }
 
     @Test
-    fun `the names are read only when a model is asked`() = runTest {
+    fun `captions naming different registered people, and otherwise the same, are NEW without asking any model`() = runTest {
+        val model = TieredFakeModel(onDeviceFails = false)
+        val check = CaptionChangeCheck(model, registeredNames = { names + "Hana" })
+        listOf(
+            "Teruko seems to be reading on the sofa." to "Mom seems to be reading on the sofa.",
+            "Teruko's cup seems to be on the table." to "mom's cup seems to be on the table",
+            "Teruko and Mom seem to be having tea." to "Teruko and Hana seem to be having tea."
+        ).forEach { (before, now) ->
+            assertEquals("$before -> $now", SendOutcome.NEW, check.decide(CaptureReason.MOTION, before, now))
+        }
+        assertTrue(model.onDevicePrompts.isEmpty())
+        assertTrue(model.cloudPrompts.isEmpty())
+    }
+
+    @Test
+    fun `a name gained or lost goes to the model, so a missed face match does not resend the scene`() = runTest {
+        val model = FakeModel { "SAME" }
+        val check = CaptionChangeCheck(model, registeredNames = { names })
+        listOf(
+            "Teruko seems to be reading on the sofa." to "Someone seems to be reading on the sofa.",
+            "Someone seems to be reading on the sofa." to "Teruko seems to be reading on the sofa.",
+            "Teruko and Mom seem to be having tea." to "Teruko and someone seem to be having tea."
+        ).forEach { (before, now) ->
+            assertEquals("$before -> $now", SendOutcome.SAME, check.decide(CaptureReason.MOTION, before, now))
+        }
+        assertEquals(3, model.prompts.size)
+    }
+
+    @Test
+    fun `captions that differ in more than the names still go to the model`() = runTest {
+        val model = FakeModel { "SAME" }
+        val outcome = CaptionChangeCheck(model, registeredNames = { names })
+            .decide(CaptureReason.MOTION, "Teruko seems to be reading.", "Mom seems to be making tea.")
+        assertEquals(SendOutcome.SAME, outcome)
+        assertEquals(1, model.prompts.size)
+    }
+
+    @Test
+    fun `words that are not registered names are left to the model`() = runTest {
+        val model = FakeModel { "SAME" }
+        val outcome = CaptionChangeCheck(model, registeredNames = { listOf("Mom") })
+            .decide(CaptureReason.MOTION, "Teruko seems to be reading.", "Hana seems to be reading.")
+        assertEquals(SendOutcome.SAME, outcome)
+        assertEquals(1, model.prompts.size)
+    }
+
+    @Test
+    fun `when the names cannot be read the model decides, even for captions that differ only in names`() = runTest {
+        val model = FakeModel { "SAME" }
+        val outcome = CaptionChangeCheck(model, registeredNames = { error("faces unreadable") })
+            .decide(CaptureReason.MOTION, "Teruko seems to be reading.", "Mom seems to be reading.")
+        assertEquals(SendOutcome.SAME, outcome)
+        assertNull(model.prompts.single().cloud)
+    }
+
+    @Test
+    fun `the names are read only when the captions differ`() = runTest {
         var reads = 0
         val check = CaptionChangeCheck(FakeModel { "NEW" }, registeredNames = { reads++; names })
         check.decide(CaptureReason.MOTION, null, current)
