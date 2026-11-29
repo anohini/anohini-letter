@@ -3,7 +3,7 @@ import Testing
 @testable import FamilyCore
 
 /// Encodes "ok" bytes; "big" is too large; anything else is unreadable.
-private struct FakeEncoder: PhotoEncoder {
+struct FakeEncoder: PhotoEncoder {
     func encode(_ data: Data) throws -> EncodedPhoto {
         switch String(decoding: data, as: UTF8.self) {
         case "ok": EncodedPhoto(jpeg: Data([1, 2, 3]), width: 4, height: 3)
@@ -14,7 +14,7 @@ private struct FakeEncoder: PhotoEncoder {
 }
 
 /// Records writes; a home in `failing` refuses, a home in `hanging` never answers.
-private final class FakePhotoRepository: PhotoRepository, @unchecked Sendable {
+final class FakePhotoRepository: PhotoRepository, @unchecked Sendable {
     var failing: Set<String> = []
     var hanging: Set<String> = []
     let writes = Locked<[String]>([])
@@ -32,70 +32,60 @@ private final class FakePhotoRepository: PhotoRepository, @unchecked Sendable {
     func delete(householdId: String, photoId: String) async throws {}
 }
 
-private func picked(_ content: String) -> PickedPhoto {
+func picked(_ content: String) -> PickedPhoto {
     PickedPhoto { Data(content.utf8) }
 }
 
-@MainActor
-private final class ProgressLog {
-    var steps: [String] = []
-}
+/// "ok" resized; "big" too large even resized; anything else unreadable.
+let fakeEncoder: any PhotoEncoder = FakeEncoder()
+
+let resized = EncodedPhoto(jpeg: Data([1, 2, 3]), width: 4, height: 3)
 
 @Suite("Photo sender")
 struct PhotoSenderTests {
-    @Test("sends each photo once to every chosen home, with the words")
-    @MainActor
+    private let mom = Home(householdId: "h1", label: "Mom")
+    private let dad = Home(householdId: "h2", label: "Dad")
+
+    @Test("a picked photo is read and resized right away; nothing is written")
+    func prepares() async {
+        #expect(await preparePhoto(picked("ok"), encoder: fakeEncoder) == .ready(resized))
+        #expect(await preparePhoto(picked("big"), encoder: fakeEncoder) == .failed(.tooLarge))
+        #expect(await preparePhoto(picked("?"), encoder: fakeEncoder) == .failed(.unreadable))
+        let broken = PickedPhoto { throw RemoteFailure(.network) }
+        #expect(await preparePhoto(broken, encoder: fakeEncoder) == .failed(.unreadable))
+    }
+
+    @Test("sends the one photo to every chosen home, with the words")
     func sendsToEveryHome() async {
         let repository = FakePhotoRepository()
-        let log = ProgressLog()
-        let report = await PhotoSender(encoder: FakeEncoder(), repository: repository).send(
-            to: ["h1", "h2"], photos: [picked("ok"), picked("ok")], note: PhotoNote(text: "We won", from: "Haruto")
-        ) { done, total in log.steps.append("\(done)/\(total)") }
-        #expect(report == PhotoSendReport(sent: 2))
-        #expect(repository.writes.get() == ["h1:We won", "h2:We won", "h1:We won", "h2:We won"])
-        #expect(log.steps == ["0/2", "1/2", "2/2"])
+        let result = await PhotoSender(repository: repository).send(resized, to: ["h1", "h2"], note: PhotoNote(text: "We won", from: "Haruto"))
+        #expect(result == PhotoSendResult(sent: ["h1", "h2"]))
+        #expect(repository.writes.get() == ["h1:We won", "h2:We won"])
     }
 
-    @Test("too large, unreadable, refused and pending photos are counted apart")
+    @Test("a refused home does not stop the others; a slow one is left to the offline queue")
     func outcomes() async {
         let repository = FakePhotoRepository()
-        let sender = PhotoSender(encoder: FakeEncoder(), repository: repository, uploadTimeoutSeconds: 0.05)
-        let report = await sender.send(to: ["h1"], photos: [picked("ok"), picked("big"), picked("?")], note: nil) { _, _ in }
-        #expect(report == PhotoSendReport(sent: 1, tooLarge: 1, failed: 1))
-        repository.hanging = ["h2"]
-        #expect(await sender.send(to: ["h1", "h2"], photos: [picked("ok")], note: nil) { _, _ in } == PhotoSendReport(pending: 1))
         repository.failing = ["h1"]
-        #expect(await sender.send(to: ["h1", "h2"], photos: [picked("ok")], note: nil) { _, _ in } == PhotoSendReport(failed: 1))
+        repository.hanging = ["h3"]
+        let sender = PhotoSender(repository: repository, uploadTimeoutSeconds: 0.05)
+        let result = await sender.send(resized, to: ["h1", "h2", "h3"], note: nil)
+        #expect(result == PhotoSendResult(sent: ["h2"], pending: ["h3"], failed: ["h1"]))
+        #expect(repository.writes.get() == ["h2:-"])
+        #expect(await sender.send(resized, to: [], note: nil) == PhotoSendResult())
     }
 
-    @Test("at most five photos; nothing without a home or a photo")
-    func limits() async {
-        let repository = FakePhotoRepository()
-        let sender = PhotoSender(encoder: FakeEncoder(), repository: repository)
-        let report = await sender.send(to: ["h1"], photos: Array(repeating: picked("ok"), count: 7), note: nil) { _, _ in }
-        #expect(report.sent == maxPhotosPerSend)
-        #expect(await sender.send(to: [], photos: [picked("ok")], note: nil) { _, _ in } == PhotoSendReport())
-        #expect(await sender.send(to: ["h1"], photos: [], note: nil) { _, _ in } == PhotoSendReport())
-    }
-
-    @Test("one calm sentence per kind of result")
+    @Test("names the home, or counts the frames")
     func messages() {
-        #expect(photoSendMessage(PhotoSendReport(sent: 2)) == "2 photos sent to the home frame.")
-        #expect(photoSendMessage(PhotoSendReport(sent: 1), homeCount: 2) == "1 photo sent to 2 home frames.")
-        #expect(photoSendMessage(PhotoSendReport(sent: 1, pending: 1, tooLarge: 2, failed: 1)) ==
-            "1 photo sent to the home frame. 1 photo will be sent when the connection is back. " +
-            "2 photos were too large to send, even after resizing. 1 photo couldn't be sent. Please try again.")
-        #expect(photoSendMessage(PhotoSendReport(tooLarge: 1)) == "1 photo was too large to send, even after resizing.")
-    }
-
-    @Test("the send state shows progress and then the result")
-    func sendState() {
-        let started = PhotoSendState.started(total: 3)
-        #expect(started.isSending)
-        #expect(started.progressText == "Sending photo 1 of 3...")
-        #expect(started.progressed(done: 3, total: 3).progressText == "Sending photo 3 of 3...")
-        #expect(started.progressed(done: 1, total: 4).fraction == 0.25)
-        #expect(PhotoSendState.finished("Done.") == PhotoSendState(message: "Done."))
+        let homes = [mom, dad]
+        #expect(photoSendMessage(PhotoSendResult(sent: ["h1"]), homes: homes) == "Sent to Mom.")
+        #expect(photoSendMessage(PhotoSendResult(sent: ["h1", "h2"]), homes: homes) == "Sent to 2 home frames.")
+        #expect(photoSendMessage(PhotoSendResult(pending: ["h2"]), homes: homes) == "Will reach Dad when the connection is back.")
+        #expect(photoSendMessage(PhotoSendResult(sent: ["h1"], failed: ["h2"]), homes: homes) ==
+            "Sent to Mom. Couldn't send to Dad. Please try again.")
+        #expect(photoSendMessage(PhotoSendResult(failed: ["gone"]), homes: homes) == "Couldn't send to the home frame. Please try again.")
+        #expect(photoPrepareMessage(.tooLarge) == "This photo is too large to send, even after resizing.")
+        #expect(photoPrepareMessage(.unreadable) == "This photo couldn't be opened.")
     }
 }
 
@@ -117,6 +107,11 @@ struct PhotoNoteTests {
         #expect(photoNoteFields(nil).isEmpty)
         #expect(photoNoteFields(PhotoNote(text: "We won", from: nil)) == ["note": "We won"])
         #expect(photoNoteFields(PhotoNote(text: "We won", from: "Haruto")) == ["note": "We won", "from": "Haruto"])
+    }
+
+    @Test("after a send the words are cleared and the name stays")
+    func afterSend() {
+        #expect(PhotoNoteDraft(message: "We won", name: "Haruto").clearingMessage() == PhotoNoteDraft(name: "Haruto"))
     }
 }
 
@@ -154,6 +149,14 @@ struct SendTargetTests {
         let after = both.within(HomeList([dad]))
         #expect(after.homes == [dad])
         #expect(after.chosenIds == ["h2"])
+    }
+
+    @Test("after a send that missed a home, only that one stays chosen")
+    func keepingChosen() {
+        let both = SendTargets.choosing(from: HomeList([mom, dad])).toggling("h1").toggling("h2")
+        #expect(both.keepingChosen(["h2"]).chosenIds == ["h2"])
+        #expect(both.keepingChosen(["h2"]).homes == [mom, dad])
+        #expect(SendTargets.single(mom).keepingChosen(["h1"]) == SendTargets.single(mom))
     }
 }
 

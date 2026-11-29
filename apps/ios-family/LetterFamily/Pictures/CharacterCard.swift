@@ -20,7 +20,7 @@ private let thumbCorner: CGFloat = 14
 private let thumbElevation: CGFloat = 2
 private let rowGap: CGFloat = 12
 
-/// The picture character, in the "All notes" fold, made once (docs/experience.md section 7):
+/// The picture character, in the home's sheet, made once (docs/experience.md section 7):
 /// "Picture" opens the consent line; once it is ticked, one photo from the system picker is
 /// sent to the cloud and the drawn character is shown for Use / Try again / Cancel. Only the
 /// character the family uses is kept; the photo is not. Once there is one, it stands here

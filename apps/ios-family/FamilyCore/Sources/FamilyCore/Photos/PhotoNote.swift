@@ -1,10 +1,10 @@
-/// The words sent with photos take at most this many characters (as the Firestore rules).
+/// The words sent with a photo take at most this many characters (as the Firestore rules).
 public let photoNoteMaxChars = 80
 
 /// The sender's name takes at most this many characters (as the Firestore rules).
 public let senderNameMaxChars = 20
 
-/// A few words sent with photos, shown on the home terminal while the photo hangs, and the
+/// A few words sent with a photo, shown on the home terminal while the photo hangs, and the
 /// name the sender typed (`from`; nil: "From your family"). Both trimmed, never blank.
 public struct PhotoNote: Equatable, Sendable {
     public let text: String
@@ -33,6 +33,11 @@ public struct PhotoNoteDraft: Equatable, Sendable {
 
     public func withName(_ raw: String) -> PhotoNoteDraft {
         PhotoNoteDraft(message: message, name: limitOneLine(raw, max: senderNameMaxChars))
+    }
+
+    /// After a send: the words are cleared for the next photo; the name stays.
+    public func clearingMessage() -> PhotoNoteDraft {
+        PhotoNoteDraft(name: name)
     }
 
     /// The note to write with the photos: none for a blank message; `from` only with a name.

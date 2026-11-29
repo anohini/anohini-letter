@@ -13,10 +13,12 @@ struct FamilyServices: Sendable {
     /// Resizes a picked photo (1280 px, JPEG, no EXIF or location); F2's character maker uses it too.
     let encoder: any PhotoEncoder
     let senderName: any SenderNameStore
+    /// The tab chosen last, opened again at the next launch.
+    let lastTab: any LastTabStore
 
     var startup: StartupFlow { StartupFlow(auth: auth, repository: pairing, store: store) }
     var pairingFlow: PairingFlow { PairingFlow(auth: auth, repository: pairing) }
-    var photoSender: PhotoSender { PhotoSender(encoder: encoder, repository: photos) }
+    var photoSender: PhotoSender { PhotoSender(repository: photos) }
 
     static func live() -> FamilyServices {
         let auth = FirebaseFamilyAuth()
@@ -29,7 +31,8 @@ struct FamilyServices: Sendable {
             notices: FirestoreNoticeFeed(),
             photos: FirestorePhotoRepository(auth: auth),
             encoder: ImageIOPhotoEncoder(),
-            senderName: DefaultsSenderNameStore()
+            senderName: DefaultsSenderNameStore(),
+            lastTab: KeyValueLastTabStore(storage: DefaultsStorage())
         )
     }
 }

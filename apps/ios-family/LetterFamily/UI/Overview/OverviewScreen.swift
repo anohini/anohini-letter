@@ -1,11 +1,10 @@
 import FamilyCore
 import SwiftUI
 
-/// With two or more homes the app opens here (owner, 2026-11-29: several homes together, not
-/// a switcher): one scroll, no headings, a small "Send" pill at the top (the sending screen
-/// with home chips), one felt letter card per home in the family's order (a notice as a red
-/// strip on top of its card), and "Add a home" at the end. A tap on a card opens that home's
-/// TODAY over this screen.
+/// The "All" tab, with two or more homes (owner, 2026-11-29: several homes together): one
+/// scroll, no headings, a small "Send" pill at the top (the sending screen with home chips),
+/// one felt letter card per home in the family's order (a notice as a red strip on top of its
+/// card), and "Add a home" at the end. A tap on a card opens that home's tab.
 struct OverviewScreen: View {
     let model: FamilyModel
 

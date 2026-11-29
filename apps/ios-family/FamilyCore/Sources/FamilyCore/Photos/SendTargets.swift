@@ -37,6 +37,11 @@ public struct SendTargets: Equatable, Sendable {
         return SendTargets(homes: kept, chosen: chosen.intersection(kept.map(\.householdId)), showsChips: showsChips)
     }
 
+    /// Only those of `householdIds` stay chosen (after a send that missed them, to try again).
+    public func keepingChosen(_ householdIds: [String]) -> SendTargets {
+        SendTargets(homes: homes, chosen: chosen.intersection(householdIds), showsChips: showsChips)
+    }
+
     /// The chosen household IDs in the family's order.
     public var chosenIds: [String] {
         homes.map(\.householdId).filter(chosen.contains)

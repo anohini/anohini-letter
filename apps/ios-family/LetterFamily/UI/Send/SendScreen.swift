@@ -2,53 +2,41 @@ import FamilyCore
 import PhotosUI
 import SwiftUI
 
-let sendPhotoLabel = "Send a photo"
 let photoIntroText = "Sent resized, without location data."
 let photoNoteLabel = "A few words"
 let senderNameLabel = "Your name"
+let sendingLabel = "Sending..."
 
-/// The second screen behind "Send" (Android `SendScreen` + `PhotoSection`): from the
-/// overview, home chips to choose one or several homes; a few optional words and the
-/// sender's name, "Send a photo" with the system photo picker (images only, up to five),
-/// progress and the result, then the photos sent lately to the chosen home (long-press to
-/// remove). The round Back button returns.
+/// The second screen behind "Send" (Android `SendScreen` + `PhotoSection`), in steps (owner,
+/// 2026-11-29: "separate choosing the picture from sending it"), on one felt card: the photo
+/// (`PhotoChoice`), a few optional words and the sender's name, from the overview the home
+/// chips (none chosen at first), then "Send", the only thing that sends: its progress shows
+/// on the pill, then a short confirmation, and the form starts over. The chosen photo is
+/// resized right after picking and held in memory only, until it is sent, cleared or this
+/// screen is left. Below, the photos sent lately to the chosen home (long-press to remove).
+/// The round Back button returns.
 struct SendScreen: View {
     let model: FamilyModel
     let onBack: () -> Void
 
-    @State private var targets: SendTargets
-    @State private var picked: [PhotosPickerItem] = []
+    @State private var form: SendForm
     @State private var removing: (householdId: String, photoId: String)?
 
     init(model: FamilyModel, initialTargets: SendTargets, onBack: @escaping () -> Void) {
         self.model = model
         self.onBack = onBack
-        _targets = State(initialValue: initialTargets)
+        _form = State(initialValue: SendForm(targets: initialTargets))
     }
 
     var body: some View {
-        let current = targets.within(model.homes)
-        let photosHome = current.photosHomeId.flatMap(model.feed(for:))
+        let current = form.within(model.homes)
         ZStack {
             PaperBackground {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         LetterIconButton(systemImage: "arrow.left", label: backLabel, action: onBack)
                             .padding(.leading, -4)
-                        if current.showsChips {
-                            HomeChips(targets: current) { targets = targets.toggling($0) }
-                        }
-                        LetterFeltCard(spacing: 12) {
-                            PhotoNoteFields(model: model)
-                            picker(current)
-                            SendStatus(state: model.photoSend)
-                            QuietText(text: photoIntroText)
-                            if let photosHome, !photosHome.state.photos.isEmpty {
-                                SentPhotoStrip(photos: photosHome.state.photos) { photoId in
-                                    removing = (photosHome.householdId, photoId)
-                                }
-                            }
-                        }
+                        LetterFeltCard(spacing: 14) { steps(current) }
                     }
                     .padding(.horizontal, screenPaddingHorizontal)
                     .padding(.vertical, 12)
@@ -59,32 +47,94 @@ struct SendScreen: View {
             if let removing {
                 RemovePhotoDialog(onRemove: {
                     self.removing = nil
-                    model.deletePhoto(householdId: removing.householdId, photoId: removing.photoId)
+                    remove(removing)
                 }, onDismiss: { self.removing = nil })
             }
         }
-        .onAppear { current.homes.forEach { model.feed(for: $0.householdId)?.startPhotos() } }
-        .onChange(of: picked) { _, items in send(items, to: current) }
+        .onAppear { current.targets.homes.forEach { model.feed(for: $0.householdId)?.startPhotos() } }
     }
 
-    private func picker(_ current: SendTargets) -> some View {
-        PhotosPicker(selection: $picked, maxSelectionCount: maxPhotosPerSend, matching: .images, photoLibrary: .shared()) {
-            IconPillLabel(systemImage: "paperplane.fill", label: sendPhotoLabel, emphasized: true, fullWidth: true)
+    @ViewBuilder
+    private func steps(_ current: SendForm) -> some View {
+        PhotoChoice(form: current, onPicked: pick, onClear: { form = form.clearingPhoto() })
+        PhotoNoteFields(model: model)
+            .disabled(current.isSending)
+        if current.targets.showsChips {
+            HomeChips(targets: current.targets) { form = form.toggling($0) }
+                .disabled(current.isSending)
         }
-        .buttonStyle(iconPillStyle(emphasized: true))
-        .disabled(model.photoSend.isSending || !current.canSend)
-    }
-
-    private func send(_ items: [PhotosPickerItem], to current: SendTargets) {
-        guard !items.isEmpty else { return }
-        picked = []
-        let photos = items.map { item in
-            PickedPhoto {
-                guard let data = try await item.loadTransferable(type: Data.self) else { throw PhotoError.unreadable }
-                return data
+        SendPill(form: current) { send(current) }
+        if let message = current.message {
+            Text(message).letterFont(LetterType.bodyMedium).foregroundStyle(Palette.ink)
+        }
+        QuietText(text: photoIntroText)
+        if let photosHome = current.targets.photosHomeId.flatMap(model.feed(for:)), !photosHome.state.photos.isEmpty {
+            SentPhotoStrip(photos: photosHome.state.photos) { photoId in
+                removing = (photosHome.householdId, photoId)
             }
         }
-        model.sendPhotos(photos, to: current)
+    }
+
+    /// Reads and resizes the picked photo right away (in memory only); nothing is uploaded.
+    private func pick(_ item: PhotosPickerItem) {
+        let picking = form.picking()
+        guard picking.pick != form.pick else { return }
+        form = picking
+        let photo = PickedPhoto {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw PhotoError.unreadable }
+            return data
+        }
+        Task {
+            let preparation = await model.preparePhoto(photo)
+            form = form.prepared(preparation, pick: picking.pick, id: UUID().uuidString)
+        }
+    }
+
+    private func send(_ current: SendForm) {
+        guard current.canSend, let chosen = current.photo else { return }
+        form = current.sending()
+        Task {
+            let result = await model.sendPhoto(chosen.photo, to: current.targets)
+            form = form.sent(result)
+        }
+    }
+
+    private func remove(_ photo: (householdId: String, photoId: String)) {
+        Task {
+            if let message = await model.deletePhoto(householdId: photo.householdId, photoId: photo.photoId) {
+                form = form.withMessage(message)
+            }
+        }
+    }
+}
+
+/// "Send": on only with a photo and a home chosen; while sending, a spinner and "Sending..."
+/// on the pill itself.
+private struct SendPill: View {
+    let form: SendForm
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            if form.isSending {
+                HStack(spacing: 10) {
+                    ProgressView()
+                        .tint(Palette.warmIvory)
+                        .accessibilityHidden(true)
+                    Text(sendingLabel)
+                        .letterFont(LetterType.labelLarge)
+                        .foregroundStyle(Palette.warmIvory)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: letterTouchTarget)
+            } else {
+                IconPillLabel(systemImage: "paperplane.fill", label: sendLabel, emphasized: true, fullWidth: true)
+            }
+        }
+        .buttonStyle(iconPillStyle(emphasized: true))
+        .disabled(!form.canSend && !form.isSending)
+        .allowsHitTesting(!form.isSending)
     }
 }
 
@@ -109,14 +159,13 @@ private struct HomeChips: View {
     }
 }
 
-/// The optional words sent with the next photos (one line, with an "n/80" counter) and the
+/// The optional words sent with the photo (one line, with an "n/80" counter) and the
 /// sender's name (remembered on this phone).
 private struct PhotoNoteFields: View {
     let model: FamilyModel
 
     var body: some View {
         let draft = model.photoNote
-        let sending = model.photoSend.isSending
         VStack(alignment: .leading, spacing: 8) {
             FeltTextField(
                 label: photoNoteLabel,
@@ -130,22 +179,6 @@ private struct PhotoNoteFields: View {
                 capitalization: .words,
                 contentType: .givenName
             )
-        }
-        .disabled(sending)
-    }
-}
-
-private struct SendStatus: View {
-    let state: PhotoSendState
-
-    var body: some View {
-        if state.isSending {
-            QuietText(text: state.progressText)
-            ProgressView(value: state.fraction)
-                .tint(Palette.warmGold)
-                .background(Capsule().fill(Palette.softSilver))
-        } else if let message = state.message {
-            Text(message).letterFont(LetterType.bodyMedium).foregroundStyle(Palette.ink)
         }
     }
 }

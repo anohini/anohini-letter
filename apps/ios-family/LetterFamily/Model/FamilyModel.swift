@@ -2,9 +2,10 @@ import FamilyCore
 import Foundation
 import Observation
 
-/// Startup -> pairing -> the homes: one home's TODAY, or with two or more the overview
-/// (Android `FamilyViewModel`, for several homes). Holds the homes on this phone and one
-/// live `HomeFeed` each; every change replaces an immutable value.
+/// Startup -> pairing -> the homes, behind felt tabs: "All" (the overview, with two or more
+/// homes), one tab per home (its TODAY) and "+" (Android `FamilyViewModel`, for several
+/// homes). Holds the homes on this phone, the tab chosen last and one live `HomeFeed` per
+/// home; every change replaces an immutable value.
 @MainActor
 @Observable
 final class FamilyModel {
@@ -20,14 +21,13 @@ final class FamilyModel {
     private(set) var homes = HomeList()
     /// One live feed per home.
     private(set) var feeds: [String: HomeFeed] = [:]
-    /// The home whose TODAY is open over the overview (two or more homes); nil: the overview.
-    var openHomeId: String?
+    /// The tab chosen last (kept across launches); what it shows is `shownTab`.
+    private(set) var tabChoice = HomeTabChoice()
     /// "Add a home" is open over the homes (the first pairing needs no flag: no homes yet).
     private(set) var isAddingHome = false
     private(set) var pairingForm = PairingForm()
-    /// The few words and the name typed for the next photos.
+    /// The few words and the name typed for the next photo.
     private(set) var photoNote = PhotoNoteDraft()
-    private(set) var photoSend = PhotoSendState()
 
     /// Nil in the debug demo: no Firebase at all.
     @ObservationIgnored let services: FamilyServices?
@@ -46,7 +46,17 @@ final class FamilyModel {
 
     /// What the homes show; nil when there are none (pairing).
     var homesView: HomesView? {
-        FamilyCore.homesView(homes: homes, openHomeId: openHomeId)
+        FamilyCore.homesView(homes: homes, tab: tabChoice.last)
+    }
+
+    /// The tab row: "All" with two or more homes, one tab per home, then "+".
+    var tabs: [HomeTab] {
+        homeTabs(homes)
+    }
+
+    /// The tab whose screen shows; nil without homes.
+    var shownTab: HomeTab? {
+        tabChoice.shown(in: homes)
     }
 
     /// The pairing screen: before the first home, and while adding one.
@@ -62,6 +72,7 @@ final class FamilyModel {
                 let result = try await services.startup.resolve()
                 uid = result.uid
                 photoNote = PhotoNoteDraft().withName(services.senderName.load() ?? "")
+                tabChoice = HomeTabChoice(last: services.lastTab.load())
                 setHomes(result.homes, save: false)
                 phase = .ready
             } catch {
@@ -96,12 +107,24 @@ final class FamilyModel {
         homeCards(homes: homes, states: feeds.mapValues(\.state), nowMillis: nowMillis, timeZone: timeZone)
     }
 
-    func openHome(_ householdId: String) {
-        openHomeId = householdId
+    /// A tab tapped: "All" or a home is shown (and kept for the next launch); "+" adds a home.
+    func selectTab(_ tab: HomeTab) {
+        if tab == .add {
+            beginAddingHome()
+        } else {
+            remember(tabChoice.selecting(tab, in: homes))
+        }
     }
 
-    func closeHome() {
-        openHomeId = nil
+    /// A card on the overview: that home's tab.
+    func openHome(_ householdId: String) {
+        selectTab(.home(householdId))
+    }
+
+    private func remember(_ choice: HomeTabChoice) {
+        guard choice != tabChoice else { return }
+        tabChoice = choice
+        services?.lastTab.save(choice.last)
     }
 
     /// A blank label keeps the old one.
@@ -112,7 +135,7 @@ final class FamilyModel {
     /// Forgets the home on this phone (its membership stays in Firestore; pairing again
     /// needs a new code). The last home gone: pairing.
     func removeHome(_ householdId: String) {
-        if openHomeId == householdId { openHomeId = nil }
+        remember(tabChoice.removed(householdId))
         setHomes(homes.removing(householdId))
     }
 
@@ -183,8 +206,8 @@ extension FamilyModel {
                 setHomes(homes.adding(householdId: householdId, label: form.labelInput))
                 isAddingHome = false
                 pairingForm = PairingForm()
-                // With several homes the new one opens on its TODAY, over the overview.
-                openHomeId = homes.count > 1 ? householdId : nil
+                // The new home opens on its tab.
+                remember(tabChoice.paired(householdId))
             case let .failed(reason):
                 pairingForm = pairingForm.failed(reason)
             }
@@ -195,7 +218,7 @@ extension FamilyModel {
 // MARK: Photos
 
 extension FamilyModel {
-    /// The few words for the next photos (one line, at most 80 characters).
+    /// The few words for the next photo (one line, at most 80 characters).
     func photoMessageChanged(_ raw: String) {
         photoNote = photoNote.withMessage(raw)
     }
@@ -205,40 +228,48 @@ extension FamilyModel {
         photoNote = photoNote.withName(raw)
     }
 
-    /// Sends the picked photos with the typed words, if any, to every chosen home. The
-    /// message is cleared for the next photos; the name is remembered on the phone.
-    func sendPhotos(_ photos: [PickedPhoto], to targets: SendTargets) {
-        guard let services, !photos.isEmpty, targets.canSend, !photoSend.isSending else { return }
-        let note = photoNote.photoNote
-        let householdIds = targets.chosenIds
-        services.senderName.save(trimmedOrNil(photoNote.name))
-        photoSend = .started(total: min(photos.count, maxPhotosPerSend))
-        photoNote = PhotoNoteDraft(name: photoNote.name)
-        Task {
-            let report = await services.photoSender.send(to: householdIds, photos: photos, note: note) { done, total in
-                self.photoSend = self.photoSend.progressed(done: done, total: total)
-            }
-            FamilyLog.photos.info("Photo send: \(report)")
-            photoSend = .finished(photoSendMessage(report, homeCount: householdIds.count))
-        }
+    /// Reads the picked photo and resizes it (1280 px, JPEG, no metadata) right after it is
+    /// picked, in memory only; nothing is uploaded until "Send".
+    func preparePhoto(_ photo: PickedPhoto) async -> PhotoPreparation {
+        await FamilyCore.preparePhoto(photo, encoder: services?.encoder ?? ImageIOPhotoEncoder())
     }
 
-    /// Takes a photo back from a home frame.
-    func deletePhoto(householdId: String, photoId: String) {
-        guard let services else { return }
-        Task {
-            let message: String
-            do {
-                let removed: Bool? = try await withTimeoutOrNil(seconds: photoDeleteTimeoutSeconds) {
-                    try await services.photos.delete(householdId: householdId, photoId: photoId)
-                    return true
-                }
-                message = removed == nil ? photoRemovePendingText : photoRemovedText
-            } catch {
-                FamilyLog.photos.warning("Photo delete failed: \(describeError(error))")
-                message = photoRemoveFailedText
+    /// Sends the chosen photo with the typed words, if any, to every chosen home. The name is
+    /// remembered on the phone; the words are cleared unless a home was missed (to try again).
+    func sendPhoto(_ photo: EncodedPhoto, to targets: SendTargets) async -> PhotoSendResult {
+        let householdIds = targets.chosenIds
+        guard !householdIds.isEmpty else { return PhotoSendResult() }
+        let note = photoNote.photoNote
+        let result: PhotoSendResult
+        if let services {
+            services.senderName.save(trimmedOrNil(photoNote.name))
+            result = await services.photoSender.send(photo, to: householdIds, note: note)
+            FamilyLog.photos.info("Photo send: \(result.sent.count) sent, \(result.pending.count) pending, \(result.failed.count) failed")
+        } else {
+            result = await demoSend(to: householdIds)
+        }
+        if result.failed.isEmpty { photoNote = photoNote.clearingMessage() }
+        return result
+    }
+
+    /// The debug demo writes nothing: a moment's wait, then "sent".
+    private func demoSend(to householdIds: [String]) async -> PhotoSendResult {
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        return PhotoSendResult(sent: householdIds)
+    }
+
+    /// Takes a photo back from a home frame; the sentence to show (nil in the debug demo).
+    func deletePhoto(householdId: String, photoId: String) async -> String? {
+        guard let services else { return nil }
+        do {
+            let removed: Bool? = try await withTimeoutOrNil(seconds: photoDeleteTimeoutSeconds) {
+                try await services.photos.delete(householdId: householdId, photoId: photoId)
+                return true
             }
-            photoSend = photoSend.withMessage(message)
+            return removed == nil ? photoRemovePendingText : photoRemovedText
+        } catch {
+            FamilyLog.photos.warning("Photo delete failed: \(describeError(error))")
+            return photoRemoveFailedText
         }
     }
 }

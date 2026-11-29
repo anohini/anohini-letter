@@ -114,7 +114,7 @@ struct HomeFrameRow: View {
 }
 
 /// The one fold at the foot of TODAY (Android `NotesFoldToggle`): "All notes" opens the
-/// rest of today's notes, the digest, the character and the home's own settings below it.
+/// rest of today's notes, the digest and the character below it.
 struct NotesFoldToggle: View {
     let open: Bool
     let onToggle: () -> Void

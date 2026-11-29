@@ -5,45 +5,10 @@ let renameLabel = "Rename"
 let removeLabel = "Remove"
 let addHomeLabel = "Add a home"
 
-/// The home's own card at the end of its fold: its name tag, "Rename" and "Remove", and,
-/// while it is the only home, "Add a home" (with several homes that pill ends the overview).
-struct HomeSettingsCard: View {
-    let home: Home
-    let isOnlyHome: Bool
-    let onRename: () -> Void
-    let onRemove: () -> Void
-    let onAddHome: () -> Void
-
-    var body: some View {
-        LetterFeltCard(spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "house.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.warmGold)
-                    .accessibilityHidden(true)
-                HomeNamePatch(label: home.label)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { pills }
-                VStack(alignment: .leading, spacing: 10) { pills }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var pills: some View {
-        LetterIconPill(systemImage: "pencil", label: renameLabel, action: onRename)
-        LetterIconPill(systemImage: "minus.circle", label: removeLabel, action: onRemove)
-        if isOnlyHome {
-            LetterIconPill(systemImage: "plus", label: addHomeLabel, action: onAddHome)
-        }
-    }
-}
-
-/// Which dialog is open over a home's TODAY.
+/// Which dialog is open over the homes (from a home's sheet).
 enum HomeDialog: Equatable {
-    case rename
-    case remove
+    case rename(Home)
+    case remove(Home)
 }
 
 /// "Rename": the home's name on this phone, in a felt dialog.
@@ -82,6 +47,30 @@ struct RemoveHomeDialog: View {
             onDismiss: onDismiss
         ) {
             DialogBody(text: "This phone will forget this home. To see it again, pair with a new code.")
+        }
+    }
+}
+
+/// The open dialog, if any, over the homes; renaming edits `renameText`.
+struct HomeDialogs: View {
+    let model: FamilyModel
+    @Binding var dialog: HomeDialog?
+    @Binding var renameText: String
+
+    var body: some View {
+        switch dialog {
+        case let .rename(home):
+            RenameHomeDialog(home: home, text: $renameText, onSave: {
+                model.renameHome(home.householdId, to: renameText)
+                dialog = nil
+            }, onDismiss: { dialog = nil })
+        case let .remove(home):
+            RemoveHomeDialog(home: home, onRemove: {
+                dialog = nil
+                model.removeHome(home.householdId)
+            }, onDismiss: { dialog = nil })
+        case nil:
+            EmptyView()
         }
     }
 }

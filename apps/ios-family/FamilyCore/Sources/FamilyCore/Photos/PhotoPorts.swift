@@ -54,8 +54,8 @@ public protocol PhotoEncoder: Sendable {
     func encode(_ data: Data) throws -> EncodedPhoto
 }
 
-/// One picked photo: its bytes, loaded only when it is sent (the system picker hands out
-/// items, not bytes).
+/// One picked photo: its bytes, loaded on demand (the system picker hands out items, not
+/// bytes) and kept no longer than it takes to resize them.
 public struct PickedPhoto: Sendable {
     public let load: @Sendable () async throws -> Data
 

@@ -99,6 +99,8 @@ struct FeltDialog<Content: View>: View {
             .frame(maxWidth: 480)
             .padding(.horizontal, 24)
         }
+        // One modal container: the trait on loose children would leave only one of them reachable.
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .transition(.opacity)
     }

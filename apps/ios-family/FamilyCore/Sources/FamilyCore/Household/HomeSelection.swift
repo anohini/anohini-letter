@@ -1,17 +1,21 @@
-/// What the app shows once it has homes (owner, 2026-11-29: several homes together, not a
-/// switcher): one home opens on its TODAY directly; two or more open on the overview, and a
-/// tap on a home's card opens its TODAY with a way back.
+/// What the app shows once it has homes, by the tab shown (`HomeTabChoice`): "All" is the
+/// overview of every home (owner, 2026-11-29: several homes together); a home's tab is its
+/// TODAY. One home always shows its TODAY.
 public enum HomesView: Equatable, Sendable {
     case overview
-    /// One home's TODAY; `canGoBack` when the overview lies behind it.
-    case today(Home, canGoBack: Bool)
+    /// One home's TODAY.
+    case today(Home)
 }
 
-/// The view for `homes` with `openHomeId` tapped open (nil: none). Nil when there are no
-/// homes (pairing). A tapped home that is gone (removed) falls back to the overview.
-public func homesView(homes: HomeList, openHomeId: String?) -> HomesView? {
-    guard let first = homes.homes.first else { return nil }
-    if homes.count == 1 { return .today(first, canGoBack: false) }
-    guard let openHomeId, let open = homes.home(openHomeId) else { return .overview }
-    return .today(open, canGoBack: true)
+/// The view for `homes` with `tab` chosen last (nil: none). Nil when there are no homes
+/// (pairing). A tab that is gone (a removed home) falls back to the default tab.
+public func homesView(homes: HomeList, tab: HomeTab?) -> HomesView? {
+    switch HomeTabChoice(last: tab).shown(in: homes) {
+    case .all:
+        return .overview
+    case let .home(householdId):
+        return homes.home(householdId).map(HomesView.today)
+    case .add, nil:
+        return nil
+    }
 }

@@ -5,7 +5,8 @@
     /// Debug builds only: the screens with made-up homes, without Firebase (for looking at
     /// the layout on a simulator). Launch arguments: `-demoHomes` (two homes: the overview),
     /// `-demoOneHome` (one home's TODAY), `-demoPairing` (the first pairing screen). Nothing
-    /// is written anywhere; sending and pairing do nothing.
+    /// is written anywhere: "Send" only pretends (a moment's wait, then "Sent to ..."),
+    /// pairing does nothing, and the tab chosen is not kept.
     enum DemoHomes: String, CaseIterable {
         case two = "-demoHomes"
         case one = "-demoOneHome"

@@ -31,14 +31,13 @@ protocol LetterPictureSlot {
     func letterThumbnail(for letter: DailyLetter, in home: HomeContext) -> AnyView?
 }
 
-/// Cards in a home's "All notes" fold, after today's other notes (Android `DigestCard`,
-/// `CharacterCard`). Nil: nothing.
+/// F2's cards for one home (Android `DigestCard`, `CharacterCard`). Nil: nothing.
 @MainActor
 protocol FoldCardsSlot {
-    /// The weekly digest card.
+    /// The weekly digest card, in the home's "All notes" fold after today's other notes.
     func digestCard(for home: HomeContext) -> AnyView?
 
-    /// The picture character card, after the digest.
+    /// The picture character card, in the home's sheet (owner, 2026-11-29: it is not a note).
     func characterCard(for home: HomeContext) -> AnyView?
 }
 

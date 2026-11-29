@@ -51,7 +51,8 @@ xcrun devicectl device install app --device <UDID> DerivedData/Build/Products/De
 xcrun devicectl device process launch --device <UDID> --console --terminate-existing com.anohini.letter.family
 ```
 
-Debug-only launch arguments (after `--` with `devicectl`), without Firebase:
+Debug-only launch arguments (after `--` with `devicectl`), without Firebase ("Send" only
+pretends; nothing is written anywhere):
 
 | Argument | Shows |
 | --- | --- |
@@ -66,11 +67,29 @@ builds only, never written anywhere), as on Android.
 
 The phone's one anonymous uid joins each home terminal with its pairing code; the homes
 and the label typed for each ("Mom") are kept in the keychain with the uid, never in
-Firestore. One home opens on its TODAY; two or more open on the overview (one felt letter
-card per home), and a card opens that home's TODAY. "Send" on a home's TODAY sends to that
-home; on the overview it offers home chips (none chosen at first). "Add a home" ends the
-overview (or sits in the fold while there is one home); Rename and Remove are in each
-home's fold. Removing forgets the home on this phone only.
+Firestore. Once paired, a row of felt tabs sits at the top: "All" (the overview, one felt
+letter card per home; only with two or more homes), one tab per home (its TODAY), then "+"
+(add a home: pairing and its name). The shown tab is raised felt with the gold stitch; a
+tap switches (no swipe between homes). The app opens on the tab chosen last (kept in
+UserDefaults), else on "All" with two or more homes, else on the only home. A card on
+"All" opens that home's tab.
+
+Each home has its own felt sheet, from a long-press on its tab or the felt dots at the end
+of the tab row (VoiceOver: "Home settings, Mom"): its name, Rename, the picture character
+(make, change or remove it, with its consent step), and Remove this home (asks first;
+forgets the home on this phone only). The "All notes" fold on TODAY keeps only the rest of
+today's notes and the weekly digest.
+
+## Sending a photo
+
+"Send" (on a home's TODAY: that home; on "All": home chips, none chosen at first) opens the
+sending screen, in steps: "Choose a photo" (one image) shows it on the felt paper with
+"Change" and a cross; a few words (80 characters) and the sender's name; then "Send", the
+only thing that uploads, enabled once a photo and a home are chosen. The photo is resized
+right after it is picked (1280 px, JPEG, no metadata) and held in memory only until it is
+sent, cleared, or the screen is left; it is never written to disk. After the send the form
+starts over with a short confirmation ("Sent to Mom.", "Sent to 2 home frames."); a home
+that was missed keeps the photo, with only that home chosen, to try again.
 
 ## App Check
 

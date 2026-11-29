@@ -42,3 +42,20 @@ struct DefaultsSenderNameStore: SenderNameStore {
         }
     }
 }
+
+/// `StringStorage` in UserDefaults: small things kept on this phone only (the tab chosen last).
+struct DefaultsStorage: StringStorage {
+    func string(forKey key: String) -> String? {
+        UserDefaults.standard.string(forKey: key)
+    }
+
+    @discardableResult
+    func set(_ value: String, forKey key: String) -> Bool {
+        UserDefaults.standard.set(value, forKey: key)
+        return true
+    }
+
+    func removeValue(forKey key: String) {
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+}

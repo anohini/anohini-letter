@@ -128,20 +128,23 @@ struct HomeSelectionTests {
 
     @Test("no homes: pairing")
     func none() {
-        #expect(homesView(homes: HomeList(), openHomeId: nil) == nil)
+        #expect(homesView(homes: HomeList(), tab: nil) == nil)
     }
 
-    @Test("one home opens its TODAY directly, with no way back")
+    @Test("one home shows its TODAY")
     func one() {
-        #expect(homesView(homes: HomeList([mom]), openHomeId: nil) == .today(mom, canGoBack: false))
-        #expect(homesView(homes: HomeList([mom]), openHomeId: "gone") == .today(mom, canGoBack: false))
+        #expect(homesView(homes: HomeList([mom]), tab: nil) == .today(mom))
+        #expect(homesView(homes: HomeList([mom]), tab: .all) == .today(mom))
+        #expect(homesView(homes: HomeList([mom]), tab: .home("gone")) == .today(mom))
     }
 
-    @Test("two homes open on the overview; a tapped card opens its TODAY")
+    @Test("two homes: All is the overview, a home's tab its TODAY")
     func several() {
         let homes = HomeList([mom, dad])
-        #expect(homesView(homes: homes, openHomeId: nil) == .overview)
-        #expect(homesView(homes: homes, openHomeId: "h2") == .today(dad, canGoBack: true))
-        #expect(homesView(homes: homes, openHomeId: "removed") == .overview)
+        #expect(homesView(homes: homes, tab: nil) == .overview)
+        #expect(homesView(homes: homes, tab: .all) == .overview)
+        #expect(homesView(homes: homes, tab: .home("h2")) == .today(dad))
+        #expect(homesView(homes: homes, tab: .home("removed")) == .overview)
+        #expect(homesView(homes: homes, tab: .add) == .overview)
     }
 }

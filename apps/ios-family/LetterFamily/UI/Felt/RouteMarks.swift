@@ -85,8 +85,7 @@ struct MorningTag: View {
     }
 }
 
-/// A home's label as a small felt name tag, stitched in gold (the overview's cards, the top
-/// of a home's TODAY and its fold).
+/// A home's label as a small felt name tag, stitched in gold (the overview's cards).
 struct HomeNamePatch: View {
     let label: String
 
