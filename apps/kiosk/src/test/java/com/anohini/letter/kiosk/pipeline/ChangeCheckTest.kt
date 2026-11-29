@@ -11,11 +11,43 @@ import org.junit.Test
 class ChangeCheckTest {
 
     private class FakeModel(private val answer: () -> String?) : TextModel {
-        val prompts = mutableListOf<String>()
-        override suspend fun generate(prompt: String): String? {
+        val prompts = mutableListOf<TextPrompt>()
+        override suspend fun generate(prompt: TextPrompt): String? {
             prompts += prompt
             return answer()
         }
+    }
+
+    /**
+     * The route of [com.anohini.letter.kiosk.caption.FirebaseTextModel] without Firebase: two
+     * on-device tiers, then the cloud, each given [TextPrompt.forTier]; records what each one got.
+     */
+    private class TieredFakeModel(private val onDeviceFails: Boolean) : TextModel {
+        val onDevicePrompts = mutableListOf<String>()
+        val cloudPrompts = mutableListOf<String>()
+        override suspend fun generate(prompt: TextPrompt): String? = TieredGeneration(TierCooldown()).run(
+            listOf(
+                onDeviceTier("on-device-preview", prompt),
+                onDeviceTier("on-device-stable", prompt),
+                GenerationTier("cloud", onDevice = false) {
+                    cloudPrompts += prompt.forTier(onDevice = false)
+                    "NEW"
+                }
+            )
+        )
+
+        private fun onDeviceTier(name: String, prompt: TextPrompt) = GenerationTier<String?>(name, onDevice = true) {
+            onDevicePrompts += prompt.forTier(onDevice = true)
+            if (onDeviceFails) error("AICore busy") else "SAME"
+        }
+    }
+
+    private val names = listOf("Teruko", "Mom")
+    private val earlier = "Teruko seems to be reading Mom's letter on the sofa."
+    private val current = "teruko seems to be making tea with MOM."
+
+    private fun assertNoNames(prompt: String) {
+        listOf("teruko", "mom").forEach { name -> assertFalse("\"$name\" in: $prompt", prompt.lowercase().contains(name)) }
     }
 
     // --- parsing ---
@@ -152,10 +184,97 @@ class ChangeCheckTest {
     fun `the prompt carries both captions and asks for one word`() = runTest {
         val model = FakeModel { "NEW" }
         CaptionChangeCheck(model).decide(CaptureReason.MOTION, "Earlier caption.", "Current caption.")
-        val prompt = model.prompts.single()
+        val prompt = model.prompts.single().onDevice
         assertTrue(prompt.contains("Earlier caption."))
         assertTrue(prompt.contains("Current caption."))
         assertTrue(prompt.contains("NEW"))
         assertTrue(prompt.contains("SAME"))
+    }
+
+    // --- registered names (never to the cloud) ---
+
+    @Test
+    fun `on the device the captions go in as written, names and all`() = runTest {
+        val model = FakeModel { "NEW" }
+        CaptionChangeCheck(model, registeredNames = { names }).decide(CaptureReason.MOTION, earlier, current)
+        val prompt = model.prompts.single()
+        assertEquals(changeCheckPrompt(earlier, current), prompt.onDevice)
+    }
+
+    @Test
+    fun `for the cloud every registered name in both captions is replaced by someone`() = runTest {
+        val model = FakeModel { "NEW" }
+        CaptionChangeCheck(model, registeredNames = { names }).decide(CaptureReason.MOTION, earlier, current)
+        val cloud = checkNotNull(model.prompts.single().cloud)
+        assertEquals(
+            changeCheckPrompt(
+                "Someone seems to be reading someone's letter on the sofa.",
+                "Someone seems to be making tea with someone."
+            ),
+            cloud
+        )
+        assertNoNames(cloud)
+    }
+
+    @Test
+    fun `a change check falling back to the cloud gets the captions without names`() = runTest {
+        val model = TieredFakeModel(onDeviceFails = true)
+        val outcome = CaptionChangeCheck(model, registeredNames = { names }).decide(CaptureReason.MOTION, earlier, current)
+        assertEquals(SendOutcome.NEW, outcome)
+        assertEquals(2, model.onDevicePrompts.size)
+        model.onDevicePrompts.forEach { assertTrue(it.contains(earlier) && it.contains(current)) }
+        val cloud = model.cloudPrompts.single()
+        assertTrue(cloud.contains("Someone seems to be reading someone's letter on the sofa."))
+        assertTrue(cloud.contains("Someone seems to be making tea with someone."))
+        assertNoNames(cloud)
+    }
+
+    @Test
+    fun `a change check answered on the device never reaches the cloud`() = runTest {
+        val model = TieredFakeModel(onDeviceFails = false)
+        val outcome = CaptionChangeCheck(model, registeredNames = { names }).decide(CaptureReason.MOTION, earlier, current)
+        assertEquals(SendOutcome.SAME, outcome)
+        assertEquals(listOf(changeCheckPrompt(earlier, current)), model.onDevicePrompts)
+        assertTrue(model.cloudPrompts.isEmpty())
+    }
+
+    @Test
+    fun `when the names cannot be read the cloud is not asked and the caption is sent`() = runTest {
+        val failures = mutableListOf<Throwable>()
+        val model = TieredFakeModel(onDeviceFails = true)
+        val check = CaptionChangeCheck(model, registeredNames = { error("faces unreadable") }, onFailure = { failures += it })
+        val outcome = check.decide(CaptureReason.MOTION, earlier, current)
+        assertEquals(SendOutcome.CHECK_FAILED, outcome)
+        assertTrue(model.cloudPrompts.isEmpty())
+        assertTrue(failures.single() is CloudPromptUnavailableException)
+    }
+
+    @Test
+    fun `when the names cannot be read the device still checks the captions`() = runTest {
+        val model = TieredFakeModel(onDeviceFails = false)
+        val outcome = CaptionChangeCheck(model, registeredNames = { error("faces unreadable") })
+            .decide(CaptureReason.MOTION, earlier, current)
+        assertEquals(SendOutcome.SAME, outcome)
+        assertEquals(1, model.onDevicePrompts.size)
+    }
+
+    @Test
+    fun `without registered names both prompts are the same`() = runTest {
+        val model = FakeModel { "NEW" }
+        CaptionChangeCheck(model).decide(CaptureReason.MOTION, "Someone seems to be reading.", "The room seems quiet.")
+        val prompt = model.prompts.single()
+        assertEquals(prompt.onDevice, prompt.cloud)
+    }
+
+    @Test
+    fun `the names are read only when a model is asked`() = runTest {
+        var reads = 0
+        val check = CaptionChangeCheck(FakeModel { "NEW" }, registeredNames = { reads++; names })
+        check.decide(CaptureReason.MOTION, null, current)
+        check.decide(CaptureReason.HEARTBEAT, earlier, current)
+        check.decide(CaptureReason.MOTION, current, current)
+        assertEquals(0, reads)
+        check.decide(CaptureReason.MOTION, earlier, current)
+        assertEquals(1, reads)
     }
 }

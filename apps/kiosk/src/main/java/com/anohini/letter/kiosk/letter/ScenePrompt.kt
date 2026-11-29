@@ -1,5 +1,7 @@
 package com.anohini.letter.kiosk.letter
 
+import com.anohini.letter.kiosk.pipeline.TextPrompt
+
 /*
  * The prompt for the scene of Ano's illustration (docs/experience.md, "Ano's illustration"):
  * text only, the finished letter in, one small JSON object out. The model only describes the
@@ -35,3 +37,10 @@ fun scenePrompt(letterText: String): String =
         "\nHow to fill it in:\n" + SCENE_RULES.joinToString("") { "- $it\n" } +
         "\nLetter:\n" + letterText.trim() + "\n" +
         "\nJSON:"
+
+/**
+ * The scene's prompts: on the device, the letter as written; for the cloud, the letter with
+ * every one of [names] replaced by "someone" ([withoutNames]).
+ */
+fun scenePrompts(letterText: String, names: List<String>): TextPrompt =
+    TextPrompt(onDevice = scenePrompt(letterText), cloud = scenePrompt(withoutNames(letterText, names)))

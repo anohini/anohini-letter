@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.letter
 
+import com.anohini.letter.kiosk.pipeline.TextPrompt
 import com.anohini.letter.kiosk.pipeline.normalizeForComparison
 import java.time.Instant
 import java.time.ZoneId
@@ -88,8 +89,23 @@ fun noteLines(
 }
 
 /**
+ * The letter's prompts: on the device, the notes as written and people named as they name
+ * them; for the cloud, the notes with every one of [names] replaced by "someone"
+ * ([withoutNames]) and people never named, or no cloud prompt when [names] is null (they
+ * could not be read).
+ */
+fun letterPrompts(notes: List<DayNote>, zone: ZoneId, names: List<String>?): TextPrompt =
+    TextPrompt(
+        onDevice = letterPrompt(noteLines(notes, zone), LetterPeople.AS_IN_NOTES),
+        cloud = names?.let { registered ->
+            letterPrompt(noteLines(notes.map { it.copy(text = withoutNames(it.text, registered)) }, zone), LetterPeople.ANONYMOUS)
+        }
+    )
+
+/**
  * [text] with each registered name (whole words, any case) replaced by "someone", for the
- * cloud tier: family names never go to the cloud model, as with captions.
+ * cloud tier: family names never go to the cloud model, as with captions. A possessive keeps
+ * its ending ("Mom's" becomes "someone's"). Used by the letter, its scene and the change check.
  */
 fun withoutNames(text: String, names: List<String>): String {
     val replaced = names.map(String::trim).filter(String::isNotEmpty).sortedByDescending { it.length }

@@ -68,6 +68,14 @@ internal fun captionPromptWithNames(names: List<String>): String {
         SAFETY_HOME_EMPTY_ROOM_RULES
 }
 
+/**
+ * The caption prompt for a tier: an on-device tier names the [names] it matched
+ * ([captionPromptWithNames]); the cloud tier always gets [CAPTION_PROMPT], whatever [names]
+ * holds, so family names never reach the cloud model.
+ */
+internal fun captionPromptForTier(onDevice: Boolean, names: List<String>): String =
+    if (onDevice) captionPromptWithNames(names) else CAPTION_PROMPT
+
 /** "A", "A and B", "A, B and C". */
 internal fun joinNames(names: List<String>): String =
     if (names.size <= 1) {

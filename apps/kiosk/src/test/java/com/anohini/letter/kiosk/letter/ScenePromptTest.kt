@@ -1,6 +1,7 @@
 package com.anohini.letter.kiosk.letter
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,5 +43,17 @@ class ScenePromptTest {
             LetterScene("sofa", "resting with tea", listOf("cup", "cushion"), TimeOfDay.AFTERNOON),
             sceneFrom(example, "She rested on the sofa with a cup of tea and a cushion.")
         )
+    }
+
+    @Test
+    fun `the scene's on-device prompt is the letter as written`() {
+        assertEquals(scenePrompt(letter), scenePrompts(letter, listOf("Teruko")).onDevice)
+    }
+
+    @Test
+    fun `the scene's cloud prompt has every registered name replaced by someone`() {
+        val cloud = checkNotNull(scenePrompts("Teruko seemed to rest on the sofa with teruko's tea.", listOf("Teruko")).cloud)
+        assertTrue(cloud.contains("Letter:\nSomeone seemed to rest on the sofa with someone's tea.\n"))
+        assertFalse(cloud.lowercase().contains("teruko"))
     }
 }

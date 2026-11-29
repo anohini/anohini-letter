@@ -33,9 +33,9 @@ data class CaptionEngineConfig(
  * same model: a match call (the collage of frame plus labelled reference faces, see
  * [buildFaceCollage], with [faceMatchPrompt], parsed by [parseMatchedNames]), then the
  * caption call on the plain frame with [captionPromptWithNames]. A failed match call only
- * drops the names. The cloud tier always gets the plain frame and [CAPTION_PROMPT]:
- * family faces and names never leave the kiosk. A null source (feature off) or an empty
- * registry captions exactly as without faces.
+ * drops the names. The cloud tier always gets the plain frame and [CAPTION_PROMPT]
+ * ([captionPromptForTier]): family faces and names never leave the kiosk. A null source
+ * (feature off) or an empty registry captions exactly as without faces.
  *
  * A caption with an off-limits word ([isOffLimitsCaption]) is dropped with
  * [DroppedCaptionException] after the tier that wrote it: the tier still succeeded, so no
@@ -61,12 +61,13 @@ class FirebaseCaptionEngine(
             // An empty answer counts as a tier failure, so the next tier is tried.
             val result = models.generate { model, onDevice ->
                 val names = if (onDevice && collage != null) matchNames(model, collage) else emptyList()
-                val prompt = if (names.isEmpty()) {
+                val promptText = captionPromptForTier(onDevice, names)
+                val prompt = if (promptText == CAPTION_PROMPT) {
                     plainPrompt
                 } else {
                     content {
                         image(scaled)
-                        text(captionPromptWithNames(names))
+                        text(promptText)
                     }
                 }
                 val response = model.generateContent(prompt)

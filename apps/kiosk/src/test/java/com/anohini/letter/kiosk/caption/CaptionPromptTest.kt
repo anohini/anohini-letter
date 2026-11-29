@@ -75,4 +75,18 @@ class CaptionPromptTest {
         assertTrue(captionPromptWithNames(listOf("A", "B", "C")).contains("recognised as: A, B and C."))
         assertEquals("", joinNames(emptyList()))
     }
+
+    @Test
+    fun `the cloud tier always gets the plain prompt, never a name`() {
+        val cloud = captionPromptForTier(onDevice = false, names = listOf("Hide", "Kanata"))
+        assertEquals(CAPTION_PROMPT, cloud)
+        assertFalse(cloud.contains("Hide"))
+        assertFalse(cloud.contains("Kanata"))
+    }
+
+    @Test
+    fun `an on-device tier gets the matched names`() {
+        assertEquals(named, captionPromptForTier(onDevice = true, names = listOf("Hide", "Kanata")))
+        assertEquals(CAPTION_PROMPT, captionPromptForTier(onDevice = true, names = emptyList()))
+    }
 }

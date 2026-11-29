@@ -1,10 +1,14 @@
 package com.anohini.letter.kiosk.pipeline
 
+import com.anohini.letter.kiosk.letter.withoutNames
 import kotlinx.coroutines.CancellationException
 
-/** A text-only model call; returns the raw answer, or null when there is none. */
+/**
+ * A text-only model call on the tiered route; returns the raw answer, or null when there is
+ * none. On-device tiers get [TextPrompt.onDevice], the cloud tier [TextPrompt.cloud].
+ */
 fun interface TextModel {
-    suspend fun generate(prompt: String): String?
+    suspend fun generate(prompt: TextPrompt): String?
 }
 
 enum class ChangeVerdict { NEW, SAME }
@@ -64,19 +68,36 @@ fun changeCheckPrompt(previous: String, current: String): String =
         "Answer with exactly one word: NEW or SAME."
 
 /**
+ * The change check's prompts: on the device, both captions as written (names and all); for
+ * the cloud, every one of [names] in both captions replaced by "someone" ([withoutNames],
+ * the letter's rule), or no cloud prompt when [names] is null (they could not be read).
+ */
+fun changeCheckPrompts(previous: String, current: String, names: List<String>?): TextPrompt =
+    TextPrompt(
+        onDevice = changeCheckPrompt(previous, current),
+        cloud = names?.let { changeCheckPrompt(withoutNames(previous, it), withoutNames(current, it)) }
+    )
+
+/**
  * Content half of the caption send policy: is this caption worth sending to the family?
  * Never throws (except cancellation): any model problem means "send".
+ *
+ * Captions may name registered people ([registeredNames], read only when a model is asked);
+ * the cloud tier never gets those names ([changeCheckPrompts]). If they cannot be read, the
+ * cloud is not asked, so a check that falls through to it fails and the caption is sent.
  */
 class CaptionChangeCheck(
     private val model: TextModel,
+    private val registeredNames: () -> List<String> = { emptyList() },
     private val onFailure: (Throwable) -> Unit = {}
 ) {
     suspend fun decide(reason: CaptureReason, lastSentText: String?, current: String): SendOutcome {
         if (reason == CaptureReason.HEARTBEAT) return SendOutcome.HEARTBEAT
         val previous = lastSentText ?: return SendOutcome.FIRST
         if (normalizeForComparison(previous) == normalizeForComparison(current)) return SendOutcome.IDENTICAL
+        val names = runCatching { registeredNames() }.getOrNull()
         val answer = try {
-            model.generate(changeCheckPrompt(previous, current))
+            model.generate(changeCheckPrompts(previous, current, names))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

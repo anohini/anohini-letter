@@ -87,6 +87,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         sendPolicy = sendPolicy,
         changeCheck = CaptionChangeCheck(
             model = FirebaseTextModel(captionConfig, tierCooldown),
+            // Captions may name registered people; the cloud tier gets them as "someone".
+            registeredNames = { faceRegistry?.names().orEmpty() },
             onFailure = { Log.w(TAG, "Change check failed; sending the caption", it) }
         ),
         motionActivity = motionActivity,

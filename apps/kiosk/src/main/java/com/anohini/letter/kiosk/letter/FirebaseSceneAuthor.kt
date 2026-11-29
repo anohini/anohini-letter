@@ -3,6 +3,7 @@ package com.anohini.letter.kiosk.letter
 import com.anohini.letter.kiosk.caption.CaptionEngineConfig
 import com.anohini.letter.kiosk.caption.HybridModels
 import com.anohini.letter.kiosk.pipeline.TierCooldown
+import com.anohini.letter.kiosk.pipeline.forTier
 import com.google.firebase.ai.type.PublicPreviewAPI
 
 /** Room for one small JSON object; a longer answer is cut off and fails [sceneFrom]. */
@@ -15,7 +16,7 @@ const val SCENE_TEMPERATURE = 0.2f
  * Writes the scene of Ano's illustration with Firebase AI Logic on the captions' tiered route
  * (on-device PREVIEW, then STABLE, then cloud unless privacy-first), sharing their
  * [cooldown]. Text only: the finished letter goes in, never an image. The cloud gets the
- * letter with every registered name replaced by "someone" ([withoutNames]); if the names
+ * letter with every registered name replaced by "someone" ([scenePrompts]); if the names
  * cannot be read there is no scene, as the names check needs them.
  *
  * Only a model that fails falls through to the next tier; an answer that is not a valid
@@ -36,11 +37,8 @@ class FirebaseSceneAuthor(
 
     override suspend fun describe(letterText: String): LetterScene? {
         val names = runCatching { registeredNames() }.getOrNull() ?: return null
-        val onDevicePrompt = scenePrompt(letterText)
-        val cloudPrompt = scenePrompt(withoutNames(letterText, names))
-        val answer = models.generate { model, onDevice ->
-            model.generateContent(if (onDevice) onDevicePrompt else cloudPrompt).text
-        }
+        val prompts = scenePrompts(letterText, names)
+        val answer = models.generate { model, onDevice -> model.generateContent(prompts.forTier(onDevice)).text }
         return sceneFrom(answer, letterText, names)
     }
 }

@@ -127,6 +127,31 @@ class LetterPromptTest {
     }
 
     @Test
+    fun `the letter's on-device prompt keeps the notes' names`() {
+        val notes = listOf(note(7, 40, "Teruko seems to be making tea."), note(10, 5, "Mom seems to be reading."))
+        val prompts = letterPrompts(notes, zone, listOf("Teruko", "Mom"))
+        assertEquals(letterPrompt(noteLines(notes, zone), LetterPeople.AS_IN_NOTES), prompts.onDevice)
+        assertTrue(prompts.onDevice.contains("07:40 Teruko seems to be making tea."))
+    }
+
+    @Test
+    fun `the letter's cloud prompt has no registered name and never names people`() {
+        val notes = listOf(note(7, 40, "Teruko seems to be making tea."), note(10, 5, "Someone seems to be reading MOM's book."))
+        val cloud = checkNotNull(letterPrompts(notes, zone, listOf("Teruko", "Mom")).cloud)
+        assertTrue(cloud.contains("07:40 Someone seems to be making tea."))
+        assertTrue(cloud.contains("10:05 Someone seems to be reading someone's book."))
+        assertTrue(cloud.contains("Refer to people only as \"someone\" or \"a person\""))
+        assertFalse(cloud.contains("Teruko"))
+        // Whole words: the prompt's own rules say "moments".
+        assertFalse(Regex("\\bmom\\b", RegexOption.IGNORE_CASE).containsMatchIn(cloud))
+    }
+
+    @Test
+    fun `without the registered names there is no cloud prompt for the letter`() {
+        assertEquals(null, letterPrompts(listOf(note(7, 40, "Teruko seems to be making tea.")), zone, null).cloud)
+    }
+
+    @Test
     fun `a day without notes gets the one-line quiet letter`() {
         assertEquals(1, QUIET_DAY_LETTER.count { it == '.' })
         assertTrue(QUIET_DAY_LETTER.contains("quiet day"))
