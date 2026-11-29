@@ -24,11 +24,12 @@ data class RoomMenuContent(
 )
 
 /**
- * The room menu's [page]. Debug builds open on two items, "Show pairing code" and "Debug";
- * "Debug" turns the panel to a second page with "Back", Ano's motions, "Show family
- * photos", the face entries, every debug action ([debugEntries]) and the debug line.
- * Release builds (no debug actions) have one page with what the menu always showed there:
- * Ano's motions, "Show pairing code", "Show family photos" and the face entries.
+ * The room menu's [page]. Its first page always has "Show pairing code" and, when face
+ * names are on ([faceMenu] set), "People" (owner, 2026-11-29: faces are a real feature).
+ * Debug builds add "Debug" last, which turns the panel to a second page with "Back", Ano's
+ * motions, "Show family photos", "Import sample faces", every debug action
+ * ([debugEntries]) and the debug line. Release builds (no debug actions) have one page:
+ * Ano's motions, "Show pairing code", "People" and "Show family photos".
  *
  * Every entry that does something first [close]s the menu; "Debug" and "Back" only turn
  * the page ([openPage]). Face entries call [openFaceDialog].
@@ -42,20 +43,20 @@ fun roomMenuContent(
     close: () -> Unit
 ): RoomMenuContent {
     val closing: (MenuEntry) -> MenuEntry = { entry -> entry.copy(onClick = { close(); entry.onClick() }) }
-    val pairing = closing(pairingEntry(actions))
-    val general = (listOf(backgroundToggle(HomeBackground.ROOM, actions.onShowBackground)) + faceEntries(faceMenu, openFaceDialog)).map(closing)
+    val first = listOfNotNull(pairingEntry(actions), peopleEntry(faceMenu, openFaceDialog)).map(closing)
+    val photos = closing(backgroundToggle(HomeBackground.ROOM, actions.onShowBackground))
     return when {
-        !isDebugBuild(actions) -> RoomMenuContent(back = null, showPoses = true, entries = listOf(pairing) + general, showDebugStatus = false)
+        !isDebugBuild(actions) -> RoomMenuContent(back = null, showPoses = true, entries = first + photos, showDebugStatus = false)
         page == RoomMenuPage.TOP -> RoomMenuContent(
             back = null,
             showPoses = false,
-            entries = listOf(pairing, MenuEntry(DEBUG_PAGE_LABEL) { openPage(RoomMenuPage.DEBUG) }),
+            entries = first + MenuEntry(DEBUG_PAGE_LABEL) { openPage(RoomMenuPage.DEBUG) },
             showDebugStatus = false
         )
         else -> RoomMenuContent(
             back = MenuEntry(BACK_LABEL) { openPage(RoomMenuPage.TOP) },
             showPoses = true,
-            entries = general + debugEntries(actions).map(closing),
+            entries = listOf(photos) + (listOfNotNull(sampleFacesEntry(faceMenu, openFaceDialog)) + debugEntries(actions)).map(closing),
             showDebugStatus = true
         )
     }

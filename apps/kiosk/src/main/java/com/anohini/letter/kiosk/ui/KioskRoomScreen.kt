@@ -84,9 +84,10 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * (owner, 2026-11-21). Ano's notes never appear here; they live in the family app.
  *
  * The menu button opens a felt panel ([roomMenuContent]): in debug builds "Show pairing
- * code" and "Debug", which turns it to a page with her motions, the settings, the debug
- * actions and the debug line; in release builds one page with her motions and the
- * settings. A tap outside closes it; Back closes it, or on the debug page goes back a page.
+ * code", "People" (with face names on) and "Debug", which turns it to a page with her
+ * motions, the settings, the debug actions and the debug line; in release builds one page
+ * with her motions and the settings. A tap outside closes it; Back closes it, or on the
+ * debug page goes back a page. "People" opens the People panel ([FaceDialogHost]).
  *
  * While a photo hangs on the wall ([largePhoto]), a tap on the wall frame ([WallFrameTapArea])
  * shows it large over the room ([LargeWallPhotoOverlay], with the family's words); a tap,
@@ -159,7 +160,7 @@ internal fun KioskRoomScreen(
         )
         largePhoto?.let { LargeWallPhotoOverlay(state = photoView, hung = it.hung, decode = it.decode) }
     }
-    FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onDismiss = { dialog = null })
+    FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onShow = { dialog = it })
 }
 
 @Composable

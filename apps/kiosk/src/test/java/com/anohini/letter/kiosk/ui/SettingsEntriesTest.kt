@@ -24,7 +24,8 @@ class SettingsEntriesTest {
         onRemember = {},
         onForget = {},
         onImportSamples = { imported++ },
-        onDialogOpened = {}
+        onDialogOpened = {},
+        loadFace = { null }
     )
 
     private fun labels(entries: List<MenuEntry>) = entries.map { it.label }
@@ -52,20 +53,23 @@ class SettingsEntriesTest {
     }
 
     @Test
-    fun `face items open their dialogs`() {
+    fun `face items open People and the debug sample import`() {
         val entries = settingsEntries(HomeBackground.ROOM, actions, faceMenu) { opened += it }
         assertEquals(
-            listOf(
-                "Show family photos", "Show pairing code", "Remember a face", "Forget faces",
-                "Import sample faces", "Caption now"
-            ),
+            listOf("Show family photos", "Show pairing code", "People", "Import sample faces", "Caption now"),
             labels(entries)
         )
-        entries.drop(2).take(3).forEach { it.onClick() }
-        assertEquals(listOf(FaceDialog.REMEMBER, FaceDialog.FORGET, FaceDialog.IMPORT), opened)
+        entries.drop(2).take(2).forEach { it.onClick() }
+        assertEquals(listOf(FaceDialog.People, FaceDialog.ImportSamples), opened)
         assertEquals(1, imported)
         entries.last().onClick()
         assertEquals(1, captured)
+    }
+
+    @Test
+    fun `release builds have People but no sample import`() {
+        val entries = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugCapture = null), faceMenu.copy(onImportSamples = null)) {}
+        assertEquals(listOf("Show family photos", "Show pairing code", "People"), labels(entries))
     }
 
     @Test

@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * One-shot request for the next camera frame, outside the caption pipeline
- * (used by "Remember a face"). The analyzer takes the pending consumer and hands it
+ * (used by "Add a person" in the People panel). The analyzer takes the pending consumer and hands it
  * a frame; the consumer then owns that frame. Generic so it is testable on the JVM.
  */
 class FrameRequests<F> {

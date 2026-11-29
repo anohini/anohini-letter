@@ -201,6 +201,8 @@ private fun rememberFaceMenu(faces: FaceController): FaceMenu {
         onForget = faces::forget,
         // Debug builds only (the sample directory is null in release).
         onImportSamples = if (faces.sampleDirectory != null) faces::importSamples else null,
-        onDialogOpened = faces::clearMessage
+        onDialogOpened = faces::clearMessage,
+        // Face crops for the People panel, read on this terminal only.
+        loadFace = faces::loadFace
     )
 }

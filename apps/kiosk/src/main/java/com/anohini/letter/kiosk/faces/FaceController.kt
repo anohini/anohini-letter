@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val TAG = "FaceController"
@@ -21,9 +22,9 @@ private const val TAG = "FaceController"
 /** How long "Take photo" waits for the next camera frame. */
 private const val FRAME_TIMEOUT_MILLIS = 5_000L
 
-/** What the face dialogs show. [message] is the last outcome, shown until cleared. */
+/** What the People panel and its dialogs show. [message] is the last outcome, shown until cleared. */
 data class FaceUiState(
-    val names: List<String> = emptyList(),
+    val people: RegisteredPeople = RegisteredPeople(),
     val busy: Boolean = false,
     val message: String? = null,
     /** True right after a face was saved, so the dialog can offer "Done". */
@@ -31,7 +32,8 @@ data class FaceUiState(
 )
 
 /**
- * "Remember a face", "Forget faces" and the debug sample import. Work runs on its own
+ * The People panel's work: adding a person ("Add a person": a name and one face),
+ * forgetting one, their face crops, and the debug sample import. Work runs on its own
  * background scope; call [close] when the owner is cleared.
  * [sampleDirectory] is non-null only in debug builds.
  */
@@ -45,7 +47,7 @@ class FaceController(
     val state: StateFlow<FaceUiState> = _state.asStateFlow()
 
     init {
-        launchWork { refreshNames() }
+        launchWork { refreshPeople() }
     }
 
     fun clearMessage() {
@@ -83,6 +85,18 @@ class FaceController(
         launchWork { registry.forget(name) }
     }
 
+    /** [person]'s face crop for the People panel, read off the main thread; null if unreadable. */
+    suspend fun loadFace(person: RegisteredPerson): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            registry.loadFace(person)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "A face crop could not be read", e)
+            null
+        }
+    }
+
     fun importSamples() {
         val directory = sampleDirectory ?: return
         if (_state.value.busy) return
@@ -101,12 +115,12 @@ class FaceController(
         _state.update { it.copy(message = outcome.message, saved = outcome is RegistrationOutcome.Saved) }
     }
 
-    private fun refreshNames() {
-        val names = registry.names()
-        _state.update { it.copy(names = names) }
+    private fun refreshPeople() {
+        val people = registry.people()
+        _state.update { it.copy(people = people) }
     }
 
-    /** Runs [block] marked busy, then refreshes the names; failures become a calm message. */
+    /** Runs [block] marked busy, then refreshes the people; failures become a calm message. */
     private fun launchWork(block: suspend () -> Unit) {
         _state.update { it.copy(busy = true, message = null, saved = false) }
         scope.launch {
@@ -118,7 +132,7 @@ class FaceController(
                 Log.w(TAG, "Face operation failed", e)
                 show(RegistrationOutcome.Failed)
             } finally {
-                runCatching { refreshNames() }.onFailure { Log.w(TAG, "Could not list faces", it) }
+                runCatching { refreshPeople() }.onFailure { Log.w(TAG, "Could not list faces", it) }
                 _state.update { it.copy(busy = false) }
             }
         }

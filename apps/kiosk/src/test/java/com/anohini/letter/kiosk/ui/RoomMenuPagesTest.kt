@@ -32,7 +32,14 @@ class RoomMenuPagesTest {
         onShowBackground = { calls += "background $it" }
     )
 
-    private val faceMenu = FaceMenu(state = FaceUiState(), onRemember = {}, onForget = {}, onImportSamples = null, onDialogOpened = {})
+    private val faceMenu = FaceMenu(
+        state = FaceUiState(),
+        onRemember = {},
+        onForget = {},
+        onImportSamples = null,
+        onDialogOpened = { calls += "opened" },
+        loadFace = { null }
+    )
 
     private fun content(onPage: RoomMenuPage, actions: KioskActions = debugActions, faces: FaceMenu? = null) =
         roomMenuContent(
@@ -69,16 +76,28 @@ class RoomMenuPagesTest {
     }
 
     @Test
+    fun `with face names on, debug builds open on the pairing code, People and Debug last`() {
+        assertEquals(listOf(SHOW_PAIRING_CODE, PEOPLE_LABEL, DEBUG_PAGE_LABEL), content(RoomMenuPage.TOP, faces = faceMenu).labels())
+    }
+
+    @Test
     fun `the debug page has Back, the motions, the settings, every debug action and the debug line`() {
         val debug = content(RoomMenuPage.DEBUG, faces = faceMenu)
         assertEquals(BACK_LABEL, debug.back?.label)
         assertTrue(debug.showPoses)
         assertTrue(debug.showDebugStatus)
         assertEquals(
-            listOf("Show family photos", "Remember a face", "Forget faces", "Caption now", "Show a family message", "Night now", "Nihi comes now"),
+            listOf("Show family photos", "Caption now", "Show a family message", "Night now", "Nihi comes now"),
             debug.labels()
         )
         assertFalse(SHOW_PAIRING_CODE in debug.labels())
+    }
+
+    @Test
+    fun `faces are not on the debug page, only the debug sample import`() {
+        val debug = content(RoomMenuPage.DEBUG, faces = faceMenu.copy(onImportSamples = { calls += "import" })).labels()
+        assertEquals(listOf("Show family photos", IMPORT_SAMPLE_FACES), debug.take(2))
+        listOf(PEOPLE_LABEL, "Remember a face", "Forget faces").forEach { assertFalse(it in debug) }
     }
 
     @Test
@@ -97,20 +116,35 @@ class RoomMenuPagesTest {
     }
 
     @Test
-    fun `face entries open their dialog after closing the menu`() {
-        content(RoomMenuPage.DEBUG, faces = faceMenu).entries.first { it.label == "Remember a face" }.onClick()
-        assertEquals(listOf("close"), calls)
-        assertEquals(listOf(FaceDialog.REMEMBER), opened)
+    fun `People opens the People panel after closing the menu`() {
+        content(RoomMenuPage.TOP, faces = faceMenu).entries.first { it.label == PEOPLE_LABEL }.onClick()
+        assertEquals(listOf("close", "opened"), calls)
+        assertEquals(listOf<FaceDialog>(FaceDialog.People), opened)
     }
 
     @Test
-    fun `release builds keep one page with what they showed before, and no Debug`() {
+    fun `the debug sample import opens its dialog and starts the import`() {
+        content(RoomMenuPage.DEBUG, faces = faceMenu.copy(onImportSamples = { calls += "import" }))
+            .entries.first { it.label == IMPORT_SAMPLE_FACES }.onClick()
+        assertEquals(listOf("close", "opened", "import"), calls)
+        assertEquals(listOf<FaceDialog>(FaceDialog.ImportSamples), opened)
+    }
+
+    @Test
+    fun `release builds keep one page with the motions, the pairing code, People and the photos`() {
         val release = content(RoomMenuPage.TOP, actions = releaseActions, faces = faceMenu)
-        assertEquals(listOf(SHOW_PAIRING_CODE, "Show family photos", "Remember a face", "Forget faces"), release.labels())
+        assertEquals(listOf(SHOW_PAIRING_CODE, PEOPLE_LABEL, "Show family photos"), release.labels())
         assertTrue(release.showPoses)
         assertFalse(release.showDebugStatus)
         assertNull(release.back)
         assertFalse(DEBUG_PAGE_LABEL in release.labels())
+    }
+
+    @Test
+    fun `with face names off there is no People entry, in either build`() {
+        assertEquals(listOf(SHOW_PAIRING_CODE, "Show family photos"), content(RoomMenuPage.TOP, actions = releaseActions).labels())
+        assertEquals(listOf(SHOW_PAIRING_CODE, DEBUG_PAGE_LABEL), content(RoomMenuPage.TOP).labels())
+        assertFalse(PEOPLE_LABEL in content(RoomMenuPage.DEBUG).labels())
     }
 
     @Test

@@ -114,7 +114,7 @@ class KioskViewModel(
     private val lateWakeUp: LateWakeUpMonitor? = null,
     /** Ano's daily letter; follows the room's night and morning ([roomPhase]). Null: no letter. */
     private val letters: DailyLetters? = null,
-    /** Registered faces (menu "Remember a face"); null when FACE_NAMES_ENABLED is off. */
+    /** Registered faces (menu "People"); null when FACE_NAMES_ENABLED is off. */
     val faces: FaceController? = null,
     /** One-shot frame requests served by the camera analyzer before the caption gate. */
     val frameRequests: FrameRequests<Bitmap> = FrameRequests(),

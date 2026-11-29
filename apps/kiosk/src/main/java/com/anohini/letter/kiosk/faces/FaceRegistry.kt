@@ -19,6 +19,16 @@ class FaceRegistry(
 
     fun names(): List<String> = store.list().map { it.name }
 
+    /** The registered people with their face keys, for the People panel. */
+    fun people(): RegisteredPeople = RegisteredPeople.of(store.list())
+
+    /**
+     * [person]'s face crop, decoded for the People panel on this terminal (it is never
+     * sent anywhere). Null when it cannot be read. The caller owns the bitmap.
+     */
+    fun loadFace(person: RegisteredPerson): Bitmap? =
+        store.read(FaceEntry(person.name, person.faceKey))?.let(::decodeFaceJpeg)
+
     /** True when [name] would be a new (fifth) face; checked before taking a photo. */
     fun isFullFor(name: String): Boolean {
         val entries = store.list()

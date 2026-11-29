@@ -8,7 +8,7 @@ fun faceCountOf(detected: Int): FaceCount = when {
     else -> FaceCount.MANY
 }
 
-/** Result of "Remember a face", with the calm sentence shown on the kiosk. */
+/** Result of "Add a person" (registering a face), with the calm sentence shown on the kiosk. */
 sealed class RegistrationOutcome(val message: String) {
     class Saved(name: String, replaced: Boolean) :
         RegistrationOutcome(if (replaced) "Updated the face for $name." else "Remembered $name.")

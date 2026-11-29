@@ -9,6 +9,12 @@ data class MenuEntry(val label: String, val onClick: () -> Unit)
 /** The menu entry that shows a fresh pairing code ([KioskActions.onPairAnotherPhone]). */
 const val SHOW_PAIRING_CODE = "Show pairing code"
 
+/** The menu entry that opens the People panel ([FaceDialog.People]), when face names are on. */
+const val PEOPLE_LABEL = "People"
+
+/** Debug menu entry that imports the sample faces pushed with adb ([FaceMenu.onImportSamples]). */
+const val IMPORT_SAMPLE_FACES = "Import sample faces"
+
 /** Debug menu entries for the daily letter ([KioskActions.onDebugWriteLetter], [KioskActions.onDebugSendLetter]). */
 const val WRITE_LETTER_NOW = "Write the letter now"
 const val SEND_LETTER_NOW = "Send the letter now"
@@ -23,8 +29,9 @@ const val USE_REAL_WALL_PHOTOS = "Use real wall photos"
 /**
  * The settings for the person setting up the terminal, in menu order (the photo frame's
  * menu; Ano's room pages them, [roomMenuContent]): the background toggle, "Show pairing
- * code", face items (when face names are on), and the debug entries ([debugEntries]).
- * Face items call [openFaceDialog]; the caller hosts the dialog and closes its own menu.
+ * code", "People" (when face names are on), and, in debug builds, "Import sample faces"
+ * and the debug entries ([debugEntries]). Face items call [openFaceDialog]; the caller
+ * hosts the dialog and closes its own menu.
  */
 fun settingsEntries(
     background: HomeBackground,
@@ -32,7 +39,8 @@ fun settingsEntries(
     faceMenu: FaceMenu?,
     openFaceDialog: (FaceDialog) -> Unit
 ): List<MenuEntry> = listOf(backgroundToggle(background, actions.onShowBackground), pairingEntry(actions)) +
-    faceEntries(faceMenu, openFaceDialog) + debugEntries(actions)
+    listOfNotNull(peopleEntry(faceMenu, openFaceDialog), sampleFacesEntry(faceMenu, openFaceDialog)) +
+    debugEntries(actions)
 
 internal fun pairingEntry(actions: KioskActions): MenuEntry = MenuEntry(SHOW_PAIRING_CODE, actions.onPairAnotherPhone)
 
@@ -65,20 +73,21 @@ internal fun backgroundToggle(background: HomeBackground, show: (HomeBackground)
         HomeBackground.PHOTOS -> MenuEntry("Show Ano's room") { show(HomeBackground.ROOM) }
     }
 
-internal fun faceEntries(faceMenu: FaceMenu?, openFaceDialog: (FaceDialog) -> Unit): List<MenuEntry> {
-    if (faceMenu == null) return emptyList()
-    val open: (FaceDialog) -> Unit = {
-        faceMenu.onDialogOpened()
-        openFaceDialog(it)
-    }
-    return listOfNotNull(
-        MenuEntry("Remember a face") { open(FaceDialog.REMEMBER) },
-        MenuEntry("Forget faces") { open(FaceDialog.FORGET) },
-        faceMenu.onImportSamples?.let { importSamples ->
-            MenuEntry("Import sample faces") {
-                open(FaceDialog.IMPORT)
-                importSamples()
-            }
+/** "People" (null when face names are off): the People panel, with a fresh status. */
+internal fun peopleEntry(faceMenu: FaceMenu?, openFaceDialog: (FaceDialog) -> Unit): MenuEntry? =
+    faceMenu?.let { menu ->
+        MenuEntry(PEOPLE_LABEL) {
+            menu.onDialogOpened()
+            openFaceDialog(FaceDialog.People)
         }
-    )
+    }
+
+/** Debug builds only (null otherwise): "Import sample faces" opens its dialog and starts the import. */
+internal fun sampleFacesEntry(faceMenu: FaceMenu?, openFaceDialog: (FaceDialog) -> Unit): MenuEntry? {
+    val importSamples = faceMenu?.onImportSamples ?: return null
+    return MenuEntry(IMPORT_SAMPLE_FACES) {
+        faceMenu.onDialogOpened()
+        openFaceDialog(FaceDialog.ImportSamples)
+        importSamples()
+    }
 }

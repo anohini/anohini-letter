@@ -51,7 +51,7 @@ class MotionAnalyzer(
     }
 
     private fun handle(image: ImageProxy) {
-        // A requested frame (e.g. "Remember a face") is served first, outside the caption gate.
+        // A requested frame (e.g. "Add a person") is served first, outside the caption gate.
         frameRequests?.takePending()?.let { consumer ->
             deliverRequested(image, consumer)
             return

@@ -40,14 +40,14 @@ fun KioskMenuButton(
             }
         }
     }
-    FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onDismiss = { dialog = null })
+    FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onShow = { dialog = it })
 }
 
-/** Hosts the open face dialog, if any. */
+/** Hosts the open face dialog, if any; [onShow] switches to another one or closes them (null). */
 @Composable
-internal fun FaceDialogSlot(dialog: FaceDialog?, faceMenu: FaceMenu?, onDismiss: () -> Unit) {
+internal fun FaceDialogSlot(dialog: FaceDialog?, faceMenu: FaceMenu?, onShow: (FaceDialog?) -> Unit) {
     if (faceMenu != null && dialog != null) {
-        FaceDialogHost(dialog = dialog, menu = faceMenu, onDismiss = onDismiss)
+        FaceDialogHost(dialog = dialog, menu = faceMenu, onShow = onShow)
     }
 }
 
