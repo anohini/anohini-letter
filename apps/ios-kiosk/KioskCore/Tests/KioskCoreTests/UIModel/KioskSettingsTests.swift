@@ -15,7 +15,7 @@ final class SettingsRecorder {
         morning: Bool = false,
         wallPhoto: Bool = false,
         toggleRealWallPhotos: Bool = false,
-        realWallPhotos: Bool = false,
+        realWallPhotos: Bool = true,
         postLetter: Bool = false,
         nihi: Bool = false,
         tests: [MenuEntry] = []
@@ -75,14 +75,20 @@ struct KioskSettingsTests {
         #expect(recorder.counts["family"] == 1)
     }
 
-    @Test("debug builds can switch the wall between real and placeholder photos")
+    @Test("debug builds show the family's photos on the wall, and sample pictures only on request")
     func realPhotos() {
-        let placeholder = settingsEntries(background: .room, actions: recorder.actions(toggleRealWallPhotos: true))
-        #expect(placeholder.last?.label == "Use real wall photos")
-        placeholder.last?.onClick()
+        let real = settingsEntries(background: .room, actions: recorder.actions(toggleRealWallPhotos: true))
+        #expect(real.last?.label == "Use sample wall pictures")
+        real.last?.onClick()
         #expect(recorder.counts["toggle"] == 1)
-        let real = settingsEntries(background: .room, actions: recorder.actions(toggleRealWallPhotos: true, realWallPhotos: true))
-        #expect(real.last?.label == "Use placeholder wall photos")
+        let samples = settingsEntries(background: .room, actions: recorder.actions(toggleRealWallPhotos: true, realWallPhotos: false))
+        #expect(samples.last?.label == "Use real wall photos")
+    }
+
+    @Test("the wall shows the family's photos unless told otherwise")
+    func realPhotosByDefault() {
+        let actions = KioskActions(onPairAnotherPhone: {}, onPairingDone: {}, onDebugCapture: {}, onShowBackground: { _ in })
+        #expect(actions.debugRealWallPhotos)
     }
 
     @Test("debug builds list their tests after the family message")
@@ -110,7 +116,7 @@ struct KioskSettingsTests {
             background: .room,
             actions: recorder.actions(wallPhoto: true, toggleRealWallPhotos: true, postLetter: true, nihi: true)
         )
-        #expect(labels(entries).suffix(4) == ["Hang or swap the photo now", "Use real wall photos", "Post a letter (no note sent)", "Nihi comes now"])
+        #expect(labels(entries).suffix(4) == ["Hang or swap the photo now", "Use sample wall pictures", "Post a letter (no note sent)", "Nihi comes now"])
         entries[entries.count - 2].onClick()
         #expect(recorder.counts["post"] == 1)
         #expect(recorder.counts["nihi"] == nil)

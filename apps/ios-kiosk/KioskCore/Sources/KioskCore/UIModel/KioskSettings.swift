@@ -46,9 +46,10 @@ public struct KioskActions: Sendable {
     public let onDebugPostLetter: TapAction?
     /// Debug builds only: Nihi comes for a letter waiting in the mailbox now.
     public let onDebugNihi: TapAction?
-    /// Debug builds only: switch the wall between the family's photos and the placeholders.
+    /// Debug builds only: switch the wall between the family's photos and the sample pictures.
     public let onDebugToggleRealWallPhotos: TapAction?
-    /// Debug builds only: the wall shows the family's photos (not the placeholders).
+    /// Debug builds only: the wall shows the family's photos (as it does from the start), not
+    /// the sample pictures (shown only on request).
     public let debugRealWallPhotos: Bool
 
     public init(
@@ -64,7 +65,7 @@ public struct KioskActions: Sendable {
         onDebugPostLetter: TapAction? = nil,
         onDebugNihi: TapAction? = nil,
         onDebugToggleRealWallPhotos: TapAction? = nil,
-        debugRealWallPhotos: Bool = false
+        debugRealWallPhotos: Bool = true
     ) {
         self.onPairAnotherPhone = onPairAnotherPhone
         self.onPairingDone = onPairingDone
@@ -103,7 +104,7 @@ func debugEntries(_ actions: KioskActions) -> [MenuEntry] {
         actions.onDebugCapture.map { MenuEntry(label: "Caption now", onClick: $0) },
         actions.onDebugFamilyMessage.map { MenuEntry(label: "Show a family message", onClick: $0) }
     ]
-    let realPhotosLabel = actions.debugRealWallPhotos ? "Use placeholder wall photos" : "Use real wall photos"
+    let realPhotosLabel = actions.debugRealWallPhotos ? "Use sample wall pictures" : "Use real wall photos"
     let tail: [MenuEntry?] = [
         actions.onDebugNight.map { MenuEntry(label: "Night now", onClick: $0) },
         actions.onDebugMorning.map { MenuEntry(label: "Morning now", onClick: $0) },

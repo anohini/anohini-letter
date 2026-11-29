@@ -264,6 +264,22 @@ struct WallFrameRestoreTests {
         #expect(rig.stage.incoming == "b")
     }
 
+    @Test("a sample picture saved by an earlier debug run is not among the family's photos: the first one is hung once they load")
+    func samplePictureNotRestored() {
+        let store = FakeHungPhotoStore(saved: "placeholder-sunset")
+        let rig = WallFrameRig(photoIds: nil, store: store)
+        rig.run()
+        #expect(rig.prepared.isEmpty, "nothing decided before the family's photos have loaded")
+        rig.photoIds.set(["f1", "f2"])
+        #expect(rig.prepared == ["f1"], "the sample picture is never prepared")
+        #expect(!rig.fade.dark.value)
+        #expect(rig.state.playing == rig.clips.toAway)
+        #expect(rig.stage.incoming == "f1")
+        rig.playOnStageUntilRest()
+        #expect(rig.stage.wallFrame.value.hung == "f1")
+        #expect(store.saved == "f1", "the family's photo replaces the sample picture in the store")
+    }
+
     @Test("a saved photo that cannot be decoded is not restored: the first photo is hung at once")
     func undecodableNotRestored() {
         let rig = WallFrameRig(photoIds: ["b", "a"], store: FakeHungPhotoStore(saved: "a"))

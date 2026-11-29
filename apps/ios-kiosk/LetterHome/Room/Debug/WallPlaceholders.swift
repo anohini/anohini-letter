@@ -1,9 +1,10 @@
 import CoreGraphics
 
-/// Debug builds hang drawn placeholder pictures on the room's wall instead of the family's
-/// photos (port of the Android debug build's `debugWallPictures`), so testing and
-/// screenshots never show a real photo. Several, so swaps show; landscape ones (cropped to
-/// fill the frame) alternate with a portrait and a square one (shown whole on a mat).
+/// Debug builds can hang drawn sample pictures on the room's wall instead of the family's
+/// photos (port of the Android debug build's `debugWallPictures`): on request ("Use sample
+/// wall pictures", `-roomScript` `samples`) and in the room alone (`-roomOnly`), so
+/// screenshots need not show a real photo. Several, so swaps show; landscape ones (cropped
+/// to fill the frame) alternate with a portrait and a square one (shown whole on a mat).
 enum WallPlaceholders {
     static func all() -> [(id: String, image: CGImage)] {
         [

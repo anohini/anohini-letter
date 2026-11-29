@@ -16,7 +16,7 @@ import Observation
 /// `phase` (the rules' day or night), `wallWords` (the felt card under the clock),
 /// `fadeDark` (the fade through dark, drawn by `RoomView`), the director's state and the
 /// menu poses, and the debug actions ("Night now", "Morning now", the wall photo, posting a
-/// letter, Nihi, the placeholders). Main actor.
+/// letter, Nihi, the sample pictures). Main actor.
 @MainActor
 @Observable
 final class RoomController {
@@ -51,12 +51,15 @@ final class RoomController {
     @ObservationIgnored private var started = false
     @ObservationIgnored private let hasNightClips: Bool
 
-    /// `placeholders` (debug builds): pictures hung instead of the family's photos until
-    /// `toggleRealWallPhotos`; nil hangs the family's photos.
+    /// `placeholders` (debug builds): sample pictures the wall can show instead of the
+    /// family's photos (`setWallUsesRealPhotos`, `toggleRealWallPhotos`); nil: only the
+    /// family's photos. The wall starts on the family's photos unless `startsOnPlaceholders`
+    /// (the room alone, which has no family photos).
     init(
         pipeline: (any KioskPipeline)?,
         hungPhotoStore: HungPhotoStore? = UserDefaultsHungPhotoStore(),
         placeholders: [(id: String, image: CGImage)]? = nil,
+        startsOnPlaceholders: Bool = false,
         graph: ClipGraph = RoomBundle.availableGraph(),
         scheduler: RoomScheduler = MainRoomScheduler(),
         restInterval: @escaping () -> Int64 = { restIntervalMillis() }
@@ -72,7 +75,7 @@ final class RoomController {
         self.placeholders = placeholders
         self.fade = fade
         self.anoState = director.value
-        self.wallUsesRealPhotos = placeholders == nil
+        self.wallUsesRealPhotos = placeholders == nil || !startsOnPlaceholders
         self.hasNightClips = graph.clip(named: nightClip.name) != nil
         // The night waits for Nihi to leave (at most 60 s), then for her to come to rest (at most 15 s).
         self.roomNight = RoomNight(
@@ -121,7 +124,7 @@ final class RoomController {
         wallFrames.run()
         nihi?.run()
         followPipeline()
-        RoomLog.room.info("Room started with \(director.graph.clips.count) clips, wall frame \(stage.wallClips != nil), Nihi \(nihi != nil)")
+        RoomLog.room.info("Room started with \(director.graph.clips.count) clips, wall frame \(stage.wallClips != nil), Nihi \(nihi != nil), wall \(wallSource)")
     }
 
     /// The app is active and the room on screen (or not): only then does anything play, and the rest timer runs.
@@ -176,7 +179,15 @@ final class RoomController {
     func nihiComesNow() { nihi?.comeNow() }
 
     func toggleRealWallPhotos() {
-        wallUsesRealPhotos.toggle()
+        setWallUsesRealPhotos(!wallUsesRealPhotos)
+    }
+
+    /// Debug: the wall shows the family's photos (true) or the sample pictures (false; only
+    /// with `placeholders`).
+    func setWallUsesRealPhotos(_ real: Bool) {
+        guard real != wallUsesRealPhotos, real || placeholders != nil else { return }
+        wallUsesRealPhotos = real
+        RoomLog.room.info("Wall now shows \(wallSource)")
         updateWallIds()
         updateWallWords()
     }
@@ -281,12 +292,18 @@ final class RoomController {
         photosChanged()
     }
 
+    /// What the wall shows, for the log.
+    var wallSource: String {
+        wallUsesRealPhotos || placeholders == nil ? "family photos" : "sample pictures"
+    }
+
     private func updateWallIds() {
-        if wallUsesRealPhotos || placeholders == nil {
-            wallIds.set(pipeline?.photos.map { $0.map(\.id) })
-        } else {
-            wallIds.set(placeholders?.map(\.id))
-        }
+        let ids = wallUsesRealPhotos || placeholders == nil
+            ? pipeline?.photos.map { $0.map(\.id) }
+            : placeholders?.map(\.id)
+        guard ids != wallIds.value else { return }
+        RoomLog.room.info("Wall \(wallSource): \(ids.map { "\($0.count)" } ?? "not loaded yet")")
+        wallIds.set(ids)
     }
 
     private func updateWallWords() {
@@ -322,6 +339,7 @@ final class RoomController {
             let matted = await Task.detached(priority: .userInitiated) { UncheckedImage(matForWall(box.image, printAspect: printAspect)) }.value
             guard let self else { return done(false) }
             self.stage.photos[id] = WallPicture(matted.image)
+            RoomLog.room.info("Wall picture \(id) ready (\(placeholder == nil ? "family photo" : "sample picture"))")
             done(true)
         }
     }

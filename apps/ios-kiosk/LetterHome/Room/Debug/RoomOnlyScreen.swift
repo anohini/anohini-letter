@@ -2,14 +2,16 @@ import KioskCore
 import SwiftUI
 
 /// Debug builds: Ano's room alone (launch argument `-roomOnly`), without Firebase or the
-/// camera, with the placeholder pictures on the wall, for checking the room on a simulator.
+/// camera, with the sample pictures on the wall (it has no family photos), for checking the
+/// room on a simulator.
 ///
 /// - `-roomRest <seconds>`: the rest timer's interval (default: as in release, 45 to 75 s).
 /// - `-roomScript "<action>@<seconds>,..."`: actions at times since launch: `pose:<name>`
 ///   (an `AnoPose` case, e.g. `pose:tea`), `night`, `morning`, `hang` (the next wall photo
 ///   now), `post` (a letter into the mailbox), `nihi` (Nihi now), `sample` (the sample family
-///   words), `real` (the family's photos instead of the placeholders), `demo` (a chain of
-///   poses, one each time she rests: more than ten clip changes).
+///   words), `real` (the family's photos instead of the sample pictures), `samples` (the
+///   sample pictures instead of the family's photos; the full kiosk starts on the family's
+///   photos), `demo` (a chain of poses, one each time she rests: more than ten clip changes).
 /// - `-roomRestore`: remember the hung photo across launches (as the kiosk does).
 struct RoomOnlyScreen: View {
     static var isRequested: Bool {
@@ -30,6 +32,7 @@ struct RoomOnlyScreen: View {
             pipeline: nil,
             hungPhotoStore: arguments.contains("-roomRestore") ? UserDefaultsHungPhotoStore() : nil,
             placeholders: WallPlaceholders.all(),
+            startsOnPlaceholders: true,
             restInterval: RoomDebugLaunch.restInterval ?? { restIntervalMillis() }
         )
         _controller = State(initialValue: controller)
@@ -122,7 +125,8 @@ final class RoomDebugScript {
         case "post": controller.postLetterNow()
         case "nihi": controller.nihiComesNow()
         case "sample": controller.setShowsSampleMessage(true)
-        case "real": controller.toggleRealWallPhotos()
+        case "real": controller.setWallUsesRealPhotos(true)
+        case "samples": controller.setWallUsesRealPhotos(false)
         case "demo": startDemo()
         default:
             if action.hasPrefix("pose:"), let pose = AnoPose(rawValue: String(action.dropFirst(5))) {
