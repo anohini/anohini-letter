@@ -145,6 +145,38 @@ struct PhotoQuadTableTests {
         #expect(out.fadeAt("out", 9) == 1)
     }
 
+    @Test("keyed quads of another grey than the picture's are taken out; unkeyed ones stay")
+    func keepingPicture() throws {
+        func turn(_ frame: Int, _ key: String, keyed: Int = 1) -> String {
+            "turn,\(frame),0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,\(key),\(keyed),0"
+        }
+        // 0-3 the picture's grey (4 is 10 off on a channel), 5-6 the frame's warm back board,
+        // 7 11 off on one channel, 8 a dissolving print (unkeyed, not grey yet).
+        let tracked = try table(
+            (0..<3).map { turn($0, "126,127,128") } + [turn(3, "125,123,125"), turn(4, "117,127,137")]
+                + [turn(5, "108,98,94"), turn(6, "117,112,109"), turn(7, "127,127,138"), turn(8, "160,154,149", keyed: 0)]
+        )
+        let picture = tracked.keepingPicture(grey: 0x7F7F7F, tolerance: 10)
+        #expect((0...4).allSatisfy { picture.frame("turn", $0) == tracked.frame("turn", $0) })
+        #expect((5...7).allSatisfy { picture.frame("turn", $0) == nil })
+        #expect(picture.frame("turn", 8) == tracked.frame("turn", 8))
+        #expect(picture.frameCount("turn") == 9)
+        #expect(picture.clipNames == tracked.clipNames)
+        // The tracked table stays as it was.
+        #expect(tracked.frame("turn", 5) != nil)
+        #expect(placementAt(picture, ClipFrame("turn", 5)) == nil)
+        #expect(placementAt(picture, ClipFrame("turn", 4))?.alpha == 1)
+    }
+
+    @Test("a key is near a grey when every channel is within the tolerance")
+    func keyNear() throws {
+        let frame = try #require(try table([row("a", 0)]).frame("a", 0))
+        #expect(frame.keyRgb == 0x7F7E7D)
+        #expect(frame.keyIsNear(0x7F7F7F, tolerance: 2))
+        #expect(!frame.keyIsNear(0x7F7F7F, tolerance: 1))
+        #expect(!frame.keyIsNear(0x6C625E, tolerance: 10))
+    }
+
     @Test("placement maps the quad onto the unit square")
     func placement() throws {
         let t = try parsePhotoQuads([
@@ -298,6 +330,31 @@ struct WallFrameAssetTests {
         #expect(abs(hole.left - hung.left) <= 1.5 && abs(hole.top - hung.top) <= 1.5)
         #expect(abs(hole.right - hung.right) <= 2.5 && abs(hole.bottom - hung.bottom) <= 2.5)
         #expect(hungPhotoQuad(table, hangClip: "missing") == hole)
+    }
+
+    @Test("the back of the frame she carries out is not taken for the picture; every other quad is")
+    func backOfFrame() throws {
+        guard let text = try? String(contentsOf: quadsFile, encoding: .utf8) else { return }
+        let tracked = try parsePhotoQuads(text)
+        let picture = Motion2WallFrame.pictureQuads(tracked)
+        // The carry-out turns the frame round: from frame 56 the tracker follows its back board.
+        let back = Set(Array(56...63) + Array(74...103))
+        for index in back {
+            #expect(tracked.frame("ano_r18c_to_r09b", index)?.keyed == true, "\(index)")
+            #expect(placementAt(picture, ClipFrame("ano_r18c_to_r09b", index)) == nil, "\(index)")
+        }
+        for clip in tracked.clipNames {
+            #expect(picture.frameCount(clip) == tracked.frameCount(clip), "\(clip)")
+            for index in 0..<tracked.frameCount(clip) where tracked.frame(clip, index) != nil {
+                let isBack = clip == "ano_r18c_to_r09b" && back.contains(index)
+                #expect((picture.frame(clip, index) != nil) == !isBack, "\(clip) \(index)")
+            }
+        }
+        // The carry-in shows the picture only once it turns its front to the room.
+        #expect(placementAt(picture, ClipFrame("ano_r09b_to_r18c", 47)) == nil)
+        #expect(placementAt(picture, ClipFrame("ano_r09b_to_r18c", 48))?.alpha == 1)
+        #expect(placementAt(picture, ClipFrame("ano_r18c_to_r09b", 55))?.alpha == 1)
+        #expect(hungPhotoQuad(picture, hangClip: "ano_r18c_to_r19") == hungPhotoQuad(tracked, hangClip: "ano_r18c_to_r19"))
     }
 
     @Test("the frame's picture never dissolves, so the photo shows wherever the grey is")

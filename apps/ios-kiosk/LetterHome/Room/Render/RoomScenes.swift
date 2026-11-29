@@ -4,7 +4,8 @@ import ImageIO
 import KioskCore
 
 /// The wall-frame material the renderer draws with (port of Android's `loadRoomScenes`): the
-/// tracked quads of the frame clips, the frame overlay and clean wall plates by day and by
+/// tracked quads of the frame clips where they show the picture (not its back,
+/// `Motion2WallFrame.pictureQuads`), the frame overlay and clean wall plates by day and by
 /// night (build-wall-frame-overlay.py), the night photo tint (the night wall's colour ratio
 /// over the picture), the hung frame's geometry, and the print's shape both passes crop the
 /// wall photo to. Immutable once loaded.
@@ -26,7 +27,8 @@ struct RoomScenes: @unchecked Sendable {
     static func load() -> RoomScenes? {
         do {
             guard let csvURL = RoomBundle.resourceURL(quadsFile, "csv") else { throw RoomSceneError("no \(quadsFile).csv") }
-            let table = try parsePhotoQuads(String(contentsOf: csvURL, encoding: .utf8))
+            // Only where the quads show the picture: never on the back of the frame.
+            let table = Motion2WallFrame.pictureQuads(try parsePhotoQuads(String(contentsOf: csvURL, encoding: .utf8)))
             let dayFrame = try image("ano_wall_frame")
             let dayWall = try image("ano_wall_frame_wall")
             let nightFrame = try image("ano_wall_frame_night")

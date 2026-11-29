@@ -13,6 +13,13 @@ public struct QuadFrame: Equatable, Sendable {
     public let keyRgb: UInt32
     public let keyed: Bool
     public let edgeCut: Bool
+
+    /// True when `keyRgb` is within `tolerance` (0...255) of `grey` (0xRRGGBB) on every channel.
+    public func keyIsNear(_ grey: UInt32, tolerance: Int) -> Bool {
+        [16, 8, 0].allSatisfy { shift in
+            abs(Int((keyRgb >> UInt32(shift)) & 0xFF) - Int((grey >> UInt32(shift)) & 0xFF)) <= tolerance
+        }
+    }
 }
 
 /// Per-clip, per-frame picture quads, as tracked offline by
@@ -49,6 +56,20 @@ public struct PhotoQuadTable: Sendable {
         let fadeIn: Float = start == 0 || !dissolves(frames[start]) ? 1 : Float(index - start + 1) / Float(fadeFrames)
         let fadeOut: Float = end == frames.count - 1 || !dissolves(frames[end]) ? 1 : Float(end - index + 1) / Float(fadeFrames)
         return min(fadeIn, fadeOut, 1)
+    }
+
+    /// The same table without the keyed quads whose key is not `grey` (within `tolerance` on
+    /// every channel): the tracker took some other flat grey for the picture there (the back
+    /// board of the wall frame as she carries it out), and the composite, keyed on that
+    /// colour, would draw the photo on it. Unkeyed quads (a print dissolving, not grey yet)
+    /// stay. Runs, and so the fade, end where the picture turns away.
+    public func keepingPicture(grey: UInt32, tolerance: Int) -> PhotoQuadTable {
+        PhotoQuadTable(clips.mapValues { frames in
+            frames.map { frame in
+                guard let frame, frame.keyed, !frame.keyIsNear(grey, tolerance: tolerance) else { return frame }
+                return nil
+            }
+        })
     }
 
     /// True for the dissolving print at a run's end: unkeyed and not cut by the edge of the video.

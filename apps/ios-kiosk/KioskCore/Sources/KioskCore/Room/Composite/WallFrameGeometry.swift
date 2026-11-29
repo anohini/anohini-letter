@@ -68,6 +68,19 @@ public enum Motion2WallFrame {
     /// The print's shape by the overlay's picture hole: the fallback without the tracked hang quad.
     public static let holePrintAspect: Float = printAspectOf(PlateMapping.toClip(plateHole))
 
+    /// The frame's picture is one flat neutral grey in every clip (the tracker's target grey;
+    /// its tracked keys are 125 to 128 on every channel). Its back board, which the tracker
+    /// also follows as she carries the frame out, is a darker, warmer grey (about 108, 98, 94:
+    /// 18 or more off on a channel).
+    public static let pictureGrey: UInt32 = 0x7F7F7F
+    public static let pictureKeyTolerance = 10
+
+    /// The tracked quads of the frame clips where they show the picture: without those keyed
+    /// on another grey (the back of the frame), so the photo is drawn on the front only.
+    public static func pictureQuads(_ tracked: PhotoQuadTable) -> PhotoQuadTable {
+        tracked.keepingPicture(grey: pictureGrey, tolerance: pictureKeyTolerance)
+    }
+
     /// The hung frame's geometry in clip pixels, with the photo on `photoQuad` (clip pixels).
     public static func geometry(photoQuad: PixelRect) -> WallFrameGeometry {
         WallFrameGeometry(box: PlateMapping.toClip(plateBox), photoQuad: photoQuad, cover: PlateMapping.toClip(plateNail))
