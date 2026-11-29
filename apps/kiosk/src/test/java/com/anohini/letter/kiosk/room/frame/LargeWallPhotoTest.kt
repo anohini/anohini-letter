@@ -50,10 +50,11 @@ class LargeWallPhotoTest {
     }
 
     @Test
-    fun `a tap or Back closes it`() {
+    fun `the close button or Back closes it, even while a finger is on it`() {
         val open = LargePhotoViewer().open("p1", nowMillis = 0L)
         assertEquals(LargePhotoViewer(), open.closed())
         assertNull(open.closed().closesAtMillis)
+        assertEquals("pressing the close button presses the photo first", LargePhotoViewer(), open.pressed(5L).closed())
     }
 
     @Test
@@ -66,12 +67,28 @@ class LargeWallPhotoTest {
     }
 
     @Test
-    fun `a touch that is not a tap starts the 30 s again`() {
-        val touched = LargePhotoViewer().open("p1", nowMillis = 0L).touched(nowMillis = 20_000L)
-        assertEquals(50_000L, touched.closesAtMillis)
-        assertTrue(touched.at(40_000L).isOpen)
-        assertFalse(touched.at(50_000L).isOpen)
-        assertEquals("a touch while closed changes nothing", LargePhotoViewer(), LargePhotoViewer().touched(5L))
+    fun `it never closes by itself while a finger is on it (a pinch, a pan, a long look)`() {
+        val held = LargePhotoViewer().open("p1", nowMillis = 0L).pressed(nowMillis = 20_000L)
+        assertNull(held.closesAtMillis)
+        assertTrue("a minute on, still held", held.at(80_000L).isOpen)
+        assertEquals("another finger down keeps it held", held.copy(lastTouchMillis = 25_000L), held.pressed(25_000L))
+    }
+
+    @Test
+    fun `every touch starts the 30 s again once the fingers are lifted`() {
+        val released = LargePhotoViewer().open("p1", nowMillis = 0L).pressed(nowMillis = 20_000L).released(nowMillis = 90_000L)
+        assertEquals(120_000L, released.closesAtMillis)
+        assertTrue(released.at(119_999L).isOpen)
+        assertFalse(released.at(120_000L).isOpen)
+        val again = released.pressed(100_000L).released(101_000L)
+        assertEquals("a double tap or another pinch", 131_000L, again.closesAtMillis)
+    }
+
+    @Test
+    fun `a touch while closed changes nothing`() {
+        assertEquals(LargePhotoViewer(), LargePhotoViewer().pressed(5L))
+        assertEquals(LargePhotoViewer(), LargePhotoViewer().released(5L))
+        assertEquals("closed, then lifted", LargePhotoViewer(), LargePhotoViewer().open("p1", 0L).pressed(1L).closed().released(2L))
     }
 
     @Test

@@ -25,28 +25,34 @@ fun hungWallPhotoFor(frame: WallFrame, wallIds: List<String>, notes: Map<String,
 
 /**
  * The wall photo shown large over Ano's room ([photoId]; null: closed). It opens on a tap on
- * the wall frame while a photo hangs ([open]) and closes on a tap or Back ([closed]), after
- * [LARGE_PHOTO_TIMEOUT_MILLIS] without a touch ([at]; a touch that is not a tap starts that
- * time again, [touched]), or once its photo no longer hangs ([following]: she starts taking
- * the frame down, or the family deleted it). Times are on one monotonic clock.
+ * the wall frame while a photo hangs ([open]) and closes on its close button or Back
+ * ([closed]; a tap on the photo does not close it, since a tap is part of zooming:
+ * [PhotoZoom]), after [LARGE_PHOTO_TIMEOUT_MILLIS] without a touch ([at]), or once its photo
+ * no longer hangs ([following]: she starts taking the frame down, or the family deleted it).
+ * The timeout never runs while a finger is on it ([held]: a pinch, a pan, a long look) and
+ * starts again once the last finger is lifted ([pressed], [released]). Times are on one
+ * monotonic clock.
  */
-data class LargePhotoViewer(val photoId: String? = null, val lastTouchMillis: Long = 0L) {
+data class LargePhotoViewer(val photoId: String? = null, val lastTouchMillis: Long = 0L, val held: Boolean = false) {
 
     val isOpen: Boolean get() = photoId != null
 
-    /** When it closes by itself; null while closed. */
-    val closesAtMillis: Long? get() = if (isOpen) lastTouchMillis + LARGE_PHOTO_TIMEOUT_MILLIS else null
+    /** When it closes by itself; null while closed or held. */
+    val closesAtMillis: Long? get() = if (isOpen && !held) lastTouchMillis + LARGE_PHOTO_TIMEOUT_MILLIS else null
 
     /** Opens on the photo that hangs now ([hungPhotoId]); nothing opens on an empty wall. */
     fun open(hungPhotoId: String?, nowMillis: Long): LargePhotoViewer =
         hungPhotoId?.let { LargePhotoViewer(photoId = it, lastTouchMillis = nowMillis) } ?: this
 
-    /** A touch on the large photo (any, a tap closes it too). */
-    fun touched(nowMillis: Long): LargePhotoViewer = if (isOpen) copy(lastTouchMillis = nowMillis) else this
+    /** A finger goes down on it (the first or another): held until [released]. */
+    fun pressed(nowMillis: Long): LargePhotoViewer = if (isOpen) copy(lastTouchMillis = nowMillis, held = true) else this
+
+    /** The last finger is lifted (or the touch is cancelled): the timeout starts from now. */
+    fun released(nowMillis: Long): LargePhotoViewer = if (isOpen) copy(lastTouchMillis = nowMillis, held = false) else this
 
     fun closed(): LargePhotoViewer = LargePhotoViewer()
 
-    /** Closed once [LARGE_PHOTO_TIMEOUT_MILLIS] have passed since the last touch. */
+    /** Closed once [LARGE_PHOTO_TIMEOUT_MILLIS] have passed since the last touch (never while held). */
     fun at(nowMillis: Long): LargePhotoViewer = closesAtMillis?.takeIf { nowMillis >= it }?.let { closed() } ?: this
 
     /** Closed once its photo is no longer the one that hangs ([hungPhotoId], null: none). */

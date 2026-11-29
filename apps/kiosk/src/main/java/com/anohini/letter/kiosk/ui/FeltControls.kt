@@ -16,12 +16,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.Felt
+import com.anohini.letter.designsystem.FeltPatch
+import com.anohini.letter.designsystem.FeltShape
 import com.anohini.letter.designsystem.FeltPillSize
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
@@ -116,9 +121,43 @@ internal fun FeltMenuButton(onClick: () -> Unit, onClickLabel: String, descripti
     }
 }
 
+/** The close button's round felt: read from across the room, well over the 48 dp touch target. */
+internal val FELT_CLOSE_BUTTON_SIZE = 60.dp
+private val CLOSE_BUTTON_ELEVATION = 6.dp
+
+/** Each of the two cords of its cross. */
+private val CLOSE_CORD_LENGTH = 28.dp
+private const val CLOSE_CORD_ANGLE = 45f
+
+/**
+ * A round close button, [FELT_CLOSE_BUTTON_SIZE] across: raised ivory felt with a gold
+ * stitch and a soft Deep Indigo shadow, with a Deep Indigo cross sewn on it from the menu
+ * button's cords ([FeltMenuButton]). Pressed, it sinks in; at night it dims with the room
+ * ([FeltPatch]). TalkBack: [description], a button.
+ */
+@Composable
+internal fun FeltCloseButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier) {
+    FeltPatch(
+        felt = Felt.IVORY_LIGHT,
+        shape = FeltShape(FELT_CLOSE_BUTTON_SIZE / 2),
+        elevation = CLOSE_BUTTON_ELEVATION,
+        stitched = true,
+        onClick = onClick,
+        modifier = modifier
+            .size(FELT_CLOSE_BUTTON_SIZE)
+            .semantics { contentDescription = description }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            listOf(CLOSE_CORD_ANGLE, -CLOSE_CORD_ANGLE).forEach { angle ->
+                rotate(degrees = angle, pivot = center) { drawCord(centerY = center.y, length = CLOSE_CORD_LENGTH) }
+            }
+        }
+    }
+}
+
 /** A thick rounded cord with faint diagonal twists, like a couched thread. */
-private fun DrawScope.drawCord(centerY: Float) {
-    val half = CORD_LENGTH.toPx() / 2
+private fun DrawScope.drawCord(centerY: Float, length: Dp = CORD_LENGTH) {
+    val half = length.toPx() / 2
     val width = CORD_WIDTH.toPx()
     drawLine(
         color = AnohiniColors.DeepIndigo,

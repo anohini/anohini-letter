@@ -90,9 +90,10 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * debug page goes back a page. "People" opens the People panel ([FaceDialogHost]).
  *
  * While a photo hangs on the wall ([largePhoto]), a tap on the wall frame ([WallFrameTapArea])
- * shows it large over the room ([LargeWallPhotoOverlay], with the family's words); a tap,
- * Back or 30 s without a touch closes it, and so does the photo leaving the wall (owner,
- * 2026-11-29). The frame's tap never captions (debug) nor opens the menu.
+ * shows it large over the room ([LargeWallPhotoOverlay], with the family's words), where two
+ * fingers or a double tap zoom it; its round close button, Back or 30 s without a touch
+ * closes it, and so does the photo leaving the wall (owner, 2026-11-29). The frame's tap
+ * never captions (debug) nor opens the menu.
  */
 @Composable
 internal fun KioskRoomScreen(
