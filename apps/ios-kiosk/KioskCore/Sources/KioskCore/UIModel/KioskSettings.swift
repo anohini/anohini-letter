@@ -24,6 +24,15 @@ public struct MenuEntry: Sendable {
 /// The menu entry that shows a fresh pairing code (`KioskActions.onPairAnotherPhone`).
 public let showPairingCodeLabel = "Show pairing code"
 
+/// Debug menu entries for the daily letter (`KioskActions.onDebugWriteLetter`, `onDebugSendLetter`).
+public let writeLetterNowLabel = "Write the letter now"
+public let sendLetterNowLabel = "Send the letter now"
+
+/// The debug clock entry (`KioskActions.onDebugToggleClock`), named after the current
+/// choice; a tap switches: the room's clock at real time, or set to 7:05 and running on.
+public let clockNowLabel = "Clock: now"
+public let clockMorningLabel = "Clock: \(debugClockMorningLabel)"
+
 /// What the person setting up the terminal can do from the kiosk UI. Every debug action is
 /// set only in debug builds (`onDebugCapture` non-nil marks a debug build). Faces are off
 /// on iOS, so there are no face entries.
@@ -40,6 +49,10 @@ public struct KioskActions: Sendable {
     public let onDebugNight: TapAction?
     /// Debug builds only: morning in Ano's room now.
     public let onDebugMorning: TapAction?
+    /// Debug builds only: Ano writes the daily letter now, from today's notes so far (they are then deleted).
+    public let onDebugWriteLetter: TapAction?
+    /// Debug builds only: the waiting letter goes out now, as if the morning were now.
+    public let onDebugSendLetter: TapAction?
     /// Debug builds only: hang the first wall photo or swap it now.
     public let onDebugWallPhoto: TapAction?
     /// Debug builds only: Ano posts a letter into the mailbox now, without a note.
@@ -51,6 +64,10 @@ public struct KioskActions: Sendable {
     /// Debug builds only: the wall shows the family's photos (as it does from the start), not
     /// the sample pictures (shown only on request).
     public let debugRealWallPhotos: Bool
+    /// Debug builds only: the room's clock to 7:05 (then running on), or back to real time.
+    public let onDebugToggleClock: TapAction?
+    /// Debug builds only: the room's clock is set to 7:05 ("Clock: 7:05"), not real time ("Clock: now").
+    public let debugClockSet: Bool
 
     public init(
         onPairAnotherPhone: @escaping TapAction,
@@ -61,11 +78,15 @@ public struct KioskActions: Sendable {
         debugTests: [MenuEntry] = [],
         onDebugNight: TapAction? = nil,
         onDebugMorning: TapAction? = nil,
+        onDebugWriteLetter: TapAction? = nil,
+        onDebugSendLetter: TapAction? = nil,
         onDebugWallPhoto: TapAction? = nil,
         onDebugPostLetter: TapAction? = nil,
         onDebugNihi: TapAction? = nil,
         onDebugToggleRealWallPhotos: TapAction? = nil,
-        debugRealWallPhotos: Bool = true
+        debugRealWallPhotos: Bool = true,
+        onDebugToggleClock: TapAction? = nil,
+        debugClockSet: Bool = false
     ) {
         self.onPairAnotherPhone = onPairAnotherPhone
         self.onPairingDone = onPairingDone
@@ -75,11 +96,15 @@ public struct KioskActions: Sendable {
         self.debugTests = debugTests
         self.onDebugNight = onDebugNight
         self.onDebugMorning = onDebugMorning
+        self.onDebugWriteLetter = onDebugWriteLetter
+        self.onDebugSendLetter = onDebugSendLetter
         self.onDebugWallPhoto = onDebugWallPhoto
         self.onDebugPostLetter = onDebugPostLetter
         self.onDebugNihi = onDebugNihi
         self.onDebugToggleRealWallPhotos = onDebugToggleRealWallPhotos
         self.debugRealWallPhotos = debugRealWallPhotos
+        self.onDebugToggleClock = onDebugToggleClock
+        self.debugClockSet = debugClockSet
     }
 
     /// Debug builds are the ones with the debug actions.
@@ -97,8 +122,9 @@ func pairingEntry(_ actions: KioskActions) -> MenuEntry {
 }
 
 /// Debug builds only (empty in release builds): "Caption now", "Show a family message",
-/// the debug tests, "Night now", "Morning now", the wall-photo entries, "Post a letter (no
-/// note sent)" and "Nihi comes now".
+/// the debug tests, "Clock: now" / "Clock: 7:05", "Night now", "Morning now", "Write the
+/// letter now", "Send the letter now", the wall-photo entries, "Post a letter (no note
+/// sent)" and "Nihi comes now".
 func debugEntries(_ actions: KioskActions) -> [MenuEntry] {
     let head: [MenuEntry?] = [
         actions.onDebugCapture.map { MenuEntry(label: "Caption now", onClick: $0) },
@@ -106,8 +132,12 @@ func debugEntries(_ actions: KioskActions) -> [MenuEntry] {
     ]
     let realPhotosLabel = actions.debugRealWallPhotos ? "Use sample wall pictures" : "Use real wall photos"
     let tail: [MenuEntry?] = [
+        actions.onDebugToggleClock.map { MenuEntry(label: actions.debugClockSet ? clockMorningLabel : clockNowLabel, onClick: $0) },
         actions.onDebugNight.map { MenuEntry(label: "Night now", onClick: $0) },
         actions.onDebugMorning.map { MenuEntry(label: "Morning now", onClick: $0) },
+        // The daily letter without waiting a night: written from today's notes, then sent.
+        actions.onDebugWriteLetter.map { MenuEntry(label: writeLetterNowLabel, onClick: $0) },
+        actions.onDebugSendLetter.map { MenuEntry(label: sendLetterNowLabel, onClick: $0) },
         actions.onDebugWallPhoto.map { MenuEntry(label: "Hang or swap the photo now", onClick: $0) },
         actions.onDebugToggleRealWallPhotos.map { MenuEntry(label: realPhotosLabel, onClick: $0) },
         actions.onDebugPostLetter.map { MenuEntry(label: "Post a letter (no note sent)", onClick: $0) },

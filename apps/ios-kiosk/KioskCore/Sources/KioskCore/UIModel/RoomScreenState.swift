@@ -3,7 +3,7 @@
 public struct RoomScreenState: Equatable, Sendable {
     /// The room shows the night (its shown phase): the felt UI takes the night roles.
     public let night: Bool
-    /// The route patch beside the date: the side that wrote the last note of this session.
+    /// The route patch beside the date: the side that wrote the last note (`lastNoteRoute`).
     public let route: NoteRoute
     /// The pairing code as shown ("817 962"), while it is visible.
     public let pairingCode: String?
@@ -36,18 +36,20 @@ public struct RoomScreenState: Equatable, Sendable {
     }
 
     /// The screen's state from the household (the visible code and whether "Show pairing
-    /// code" is open) and the rest.
+    /// code" is open) and the rest. `earlierNote`: the last note's route from an earlier run,
+    /// shown until this run's first caption (`lastNoteRoute`).
     public init(
         household: HouseholdState,
         night: Bool,
         latest: CaptionEntry?,
+        earlierNote: WrittenNoteRoute? = nil,
         wallWords: KioskMessage?,
         hungPhoto: HungWallPhoto? = nil,
         debugStatus: String?
     ) {
         self.init(
             night: night,
-            route: lastNoteRoute(latest),
+            route: lastNoteRoute(latest, earlier: earlierNote),
             pairingCode: household.visiblePairingCode?.displayText,
             isExtraPairing: household.isExtraPairing,
             wallWords: wallWords,

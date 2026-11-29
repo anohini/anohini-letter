@@ -25,23 +25,27 @@ public func hungWallPhoto(hungPhotoId: String?, wallIds: [String], notes: [Strin
 
 /// The wall photo shown large over Ano's room (`photoId`; nil: closed); port of Android's
 /// `LargePhotoViewer`. It opens on a tap on the wall frame while a photo hangs (`open`) and
-/// closes on a tap (`closed`), after `largePhotoTimeoutMillis` without a touch (`at`; a touch
-/// that is not a tap starts that time again, `touched`), or once its photo no longer hangs
-/// (`following`: she starts taking the frame down, or the family deleted it). Times are on
-/// one monotonic clock.
+/// closes on its close button or VoiceOver's escape (`closed`; a tap on the photo does not
+/// close it, since a tap is part of zooming: `PhotoZoom`), after `largePhotoTimeoutMillis`
+/// without a touch (`at`), or once its photo no longer hangs (`following`: she starts taking
+/// the frame down, or the family deleted it). The timeout never runs while a finger is on it
+/// (`held`: a pinch, a pan, a long look) and starts again once the last finger is lifted
+/// (`pressed`, `released`). Times are on one monotonic clock.
 public struct LargePhotoViewer: Equatable, Sendable {
     public let photoId: String?
     public let lastTouchMillis: Int64
+    public let held: Bool
 
-    public init(photoId: String? = nil, lastTouchMillis: Int64 = 0) {
+    public init(photoId: String? = nil, lastTouchMillis: Int64 = 0, held: Bool = false) {
         self.photoId = photoId
         self.lastTouchMillis = lastTouchMillis
+        self.held = held
     }
 
     public var isOpen: Bool { photoId != nil }
 
-    /// When it closes by itself; nil while closed.
-    public var closesAtMillis: Int64? { isOpen ? lastTouchMillis + largePhotoTimeoutMillis : nil }
+    /// When it closes by itself; nil while closed or held.
+    public var closesAtMillis: Int64? { isOpen && !held ? lastTouchMillis + largePhotoTimeoutMillis : nil }
 
     /// Opens on the photo that hangs now (`hungPhotoId`); nothing opens on an empty wall.
     public func open(hungPhotoId: String?, nowMillis: Int64) -> LargePhotoViewer {
@@ -49,14 +53,19 @@ public struct LargePhotoViewer: Equatable, Sendable {
         return LargePhotoViewer(photoId: hungPhotoId, lastTouchMillis: nowMillis)
     }
 
-    /// A touch on the large photo (any; a tap closes it too).
-    public func touched(nowMillis: Int64) -> LargePhotoViewer {
-        isOpen ? LargePhotoViewer(photoId: photoId, lastTouchMillis: nowMillis) : self
+    /// A finger goes down on it (the first or another): held until `released`.
+    public func pressed(nowMillis: Int64) -> LargePhotoViewer {
+        isOpen ? LargePhotoViewer(photoId: photoId, lastTouchMillis: nowMillis, held: true) : self
+    }
+
+    /// The last finger is lifted (or the touch is cancelled): the timeout starts from now.
+    public func released(nowMillis: Int64) -> LargePhotoViewer {
+        isOpen ? LargePhotoViewer(photoId: photoId, lastTouchMillis: nowMillis, held: false) : self
     }
 
     public func closed() -> LargePhotoViewer { LargePhotoViewer() }
 
-    /// Closed once `largePhotoTimeoutMillis` have passed since the last touch.
+    /// Closed once `largePhotoTimeoutMillis` have passed since the last touch (never while held).
     public func at(nowMillis: Int64) -> LargePhotoViewer {
         guard let closesAt = closesAtMillis, nowMillis >= closesAt else { return self }
         return closed()

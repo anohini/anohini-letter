@@ -8,6 +8,7 @@ public enum FirestorePaths {
     public static let pairingCodes = "pairingCodes"
     public static let notices = "notices"
     public static let photos = "photos"
+    public static let letters = "letters"
 
     public static let kioskUid = "kioskUid"
     public static let createdAt = "createdAt"

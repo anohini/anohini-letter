@@ -31,6 +31,8 @@ struct KioskLiveScreen: View {
             case .photos: PhotoBackdrop(photos: model.photos ?? [])
             }
         }
+        // Real time, or (debug, "Clock: 7:05") the room's clock set to 7:05 and running on.
+        .environment(\.roomClock, model.roomClock)
         .onAppear {
             model.start()
             room.start()
@@ -43,7 +45,13 @@ struct KioskLiveScreen: View {
 
     private func startDebugScript() {
         guard script == nil, let text = RoomDebugLaunch.scriptText else { return }
-        let started = RoomDebugScript(text, controller: room)
+        let model = model
+        let started = RoomDebugScript(text, controller: room, pipelineActions: [
+            "caption": { model.captionNow() },
+            "write": { model.writeLetterNow() },
+            "send": { model.sendLetterNow() },
+            "clock": { model.toggleDebugClock() }
+        ])
         script = started
         started.start()
     }
@@ -53,6 +61,7 @@ struct KioskLiveScreen: View {
             household: model.householdState,
             night: room.shownPhase == .night,
             latest: model.caption.lastCaption,
+            earlierNote: model.earlierNote,
             wallWords: room.wallWords,
             // Only Ano's room has the wall frame to tap.
             hungPhoto: background == .room ? room.hungPhoto : nil,
@@ -92,11 +101,15 @@ struct KioskLiveScreen: View {
                 onDebugFamilyMessage: { model.setShowsSampleFamilyMessage(true) },
                 onDebugNight: { room.nightNow() },
                 onDebugMorning: { room.morningNow() },
+                onDebugWriteLetter: { model.writeLetterNow() },
+                onDebugSendLetter: { model.sendLetterNow() },
                 onDebugWallPhoto: { room.changeWallPhotoNow() },
                 onDebugPostLetter: { room.postLetterNow() },
                 onDebugNihi: { room.nihiComesNow() },
                 onDebugToggleRealWallPhotos: { room.toggleRealWallPhotos() },
-                debugRealWallPhotos: room.wallUsesRealPhotos
+                debugRealWallPhotos: room.wallUsesRealPhotos,
+                onDebugToggleClock: { model.toggleDebugClock() },
+                debugClockSet: model.roomClock.isSet
             )
         #else
             return KioskActions(

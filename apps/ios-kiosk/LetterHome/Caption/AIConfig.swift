@@ -13,6 +13,14 @@ struct CallConfig: Sendable {
 
     /// The NEW / SAME change check: one word, near-deterministic.
     static let changeCheck = CallConfig(maxOutputTokens: 8, temperature: 0)
+
+    /// The daily letter: room for five short sentences (`cleanLetter` trims anything longer),
+    /// a little warmer than captions. Android's `LETTER_MAX_OUTPUT_TOKENS` / `LETTER_TEMPERATURE`.
+    static let letter = CallConfig(maxOutputTokens: 256, temperature: 0.4)
+
+    /// The letter's scene: room for one small JSON object (a longer answer is cut off and is
+    /// no scene), the captions' steady temperature. Android's `SCENE_MAX_OUTPUT_TOKENS` / `SCENE_TEMPERATURE`.
+    static let scene = CallConfig(maxOutputTokens: 128, temperature: 0.2)
 }
 
 enum AIConfig {

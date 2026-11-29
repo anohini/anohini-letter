@@ -9,8 +9,10 @@ import Observation
 ///
 /// Inputs, all from the pipeline (`KioskPipeline`, read through Observation and its note
 /// events): the family's photos (nil = not loaded yet), the room's light (`isDark`), the
-/// note events (writing, sent, kept) and the sample family message; plus `setActive` (the app
-/// is active and the room on screen) from whoever shows it, and the hung photo's store.
+/// note events (writing, sent, kept), the daily letters delivered (`lettersSent`: she posts
+/// each one, `DailyLetterPost`) and the sample family message; plus `setActive` (the app is
+/// active and the room on screen) from whoever shows it, and the hung photo's store. The room
+/// tells the pipeline its phase (`roomPhaseChanged`), which the daily letter follows.
 ///
 /// Outputs for the screens: `shownPhase` (what the room shows: the theme follows it),
 /// `phase` (the rules' day or night), `wallWords` (the felt card under the clock),
@@ -40,6 +42,9 @@ final class RoomController {
     @ObservationIgnored private let fade: RoomFade
     @ObservationIgnored private let wallFrames: WallFrameRunner
     @ObservationIgnored private let nihi: NihiVisitRunner?
+    @ObservationIgnored private let letterPost: DailyLetterPost
+    /// The pipeline's delivered-letter count she has posted for so far.
+    @ObservationIgnored private var lettersPosted = 0
     @ObservationIgnored private let restTimer: RestTimer
     @ObservationIgnored private let pump: RoomFramePump
     @ObservationIgnored private let wallIds = RoomSignal<[String]?>(nil)
@@ -104,6 +109,12 @@ final class RoomController {
         self.nihi = nihiClips.map { clips in
             NihiVisitRunner(director: director, clips: clips, allowed: { rules.mayVisit?($0) ?? false }, scheduler: scheduler)
         }
+        // After the morning's walk-in and stretch, at her desk with nothing else going on.
+        self.letterPost = DailyLetterPost(
+            director: director,
+            allowed: { rules.mayPostLetter?($0) ?? false },
+            watching: [roomNight.sequenceActive, roomNight.phase]
+        )
         rules.prepare = { [weak self] id, done in self?.prepareWallPicture(id, done: done) ?? done(false) }
         rules.mayChangeFrame = { [weak self] state in
             guard let self else { return false }
@@ -112,6 +123,15 @@ final class RoomController {
         rules.mayVisit = { [weak self] state in
             guard let self else { return false }
             return mayStartNihiVisit(state, night: self.roomNight.phase.value == .night, writing: self.autoWriting.active)
+        }
+        rules.mayPostLetter = { [weak self] state in
+            guard let self else { return false }
+            return mayPostDailyLetter(
+                state,
+                night: self.roomNight.phase.value == .night,
+                writing: self.autoWriting.active,
+                inRoomSequence: self.roomNight.inSequence
+            )
         }
     }
 
@@ -126,6 +146,7 @@ final class RoomController {
         pump.start()
         wallFrames.run()
         nihi?.run()
+        letterPost.run()
         followPipeline()
         RoomLog.room.info("Room started with \(director.graph.clips.count) clips, wall frame \(stage.wallClips != nil), Nihi \(nihi != nil), wall \(wallSource)")
     }
@@ -178,6 +199,15 @@ final class RoomController {
     func changeWallPhotoNow() { wallFrames.changeNow() }
 
     func postLetterNow() { director.request(.letterDone) }
+
+    /// The pipeline has delivered `count` daily letters since start: each new one is posted by
+    /// her at the next free moment (letters sent before she could post them make one posting).
+    private func lettersDelivered(_ count: Int) {
+        guard count > lettersPosted else { return }
+        lettersPosted = count
+        RoomLog.room.info("Daily letter sent (\(count) since start): she posts it when she is free")
+        letterPost.letterSent()
+    }
 
     func nihiComesNow() { nihi?.comeNow() }
 
@@ -247,6 +277,7 @@ final class RoomController {
         subscriptions.append(roomNight.phase.observe(initial: true) { [weak self] phase in
             self?.phase = phase
             self?.updateWallWords()
+            self?.pipeline?.roomPhaseChanged(phase)
         })
         subscriptions.append(fade.dark.observe(initial: true) { [weak self] dark in self?.fadeDark = dark })
         subscriptions.append(director.state.observe(initial: true) { [weak self] state in self?.anoState = state })
@@ -284,15 +315,16 @@ final class RoomController {
 
     private func observePipeline() {
         guard let pipeline else { return }
-        let (isDark, sample) = withObservationTracking {
+        let (isDark, sample, lettersSent) = withObservationTracking {
             _ = pipeline.photos
-            return (pipeline.isDark, pipeline.showsSampleFamilyMessage)
+            return (pipeline.isDark, pipeline.showsSampleFamilyMessage, pipeline.lettersSent)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePipeline() }
         }
         roomDarkChanged(isDark)
         showsSampleMessage = sample
         photosChanged()
+        lettersDelivered(lettersSent)
     }
 
     /// What the wall shows, for the log.
@@ -371,6 +403,7 @@ private final class RoomRules {
     var prepare: ((String, @escaping (Bool) -> Void) -> Void)?
     var mayChangeFrame: ((AnoState) -> Bool)?
     var mayVisit: ((AnoState) -> Bool)?
+    var mayPostLetter: ((AnoState) -> Bool)?
 }
 
 /// A CGImage handed to and from a decode task.

@@ -52,6 +52,20 @@ only when the scene really changed:
 - The send policy around it (10 min minimum, hourly heartbeat) stays as on
   Android.
 
+## Daily letter and the Nov 29 Android parity (owner, 2026-11-29, for the demo video)
+- Daily letter: `KioskCore/Letter/` ports Android's `letter/*` word for word (prompts,
+  cleanup, scene, file formats; tests mirrored), plus `Room/DailyLetterPost.swift` and
+  `RoomNight.inSequence`. Same rules and Firestore document; text only, on the change
+  check's route: Apple's on-device model where available (ON_DEVICE), else Gemini 2.5
+  Flash through Firebase AI Logic (IN_CLOUD). No face naming on iOS, so no names exist to
+  reach the cloud. Debug: "Write the letter now" / "Send the letter now", 1 min settle, no
+  19:00 or next-morning rule.
+- Route patch after a restart (Android 5b3aff5): route and capture time in UserDefaults.
+- Large wall photo (Android e325295): `PhotoZoom` (pure, tests mirrored), UIKit pinch, pan
+  and double tap in `ZoomablePhoto`, felt × `FeltCloseButton`, timeout held while touched.
+- Debug clock (Android 398539b): `Clock/DebugClock*` (pure, tests mirrored); felt clock via
+  the `roomClock` environment value; the letter's `upAt` follows it.
+
 ## Inventory (Android paths under apps/kiosk/src/main/java/com/anohini/letter/kiosk/)
 P = pure Kotlin, port 1:1 into `KioskCore` with Swift Testing tests; B = platform.
 - Household & pairing: household/HouseholdSession, HouseholdState, HouseholdPorts,

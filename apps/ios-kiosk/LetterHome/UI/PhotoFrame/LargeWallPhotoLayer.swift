@@ -3,9 +3,9 @@ import SwiftUI
 
 /// VoiceOver: the wall frame while a photo hangs (owner, 2026-11-29).
 let wallFramePhotoLabel = "Photo from the family, tap to see it large"
-/// VoiceOver: the photo shown large, and what a tap on it does.
+/// VoiceOver: the photo shown large, and its close button.
 let largePhotoLabel = "Photo from the family, shown large"
-let largePhotoCloseHint = "Tap to close the photo"
+let largePhotoCloseLabel = "Close the photo"
 
 private let largePhotoBackdropBlur: CGFloat = 32
 
@@ -44,22 +44,64 @@ struct WallFrameTapArea: View {
 /// The wall photo shown large over the whole room (Android's `LargeWallPhotoLayer`; the room
 /// plays on underneath): the photo whole, fitted to the screen inside the safe area, over a
 /// blurred copy of itself (as on the photo-frame screen), with the family's words under it on
-/// the room's felt card (`RoomWordsCard`) when it has words. At night the photo and its
-/// backdrop are veiled like the room's photos (the card veils itself). Any touch starts the
-/// timeout again (`onTouch`); a tap closes it (`onClose`), and so does VoiceOver's escape.
+/// the room's felt card (`RoomWordsCard`) when it has words. Two fingers or a double tap zoom
+/// the photo within its own area (`ZoomablePhoto`); the words card stays as it is, never
+/// covered. The round felt close button sits at the top right, where the room's menu button
+/// is (`FeltCloseButton`: `largePhotoCloseLabel`); a single tap on the photo does not close
+/// it, and neither does anything but the button and VoiceOver's escape. At night the photo
+/// and its backdrop are veiled like the room's photos (the card and the button dim
+/// themselves). A finger on the photo or the card holds the timeout (`onPress`) until the
+/// last is lifted (`onRelease`). Family photos are shown, never described.
 struct LargeWallPhotoLayer: View {
     let photo: HungWallPhoto
     let screen: CGSize
     let insets: EdgeInsets
     let decode: LargePhotoDecoder
-    let onTouch: TapAction
+    let onPress: TapAction
+    let onRelease: TapAction
     let onClose: TapAction
 
     @State private var image: UIImage?
+    /// A finger is on the photo (`ZoomablePhoto`) or on the words card.
+    @State private var photoTouched = false
+    @GestureState private var cardTouched = false
     @Environment(\.brand) private var brand
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
+        ZStack(alignment: .topTrailing) {
+            backdrop
+            VStack(spacing: 0) {
+                photoArea
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let words = photo.words {
+                    RoomWordsCard(message: words, maxHeight: screen.height)
+                        .frame(maxWidth: roomCardMaxWidth)
+                        .padding(roomOuterPadding)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0).updating($cardTouched) { _, touched, _ in touched = true })
+                }
+            }
+            .padding(.top, insets.top)
+            .padding(.bottom, insets.bottom)
+            .padding(.leading, insets.leading)
+            .padding(.trailing, insets.trailing)
+            FeltCloseButton(description: largePhotoCloseLabel, action: onClose)
+                .padding(.top, insets.top + roomOuterPadding)
+                .padding(.trailing, insets.trailing + roomOuterPadding)
+        }
+        .frame(width: screen.width, height: screen.height)
+        .clipped()
+        // Takes every touch, so nothing in the room under it reacts.
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { onClose() }
+        .onChange(of: photoTouched || cardTouched) { _, touched in touched ? onPress() : onRelease() }
+        .task(id: photo.id) { await load() }
+    }
+
+    /// The blurred copy behind the photo, veiled at night.
+    private var backdrop: some View {
         ZStack {
             Palette.deepIndigo
             if let image {
@@ -73,53 +115,23 @@ struct LargeWallPhotoLayer: View {
             if brand.isNight {
                 Palette.nightVeil
             }
-            VStack(spacing: 0) {
-                fittedPhoto
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let words = photo.words {
-                    RoomWordsCard(message: words, maxHeight: screen.height)
-                        .frame(maxWidth: roomCardMaxWidth)
-                        .padding(roomOuterPadding)
-                }
-            }
-            .padding(.top, insets.top)
-            .padding(.bottom, insets.bottom)
-            .padding(.leading, insets.leading)
-            .padding(.trailing, insets.trailing)
         }
         .frame(width: screen.width, height: screen.height)
-        .clipped()
-        .contentShape(Rectangle())
-        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in onTouch() })
-        .onTapGesture { onClose() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-        .accessibilityHint(largePhotoCloseHint)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onClose() }
-        .accessibilityAction(.escape) { onClose() }
-        .task(id: photo.id) { await load() }
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private var fittedPhoto: some View {
+    private var photoArea: some View {
         if let image {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .overlay {
-                    if brand.isNight { Palette.nightVeil }
-                }
+            ZoomablePhoto(image: image, veiled: brand.isNight) { touched in photoTouched = touched }
+                .accessibilityElement()
+                .accessibilityLabel(largePhotoLabel)
+                .accessibilityAddTraits(.isImage)
         } else {
             Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(largePhotoLabel)
         }
-    }
-
-    /// The label, and the family's words when it has them (VoiceOver reads it as one piece).
-    private var accessibilityText: String {
-        guard let words = photo.words else { return largePhotoLabel }
-        let card = RoomCardMessage.family(words)
-        return [largePhotoLabel, card.label, card.body].compactMap { $0 }.joined(separator: ". ")
     }
 
     private func load() async {

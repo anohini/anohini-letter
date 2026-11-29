@@ -70,6 +70,12 @@ public final class ShownCut {
 public final class RoomNight {
     public let phase = RoomSignal(RoomPhase.day)
     public let shownPhase = RoomSignal(RoomPhase.day)
+    /// True while a night or morning sequence is under way (from the call until her last
+    /// request of it): the night waiting to cut, the cut's hold, the empty morning room.
+    public let sequenceActive = RoomSignal(false)
+
+    /// `sequenceActive`'s value (Android's `inSequence`).
+    public var inSequence: Bool { sequenceActive.value }
 
     private let director: AnoDirector
     private let scheduler: RoomScheduler
@@ -139,8 +145,9 @@ public final class RoomNight {
         cut(to: clip, showing: .night, in: job) { [weak self, weak job] in
             guard let self, let job else { return }
             job.add(self.scheduler.after(self.holdMillis) { [weak self] in
-                guard let self, self.director.value.target == clip.from else { return }
-                self.director.request(clip.to)
+                guard let self else { return }
+                if self.director.value.target == clip.from { self.director.request(clip.to) }
+                self.sequenceActive.set(false)
             })
         }
     }
@@ -155,8 +162,9 @@ public final class RoomNight {
         cut(to: clip, showing: .day, in: job) { [weak self, weak job] in
             guard let self, let job else { return }
             job.add(self.scheduler.after(self.emptyMillis) { [weak self] in
-                guard let self, self.director.value.target == clip.from else { return }
-                self.director.request(.stretch)
+                guard let self else { return }
+                if self.director.value.target == clip.from { self.director.request(.stretch) }
+                self.sequenceActive.set(false)
             })
         }
     }
@@ -176,6 +184,7 @@ public final class RoomNight {
     /// Stops any sequence under way (the room goes away).
     public func cancel() {
         sequence.cancel()
+        sequenceActive.set(false)
     }
 
     // MARK: - Private
@@ -198,6 +207,7 @@ public final class RoomNight {
     /// Without the clip to cut to: no sequence, the room shows `shown` at once.
     private func showWithoutCut(_ shown: RoomPhase) {
         sequence.cancel()
+        sequenceActive.set(false)
         shownPhase.set(shown)
     }
 
@@ -205,6 +215,7 @@ public final class RoomNight {
         sequence.cancel()
         let job = RoomCancelBag()
         sequence = job
+        sequenceActive.set(true)
         return job
     }
 }

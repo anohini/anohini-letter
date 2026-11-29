@@ -17,6 +17,13 @@ struct KioskDependencies {
     let lateWakeUp: LateWakeUpMonitor?
     /// The Vision change check the note pipeline uses (also for debug calibration).
     let sceneGate: VisionSceneGate
+    /// Ano's daily letter (notes kept on the kiosk, written at night, sent in the morning); nil: none.
+    let letters: DailyLetters?
+    /// The last note's route and time (never its text), kept across restarts for the route patch.
+    let routeStore: any LastNoteRouteStore
+    /// Debug builds: the room clock's "Clock: now" / "Clock: 7:05" switch (the daily letter
+    /// shares it for its morning time). Nil (release builds): the room's clock is real time.
+    let debugClock: DebugClockSwitch?
     /// Monotonic milliseconds (motion sampling, the room's light).
     let clock: @Sendable () -> Int64
     let currentUid: @MainActor () -> String?
@@ -25,8 +32,10 @@ struct KioskDependencies {
 /// The kiosk's pipeline state holder (port of Android's `KioskViewModel`, without Ano's
 /// room): camera frames -> motion and the room's light -> capture gate -> note pipeline ->
 /// screen, Ano and Firestore; plus the household session, the photo listener and the late
-/// wake-up notice once the household is ready. Captioning never depends on the household.
-/// The running parts are in `KioskModel+Running.swift`.
+/// wake-up notice once the household is ready, and Ano's daily letter (every note kept on the
+/// kiosk, one letter written at the room's night, sent in its morning; the room posts it).
+/// Captioning never depends on the household. The running parts are in
+/// `KioskModel+Running.swift` and `KioskModel+Letter.swift`.
 @MainActor
 @Observable
 final class KioskModel: KioskPipeline {
@@ -37,6 +46,14 @@ final class KioskModel: KioskPipeline {
     private(set) var isDark: Bool?
     private(set) var roomLight = RoomLightReading()
     private(set) var showsSampleFamilyMessage = false
+    /// The daily letter's debug state (counts and days, never its text).
+    private(set) var letterStatus: LetterStatus?
+    /// Letters delivered to the family since the kiosk started (the room posts one for each).
+    private(set) var lettersSent = 0
+    /// The last note's route from an earlier run (the route patch until this run's first caption).
+    private(set) var earlierNote: WrittenNoteRoute?
+    /// What the room's felt clock shows: real time, or (debug, on request) 7:05 running on (`DebugClock`).
+    private(set) var roomClock = DebugClock.real
 
     @ObservationIgnored let dependencies: KioskDependencies
     @ObservationIgnored let noteHub = NoteEventHub()
@@ -51,10 +68,17 @@ final class KioskModel: KioskPipeline {
     @ObservationIgnored var sceneWatchTask: Task<Void, Never>?
     /// Debug: one caption as soon as the camera runs (launch argument `-captionOnLaunch`).
     @ObservationIgnored var captionOnLaunch = KioskModel.debugArgument("-captionOnLaunch")
+    /// The room's phase (night or day) for the daily letter, from the room (`roomPhaseChanged`).
+    @ObservationIgnored let roomPhases: AsyncStream<RoomPhase>
+    @ObservationIgnored let roomPhaseFeed: AsyncStream<RoomPhase>.Continuation
+    @ObservationIgnored var letterTasks: [Task<Void, Never>] = []
 
     init(dependencies: KioskDependencies) {
         self.dependencies = dependencies
         self.household = dependencies.household
+        self.earlierNote = dependencies.routeStore.load()
+        self.roomClock = dependencies.debugClock?.clock ?? .real
+        (roomPhases, roomPhaseFeed) = AsyncStream.makeStream(of: RoomPhase.self, bufferingPolicy: .bufferingNewest(8))
     }
 
     // MARK: KioskPipeline
@@ -85,10 +109,19 @@ final class KioskModel: KioskPipeline {
 
     func setShowsSampleFamilyMessage(_ shows: Bool) { showsSampleFamilyMessage = shows }
 
+    /// Debug only: the room's clock to 7:05 now (then running on), or back to real time at once.
+    func toggleDebugClock() {
+        guard let debugClock = dependencies.debugClock else { return }
+        roomClock = debugClock.toggle()
+        KioskLog.letter.info("Debug: \(roomClock.debugText)")
+    }
+
     var debugStatus: String {
         debugStatusLine(
             caption: caption,
             light: roomLight,
+            letter: letterStatus?.debugText,
+            clock: dependencies.debugClock == nil ? nil : roomClock.debugText,
             householdError: household.state.lastError,
             cameraError: cameraError,
             ids: "uid \(uidPrefix ?? "-"), household \(household.state.householdId.map { String($0.prefix(6)) } ?? "-")"
@@ -112,6 +145,11 @@ final class KioskModel: KioskPipeline {
     func setCameraError(_ message: String?) { cameraError = message }
 
     func updateCaption(_ change: (CaptionStatus) -> CaptionStatus) { caption = change(caption) }
+
+    func apply(_ progress: LetterProgress) {
+        if letterStatus != progress.status { letterStatus = progress.status }
+        if lettersSent != progress.sent { lettersSent = progress.sent }
+    }
 
     static func debugArgument(_ name: String) -> Bool {
         #if DEBUG

@@ -17,9 +17,11 @@ import SwiftUI
 ///
 /// While a photo hangs on the wall (`state.hungPhoto`, with `largePhoto` to decode it), a tap
 /// on the wall frame (`WallFrameTapArea`) shows it large over the room
-/// (`LargeWallPhotoLayer`, with the family's words); a tap or 30 s without a touch closes it,
-/// and so does the photo leaving the wall (owner, 2026-11-29). The frame's tap never captions
-/// (debug) nor opens the menu.
+/// (`LargeWallPhotoLayer`, with the family's words), where two fingers or a double tap zoom
+/// it; its round close button, VoiceOver's escape or 30 s without a touch (never while a
+/// finger is on it) closes it, and so does the photo leaving the wall (owner, 2026-11-29).
+/// The frame's tap never captions (debug) nor opens the menu, and neither does a tap on the
+/// large photo.
 struct KioskRoomScreen<Room: View>: View {
     let state: RoomScreenState
     let actions: KioskActions
@@ -121,7 +123,8 @@ struct KioskRoomScreen<Room: View>: View {
         }
         .frame(width: screen.width, height: screen.height)
         .contentShape(Rectangle())
-        .onTapGesture { actions.onDebugCapture?() }
+        // A tap on the large photo is part of zooming: it never captions.
+        .onTapGesture { if !photoViewer.isOpen { actions.onDebugCapture?() } }
     }
 
     /// The hung photo large over everything while the viewer is open on it; it fades in and out.
@@ -133,7 +136,8 @@ struct KioskRoomScreen<Room: View>: View {
                     screen: screen,
                     insets: insets,
                     decode: decode,
-                    onTouch: touchPhoto,
+                    onPress: pressPhoto,
+                    onRelease: releasePhoto,
                     onClose: closePhoto
                 )
                 .transition(.opacity)
@@ -146,9 +150,16 @@ struct KioskRoomScreen<Room: View>: View {
         photoViewer = photoViewer.open(hungPhotoId: id, nowMillis: largePhotoNowMillis())
     }
 
-    private var touchPhoto: TapAction {
+    /// A finger goes down on the large photo: it does not close by itself while held.
+    private var pressPhoto: TapAction {
         let viewer = $photoViewer
-        return { viewer.wrappedValue = viewer.wrappedValue.touched(nowMillis: largePhotoNowMillis()) }
+        return { viewer.wrappedValue = viewer.wrappedValue.pressed(nowMillis: largePhotoNowMillis()) }
+    }
+
+    /// The last finger is lifted: the 30 s start again from now.
+    private var releasePhoto: TapAction {
+        let viewer = $photoViewer
+        return { viewer.wrappedValue = viewer.wrappedValue.released(nowMillis: largePhotoNowMillis()) }
     }
 
     private var closePhoto: TapAction {
@@ -156,7 +167,8 @@ struct KioskRoomScreen<Room: View>: View {
         return { viewer.wrappedValue = viewer.wrappedValue.closed() }
     }
 
-    /// Closes the large view once 30 s have passed since its last touch (restarted on every touch).
+    /// Closes the large view once 30 s have passed since its last touch (none while a finger
+    /// is on it; restarted once the last is lifted).
     private func closePhotoWhenDue() async {
         guard let closesAt = photoViewer.closesAtMillis else { return }
         let wait = max(0, closesAt - largePhotoNowMillis())
@@ -187,6 +199,8 @@ private struct RoomInfo: View {
     let onPairingDone: TapAction
 
     @Environment(\.roomFontScale) private var scale
+    /// Real time, or (debug, "Clock: 7:05") the clock set to 7:05 and running on.
+    @Environment(\.roomClock) private var roomClock
 
     var body: some View {
         let glyphHeight = roomClockGlyphHeight(screenWidth: screen.width - insets.leading - insets.trailing, screenHeight: screen.height)
@@ -194,7 +208,7 @@ private struct RoomInfo: View {
         VStack(alignment: .leading, spacing: roomInfoGap) {
             HStack(spacing: 0) {
                 TimelineView(.everyMinute) { context in
-                    FeltClockBlock(date: fixedDate ?? context.date, glyphHeight: glyphHeight, route: state.route)
+                    FeltClockBlock(date: fixedDate ?? roomClock.shown(context.date), glyphHeight: glyphHeight, route: state.route)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: feltMenuButtonSize + clockButtonGap, height: 0)

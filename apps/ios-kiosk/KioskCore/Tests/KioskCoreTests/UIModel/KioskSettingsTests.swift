@@ -13,11 +13,15 @@ final class SettingsRecorder {
         familyMessage: Bool = false,
         night: Bool = false,
         morning: Bool = false,
+        writeLetter: Bool = false,
+        sendLetter: Bool = false,
         wallPhoto: Bool = false,
         toggleRealWallPhotos: Bool = false,
         realWallPhotos: Bool = true,
         postLetter: Bool = false,
         nihi: Bool = false,
+        toggleClock: Bool = false,
+        clockSet: Bool = false,
         tests: [MenuEntry] = []
     ) -> KioskActions {
         KioskActions(
@@ -29,11 +33,15 @@ final class SettingsRecorder {
             debugTests: tests,
             onDebugNight: night ? count("night") : nil,
             onDebugMorning: morning ? count("morning") : nil,
+            onDebugWriteLetter: writeLetter ? count("write") : nil,
+            onDebugSendLetter: sendLetter ? count("send") : nil,
             onDebugWallPhoto: wallPhoto ? count("wall") : nil,
             onDebugPostLetter: postLetter ? count("post") : nil,
             onDebugNihi: nihi ? count("nihi") : nil,
             onDebugToggleRealWallPhotos: toggleRealWallPhotos ? count("toggle") : nil,
-            debugRealWallPhotos: realWallPhotos
+            debugRealWallPhotos: realWallPhotos,
+            onDebugToggleClock: toggleClock ? count("clock") : nil,
+            debugClockSet: clockSet
         )
     }
 }
@@ -108,6 +116,38 @@ struct KioskSettingsTests {
         entries[entries.count - 1].onClick()
         #expect(recorder.counts["night"] == 1)
         #expect(recorder.counts["morning"] == 1)
+    }
+
+    @Test("debug builds can write and send the daily letter now, after the morning")
+    func dailyLetter() {
+        let entries = settingsEntries(background: .room, actions: recorder.actions(morning: true, writeLetter: true, sendLetter: true, wallPhoto: true))
+        #expect(labels(entries).suffix(4) == ["Morning now", "Write the letter now", "Send the letter now", "Hang or swap the photo now"])
+        entries[entries.count - 3].onClick()
+        entries[entries.count - 2].onClick()
+        entries[entries.count - 2].onClick()
+        #expect(recorder.counts["write"] == 1)
+        #expect(recorder.counts["send"] == 2)
+        let release = labels(settingsEntries(background: .room, actions: recorder.actions(debugCapture: false)))
+        #expect(!release.contains("Write the letter now"))
+        #expect(!release.contains("Send the letter now"))
+    }
+
+    @Test("debug builds switch the clock between now and 7:05, right before night and morning")
+    func debugClock() {
+        let real = settingsEntries(background: .room, actions: recorder.actions(night: true, toggleClock: true))
+        #expect(labels(real).suffix(2) == ["Clock: now", "Night now"])
+        real[real.count - 2].onClick()
+        #expect(recorder.counts["clock"] == 1)
+        let set = settingsEntries(background: .room, actions: recorder.actions(toggleClock: true, clockSet: true))
+        #expect(labels(set).last == "Clock: 7:05")
+    }
+
+    @Test("release builds have no clock entry, and the clock is real time unless told otherwise")
+    func noClockInRelease() {
+        #expect(!labels(settingsEntries(background: .room, actions: recorder.actions(debugCapture: false))).contains { $0.hasPrefix("Clock") })
+        #expect(!recorder.actions().debugClockSet)
+        #expect(clockNowLabel == "Clock: now")
+        #expect(clockMorningLabel == "Clock: 7:05")
     }
 
     @Test("the wall-photo entries, posting a letter and Nihi come last, in that order")

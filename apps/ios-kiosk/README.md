@@ -22,6 +22,9 @@ firebase-ios-sdk is pinned to exactly 13.2.0 (module `FirebaseAILogic`).
 2. For device builds: `cp Local.xcconfig.example Local.xcconfig` and set
    `DEVELOPMENT_TEAM` (the OU of your "Apple Development" certificate:
    `security find-identity -v -p codesigning`). Simulator builds work without it.
+3. `scripts/sync-android-assets.sh` copies Ano's clips, the felt pictures, the fonts with
+   their SIL OFL licence and the wall-frame quads from the Android kiosk into the
+   git-ignored `LetterHome/Resources/Android/`.
 
 ## Test the pure logic
 
@@ -60,6 +63,9 @@ xcrun devicectl device process launch --device <UDID> --console --terminate-exis
 | `-sceneCheck` | Uses the Vision change check even where Apple's on-device model is available |
 | `-probeOnDevice` | Logs one text-only and one image prompt to Apple's on-device model |
 | `-probeScene` | Logs Vision feature print distances for the frame and altered copies |
+| `-roomScript "<action>@<s>,..."` | Room and debug actions at times since launch (see `RoomOnlyScreen.swift`), e.g. `clock@15,caption@30,write@50,send@80` |
+| `-letterOnCloud` | The daily letter takes the iOS 18 route (Gemini through `GenerativeModel`, IN_CLOUD) even where Apple's on-device model is available |
+| `-uiOnly <scenario>` | The felt UI on fake data, no Firebase (`UIOnlyLaunch.swift`), e.g. `largePhoto`, `nightLargePhoto` |
 
 The room-light calibration line is logged every 30 s (category `roomlight`), and every
 Vision change check logs its distance, people count and postures (category `caption`).
@@ -84,3 +90,26 @@ needs the paid developer program.
 
 A failing on-device call falls through to the cloud and the on-device model is skipped
 for 30 minutes. The frame exists only in memory for the call and is never stored.
+
+## Daily letter
+
+Every caption written (sent or not) is kept as a note in `Application Support/letter`
+(excluded from backup, never uploaded). Once the room's night has lasted 10 minutes (from
+19:00; else at 23:30) Ano writes one letter from the day's notes, text only, on the change
+check's route (Apple's on-device model where available, else Gemini in the cloud, which
+never gets a name); the notes are then deleted. It goes to `households/{id}/letters/{day}`
+on the next morning (from 04:00) or at 09:00, and Ano posts it in the room for Nihi. Debug
+builds: menu "Write the letter now" / "Send the letter now", a 1-minute settle and no 19:00
+or next-morning rule. Log category `letter`.
+
+## Room screen details
+
+- The route patch beside the date shows the last note's route, also after a restart
+  (route and capture time only, in `UserDefaults`), until a new caption replaces it.
+- The wall photo shown large zooms: two fingers 1x to 4x with the pan kept inside the
+  photo's edges, a double tap toggles 2.5x around the tapped point. The felt × at the top
+  right closes it (VoiceOver "Close the photo"); a single tap does not. The 30 s timeout
+  waits while a finger is on it and restarts when the last one lifts.
+- Debug builds: "Clock: now" / "Clock: 7:05" on the Debug page sets the felt clock to 7:05
+  (running on, remembered across restarts); the letter's morning time (`upAt`) follows it,
+  nothing else does.

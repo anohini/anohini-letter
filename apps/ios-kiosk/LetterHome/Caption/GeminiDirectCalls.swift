@@ -17,10 +17,10 @@ enum GeminiDirectCalls {
         return try await model.generateContent(InlineDataPart(data: jpeg, mimeType: "image/jpeg"), captionPrompt).text
     }
 
-    static func text(_ prompt: String) async throws -> String? {
+    static func text(_ prompt: String, config: CallConfig = .changeCheck) async throws -> String? {
         let model = AIConfig.firebaseAI().generativeModel(
             modelName: cloudCaptionModel,
-            generationConfig: AIConfig.geminiConfig(.changeCheck)
+            generationConfig: AIConfig.geminiConfig(config)
         )
         return try await model.generateContent(prompt).text
     }

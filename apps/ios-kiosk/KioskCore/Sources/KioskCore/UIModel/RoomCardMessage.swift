@@ -121,11 +121,12 @@ public func greetingFor(hour: Int, minute: Int) -> String {
     }
 }
 
-/// The route patch under the room clock: which side wrote the last note of this session
-/// (`latest`, newest caption on the kiosk), so it reads as the current mode; none before
-/// the first.
-public func lastNoteRoute(_ latest: CaptionEntry?) -> NoteRoute {
-    NoteRoute(source: latest?.source)
+/// The route patch under the room clock: which side wrote the last note on this terminal,
+/// so it reads as the current mode. This run's newest caption (`latest`) wins; before it, the
+/// last note of an earlier run (`earlier`, remembered on the device: `LastNoteRouteStore`),
+/// so a restart does not empty the patch. None if no note was ever written.
+public func lastNoteRoute(_ latest: CaptionEntry?, earlier: WrittenNoteRoute?) -> NoteRoute {
+    NoteRoute(source: latest?.source ?? earlier?.source)
 }
 
 /// What VoiceOver says for the route patch.

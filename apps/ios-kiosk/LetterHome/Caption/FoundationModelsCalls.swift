@@ -32,6 +32,19 @@ enum FoundationModelsCalls {
         }
     }
 
+    /// The daily letter or its scene: the prompt itself says how long the answer is (and the
+    /// app trims it), so no system instructions on either model.
+    static func longText(_ prompt: String, on choice: ModelChoice, config: CallConfig) async throws -> String {
+        switch choice {
+        case .appleOnDevice:
+            try await text(prompt, model: SystemLanguageModel.default, instructions: nil, config: config)
+        case .geminiThroughFoundationModels:
+            try await text(prompt, model: AIConfig.firebaseAI().geminiLanguageModel(name: cloudCaptionModel), instructions: nil, config: config)
+        case .geminiDirect:
+            throw UnsupportedModelChoiceError(choice: choice)
+        }
+    }
+
     /// System instructions for Gemini on this route, where 13.2.0 sends no output limit:
     /// they keep the answer as short as Android's token budget does (owner, 2026-11-29).
     private static let geminiCaptionInstructions = "Answer with exactly one short sentence and nothing else."
@@ -47,9 +60,9 @@ enum FoundationModelsCalls {
         return response.content
     }
 
-    private static func text(_ prompt: String, model: some LanguageModel, instructions: String?) async throws -> String {
+    private static func text(_ prompt: String, model: some LanguageModel, instructions: String?, config: CallConfig = .changeCheck) async throws -> String {
         let session = LanguageModelSession(model: model, instructions: instructions)
-        return try await session.respond(to: prompt, options: options(.changeCheck)).content
+        return try await session.respond(to: prompt, options: options(config)).content
     }
 
     /// Honoured by Apple's on-device model. Firebase AI Logic 13.2.0 does not forward these

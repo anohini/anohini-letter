@@ -2,14 +2,15 @@ import KioskCore
 import SwiftUI
 
 /// A felt patch as a button: pressed, it sinks in (smaller shadow, slightly smaller);
-/// disabled, it fades.
+/// disabled, it fades. `stitched`: with the gold running stitch.
 struct FeltButtonStyle: ButtonStyle {
     let felt: Felt
     let shape: FeltShape
     let elevation: CGFloat
+    var stitched = false
 
     func makeBody(configuration: Configuration) -> some View {
-        FeltButtonBody(felt: felt, shape: shape, elevation: elevation, isPressed: configuration.isPressed) {
+        FeltButtonBody(felt: felt, shape: shape, elevation: elevation, stitched: stitched, isPressed: configuration.isPressed) {
             configuration.label
         }
     }
@@ -19,13 +20,14 @@ private struct FeltButtonBody<Label: View>: View {
     let felt: Felt
     let shape: FeltShape
     let elevation: CGFloat
+    let stitched: Bool
     let isPressed: Bool
     @ViewBuilder let label: Label
 
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        FeltPatch(felt: felt, shape: shape, elevation: elevation, pressed: isPressed) { label }
+        FeltPatch(felt: felt, shape: shape, elevation: elevation, stitched: stitched, pressed: isPressed) { label }
             .opacity(isEnabled ? 1 : 0.5)
             .animation(.easeOut(duration: 0.1), value: isPressed)
     }

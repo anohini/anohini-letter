@@ -18,6 +18,10 @@ import KioskCore
 ///   `decodeWallPhoto(id:)` decodes one about 1024 px, off the main thread.
 /// - Room light: `isDark` (nil until the camera has decided; feed `RoomNight.nightSignal`)
 ///   and `roomLight` for the debug line.
+/// - Daily letter: the room reports its phase (`roomPhaseChanged`: the letter is written
+///   once the night has settled and sent in the morning); `lettersSent` counts the letters
+///   delivered since start, and the room posts one into the mailbox for each new one
+///   (`DailyLetterPost`).
 @MainActor
 protocol KioskPipeline: AnyObject {
     var householdState: HouseholdState { get }
@@ -38,6 +42,9 @@ protocol KioskPipeline: AnyObject {
 
     var isDark: Bool? { get }
     var roomLight: RoomLightReading { get }
+
+    func roomPhaseChanged(_ phase: RoomPhase)
+    var lettersSent: Int { get }
 
     /// One line for debug builds (decisions, scene check, light, problems, ids).
     var debugStatus: String { get }

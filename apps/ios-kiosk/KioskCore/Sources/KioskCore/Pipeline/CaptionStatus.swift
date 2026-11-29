@@ -109,10 +109,13 @@ public struct CaptionStatus: Equatable, Sendable {
 
 /// One line for debug builds (Android's `debugStatus`, plus the scene check and the
 /// signed-in ids): the hint or last error, the last send decision, the scene check, the
-/// room's light, and problems.
+/// room's light, the daily letter (`LetterStatus.debugText`: counts and days, never its
+/// text), the debug clock's choice (`DebugClock.debugText`), and problems.
 public func debugStatusLine(
     caption: CaptionStatus,
     light: RoomLightReading,
+    letter: String? = nil,
+    clock: String? = nil,
     householdError: String?,
     cameraError: String?,
     ids: String?
@@ -123,6 +126,8 @@ public func debugStatusLine(
         caption.lastSend.map { "last \($0)" },
         caption.lastScene.map { "scene \($0)" },
         light.debugText,
+        letter,
+        clock,
         cameraError.map { "camera - \($0)" },
         householdError.map { "sync - \($0)" },
         uploadError.map { "upload failed - \($0)" },

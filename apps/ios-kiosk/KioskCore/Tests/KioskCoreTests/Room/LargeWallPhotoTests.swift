@@ -40,11 +40,12 @@ struct LargeWallPhotoTests {
         #expect(!LargePhotoViewer().open(hungPhotoId: nil, nowMillis: 1_000).isOpen)
     }
 
-    @Test("a tap closes it")
+    @Test("the close button or Back closes it, even while a finger is on it")
     func close() {
         let open = LargePhotoViewer().open(hungPhotoId: "p1", nowMillis: 0)
         #expect(open.closed() == LargePhotoViewer())
         #expect(open.closed().closesAtMillis == nil)
+        #expect(open.pressed(nowMillis: 5).closed() == LargePhotoViewer(), "pressing the close button presses the photo first")
     }
 
     @Test("it closes by itself 30 s after the last touch")
@@ -56,13 +57,29 @@ struct LargeWallPhotoTests {
         #expect(!open.at(nowMillis: 31_000).isOpen)
     }
 
-    @Test("a touch that is not a tap starts the 30 s again")
-    func touch() {
-        let touched = LargePhotoViewer().open(hungPhotoId: "p1", nowMillis: 0).touched(nowMillis: 20_000)
-        #expect(touched.closesAtMillis == 50_000)
-        #expect(touched.at(nowMillis: 40_000).isOpen)
-        #expect(!touched.at(nowMillis: 50_000).isOpen)
-        #expect(LargePhotoViewer().touched(nowMillis: 5) == LargePhotoViewer(), "a touch while closed changes nothing")
+    @Test("it never closes by itself while a finger is on it (a pinch, a pan, a long look)")
+    func held() {
+        let held = LargePhotoViewer().open(hungPhotoId: "p1", nowMillis: 0).pressed(nowMillis: 20_000)
+        #expect(held.closesAtMillis == nil)
+        #expect(held.at(nowMillis: 80_000).isOpen, "a minute on, still held")
+        #expect(held.pressed(nowMillis: 25_000) == LargePhotoViewer(photoId: "p1", lastTouchMillis: 25_000, held: true), "another finger down keeps it held")
+    }
+
+    @Test("every touch starts the 30 s again once the fingers are lifted")
+    func released() {
+        let released = LargePhotoViewer().open(hungPhotoId: "p1", nowMillis: 0).pressed(nowMillis: 20_000).released(nowMillis: 90_000)
+        #expect(released.closesAtMillis == 120_000)
+        #expect(released.at(nowMillis: 119_999).isOpen)
+        #expect(!released.at(nowMillis: 120_000).isOpen)
+        let again = released.pressed(nowMillis: 100_000).released(nowMillis: 101_000)
+        #expect(again.closesAtMillis == 131_000, "a double tap or another pinch")
+    }
+
+    @Test("a touch while closed changes nothing")
+    func touchWhileClosed() {
+        #expect(LargePhotoViewer().pressed(nowMillis: 5) == LargePhotoViewer())
+        #expect(LargePhotoViewer().released(nowMillis: 5) == LargePhotoViewer())
+        #expect(LargePhotoViewer().open(hungPhotoId: "p1", nowMillis: 0).pressed(nowMillis: 1).closed().released(nowMillis: 2) == LargePhotoViewer(), "closed, then lifted")
     }
 
     @Test("it follows the wall, closing once its photo no longer hangs")

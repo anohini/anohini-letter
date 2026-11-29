@@ -18,7 +18,10 @@ extension KioskModel {
                 self?.restartPerHousehold(householdId)
             }
         }
+        startLetters()
         KioskLog.caption.info(OnDeviceProbe.summary())
+        // The route patch until this run's first caption (route only, never a note's text).
+        KioskLog.caption.info("Route patch at start: \(earlierNote.map { "\($0.source.rawValue), remembered" } ?? "none")")
     }
 
     /// The camera runs only while the kiosk is in front. Coming back to the front also
@@ -137,6 +140,7 @@ extension KioskModel {
         KioskLog.caption.info("Note \(reason.rawValue) -> \(result.outcome.rawValue)\(result.scene.map { " (scene: \($0.detail))" } ?? "")")
         if let entry = result.entry {
             updateCaption { $0.withCaption(entry) }
+            keepNote(entry)
             #if DEBUG
                 KioskLog.caption.info("Caption (\(entry.source.rawValue)): \(entry.text)")
             #endif

@@ -19,6 +19,7 @@ extension KioskModel {
         let cooldown = TierCooldown(clock: monotonicMillis)
         let motion = MotionActivity()
         let sceneGate = VisionSceneGate()
+        let debugClock = makeDebugClock()
         return KioskModel(dependencies: KioskDependencies(
             household: household,
             notes: makeNotePipeline(cooldown: cooldown, sendPolicy: sendPolicy, sceneGate: sceneGate),
@@ -35,6 +36,11 @@ extension KioskModel {
                 onFailure: { KioskLog.household.warning("Late wake-up notice failed: \(describeError($0))") }
             ),
             sceneGate: sceneGate,
+            // The daily letter shares the captions' route and cooldown (text only).
+            letters: LetterGraph.dailyLetters(household: household, cooldown: cooldown, debugClock: debugClock),
+            // The patch under the clock keeps the last note's route across restarts (route and time only).
+            routeStore: UserDefaultsLastNoteRouteStore(),
+            debugClock: debugClock,
             clock: monotonicMillis,
             currentUid: { auth.currentUid }
         ))
@@ -59,6 +65,15 @@ extension KioskModel {
             sendPolicy: sendPolicy,
             newId: { UUID().uuidString.lowercased() }
         )
+    }
+
+    /// Debug only: the room's clock at 7:05 on request (filming a morning), remembered across restarts.
+    private static func makeDebugClock() -> DebugClockSwitch? {
+        #if DEBUG
+            DebugClockSwitch(store: UserDefaultsDebugClockStore())
+        #else
+            nil
+        #endif
     }
 
     private static func makeFrameFeed() -> any FrameFeed {

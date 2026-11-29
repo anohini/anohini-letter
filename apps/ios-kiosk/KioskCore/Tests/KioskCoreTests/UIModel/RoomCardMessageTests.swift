@@ -88,10 +88,28 @@ struct RoomCardMessageTests {
 
     @Test("the patch under the clock is the route of the last note, none before the first")
     func lastRoute() {
-        #expect(lastNoteRoute(nil) == NoteRoute.none)
-        #expect(lastNoteRoute(CaptionEntry(id: "c1", capturedAtMillis: 1, text: "Quiet room.", source: .onDevice)) == .onDevice)
-        #expect(lastNoteRoute(CaptionEntry(id: "c2", capturedAtMillis: 2, text: "Quiet room.", source: .inCloud)) == .cloud)
+        #expect(lastNoteRoute(nil, earlier: nil) == NoteRoute.none)
+        #expect(lastNoteRoute(CaptionEntry(id: "c1", capturedAtMillis: 1, text: "Quiet room.", source: .onDevice), earlier: nil) == .onDevice)
+        #expect(lastNoteRoute(CaptionEntry(id: "c2", capturedAtMillis: 2, text: "Quiet room.", source: .inCloud), earlier: nil) == .cloud)
         #expect(NoteRoute(source: nil) == NoteRoute.none)
+    }
+
+    @Test("after a restart the stored route shows until this run's first note replaces it")
+    func earlierRoute() {
+        let storedOnDevice = WrittenNoteRoute(source: .onDevice, atMillis: 1)
+        let storedCloud = WrittenNoteRoute(source: .inCloud, atMillis: 1)
+        #expect(lastNoteRoute(nil, earlier: storedOnDevice) == .onDevice)
+        #expect(lastNoteRoute(nil, earlier: storedCloud) == .cloud)
+        #expect(
+            lastNoteRoute(CaptionEntry(id: "c3", capturedAtMillis: 2, text: "Quiet room.", source: .inCloud), earlier: storedOnDevice) == .cloud,
+            "this run's note wins"
+        )
+        #expect(
+            lastNoteRoute(CaptionEntry(id: "c4", capturedAtMillis: 0, text: "Quiet room.", source: .onDevice), earlier: WrittenNoteRoute(source: .inCloud, atMillis: 9)) == .onDevice,
+            "even with an earlier time (the clock was set back)"
+        )
+        let state = RoomScreenState(household: HouseholdState(householdId: "h"), night: false, latest: nil, earlierNote: storedCloud, wallWords: nil, debugStatus: nil)
+        #expect(state.route == .cloud)
     }
 
     @Test("route patches are described in words")

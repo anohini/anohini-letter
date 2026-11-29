@@ -56,26 +56,28 @@ private struct MenuCords: View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             for row in [-1.0, 0, 1] {
-                drawCord(in: &context, center: center, y: center.y + row * cordGap)
+                drawFeltCord(in: &context, centerX: center.x, y: center.y + row * cordGap, length: cordLength)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
 
-    private func drawCord(in context: inout GraphicsContext, center: CGPoint, y: CGFloat) {
-        let half = cordLength / 2
-        var cord = Path()
-        cord.move(to: CGPoint(x: center.x - half, y: y))
-        cord.addLine(to: CGPoint(x: center.x + half, y: y))
-        context.stroke(cord, with: .color(Palette.deepIndigo), style: StrokeStyle(lineWidth: cordWidth, lineCap: .round))
-        let twists = Int(2 * half / cordTwistStep)
-        var twist = Path()
-        for index in 0...twists {
-            let x = center.x - half + CGFloat(index) * cordTwistStep
-            twist.move(to: CGPoint(x: x - cordWidth / 4, y: y + cordWidth / 2.6))
-            twist.addLine(to: CGPoint(x: x + cordWidth / 4, y: y - cordWidth / 2.6))
-        }
-        context.stroke(twist, with: .color(Palette.warmIvory.opacity(cordTwistAlpha)), style: StrokeStyle(lineWidth: cordTwistWidth, lineCap: .round))
+/// A thick rounded Deep Indigo cord `length` long across `centerX` at `y`, with faint
+/// diagonal twists, like a couched thread (the menu button's, Android's `drawCord`).
+func drawFeltCord(in context: inout GraphicsContext, centerX: CGFloat, y: CGFloat, length: CGFloat) {
+    let half = length / 2
+    var cord = Path()
+    cord.move(to: CGPoint(x: centerX - half, y: y))
+    cord.addLine(to: CGPoint(x: centerX + half, y: y))
+    context.stroke(cord, with: .color(Palette.deepIndigo), style: StrokeStyle(lineWidth: cordWidth, lineCap: .round))
+    let twists = Int(2 * half / cordTwistStep)
+    var twist = Path()
+    for index in 0...twists {
+        let x = centerX - half + CGFloat(index) * cordTwistStep
+        twist.move(to: CGPoint(x: x - cordWidth / 4, y: y + cordWidth / 2.6))
+        twist.addLine(to: CGPoint(x: x + cordWidth / 4, y: y - cordWidth / 2.6))
     }
+    context.stroke(twist, with: .color(Palette.warmIvory.opacity(cordTwistAlpha)), style: StrokeStyle(lineWidth: cordTwistWidth, lineCap: .round))
 }

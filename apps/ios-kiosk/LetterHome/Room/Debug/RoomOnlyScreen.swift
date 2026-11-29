@@ -12,6 +12,9 @@ import SwiftUI
 ///   words), `real` (the family's photos instead of the sample pictures), `samples` (the
 ///   sample pictures instead of the family's photos; the full kiosk starts on the family's
 ///   photos), `demo` (a chain of poses, one each time she rests: more than ten clip changes).
+///   In the full kiosk also the pipeline's debug actions: `caption` ("Caption now"), `write`
+///   ("Write the letter now"), `send` ("Send the letter now") and `clock` ("Clock: now" /
+///   "Clock: 7:05").
 /// - `-roomRestore`: remember the hung photo across launches (as the kiosk does).
 struct RoomOnlyScreen: View {
     static var isRequested: Bool {
@@ -95,11 +98,14 @@ enum RoomDebugLaunch {
 final class RoomDebugScript {
     private let steps: [(seconds: Double, action: String)]
     private weak var controller: RoomController?
+    /// The pipeline's debug actions by name (the full kiosk only).
+    private let pipelineActions: [String: @MainActor () -> Void]
     private var demo: [AnoPose] = []
     private var demoTimer: Timer?
 
-    init(_ text: String, controller: RoomController) {
+    init(_ text: String, controller: RoomController, pipelineActions: [String: @MainActor () -> Void] = [:]) {
         self.controller = controller
+        self.pipelineActions = pipelineActions
         steps = text.split(separator: ",").compactMap { item in
             let parts = item.split(separator: "@")
             guard parts.count == 2, let seconds = Double(parts[1]) else { return nil }
@@ -118,6 +124,7 @@ final class RoomDebugScript {
     private func run(_ action: String) {
         guard let controller else { return }
         RoomLog.room.info("Script: \(action)")
+        if let pipelineAction = pipelineActions[action] { return pipelineAction() }
         switch action {
         case "night": controller.nightNow()
         case "morning": controller.morningNow()
