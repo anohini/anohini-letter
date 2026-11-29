@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,8 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.anohini.letter.designsystem.FeltDialogAction
+import com.anohini.letter.designsystem.feltTextFieldColors
 import com.anohini.letter.kiosk.faces.FaceUiState
 
 /** Face registration state and actions for the kiosk menu. [onImportSamples] is debug only. */
@@ -69,7 +69,7 @@ private fun RememberFaceDialog(menu: FaceMenu, onDismiss: () -> Unit) {
             singleLine = true,
             enabled = !state.busy,
             textStyle = RoomType.body,
-            colors = feltFieldColors(),
+            colors = feltTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
         StatusText(state, busyText = "Looking at the camera...")
@@ -117,21 +117,3 @@ private fun StatusText(state: FaceUiState, busyText: String) {
         state.message != null -> FeltBodyText(state.message)
     }
 }
-
-/** Deep Indigo on the ivory felt, day and night (the theme's night ink would vanish on it). */
-@Composable
-private fun feltFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = FeltInk,
-    unfocusedTextColor = FeltInk,
-    disabledTextColor = FeltInkMuted,
-    focusedBorderColor = FeltInk,
-    unfocusedBorderColor = FeltInkMuted,
-    disabledBorderColor = FeltInkMuted,
-    focusedLabelColor = FeltInk,
-    unfocusedLabelColor = FeltInkMuted,
-    disabledLabelColor = FeltInkMuted,
-    cursorColor = FeltInk,
-    focusedContainerColor = Color.Transparent,
-    unfocusedContainerColor = Color.Transparent,
-    disabledContainerColor = Color.Transparent
-)

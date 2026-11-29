@@ -228,6 +228,20 @@ Top to bottom:
    and a field to send words through Ano.
 5. All notes for today, folded.
 
+As built (owner, 2026-11-29: "I don't want to be shown a list... titles
+aren't needed"): one scroll with no headings or explanatory lines; layout,
+felt pieces and icons carry the meaning.
+
+- This morning is a small sun tag with the time only ("6:40"), shown once
+  today's letter has arrived; the letter itself is the large felt letter
+  paper below it. Swipe right (or the chevrons) for earlier days' letters.
+  Until the first letter: one line, "Ano's first letter comes tomorrow
+  morning."
+- The frame shows the last photo the family sent and its words, with a
+  "Send" pill. Words travel with a photo, on a second screen.
+- The fold ("All notes") holds the rest of today's notes and the weekly
+  digest.
+
 ## 9. Demo video axis
 
 The video follows one phone call being born between Teruko and Kenichi.

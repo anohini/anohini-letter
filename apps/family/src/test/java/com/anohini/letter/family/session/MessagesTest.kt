@@ -3,6 +3,7 @@ package com.anohini.letter.family.session
 import com.anohini.letter.family.household.RemoteErrorKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MessagesTest {
@@ -10,7 +11,7 @@ class MessagesTest {
     @Test
     fun `invalid code message tells the user where to look`() {
         assertEquals(
-            "That code didn't work. Check the code on the home terminal and try again.",
+            "That code didn't work. Check it on the home terminal.",
             pairingMessage(PairingFailure.INVALID_CODE)
         )
     }
@@ -36,9 +37,21 @@ class MessagesTest {
     @Test
     fun `startup network errors mention the connection`() {
         assertEquals(
-            "Couldn't connect. Check your connection and try again.",
+            "Couldn't connect. Check your connection.",
             startupErrorMessage(RemoteErrorKind.NETWORK)
         )
         assertNotEquals(startupErrorMessage(RemoteErrorKind.NETWORK), startupErrorMessage(RemoteErrorKind.OTHER))
+    }
+
+    @Test
+    fun `every message is one short line`() {
+        val messages = PairingFailure.entries.map(::pairingMessage) +
+            RemoteErrorKind.entries.map(::timelineErrorMessage) +
+            RemoteErrorKind.entries.map(::startupErrorMessage)
+        messages.forEach { assertTrue("too long: $it", it.length <= SHORT_MESSAGE_MAX_CHARS) }
+    }
+
+    private companion object {
+        const val SHORT_MESSAGE_MAX_CHARS = 60
     }
 }

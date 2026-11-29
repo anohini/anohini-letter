@@ -21,6 +21,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.Felt
+import com.anohini.letter.designsystem.FeltInk
+import com.anohini.letter.designsystem.FeltInkMuted
+import com.anohini.letter.designsystem.FeltPatch
+import com.anohini.letter.designsystem.FeltShape
+import com.anohini.letter.designsystem.StitchedDivider
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AnoState
 

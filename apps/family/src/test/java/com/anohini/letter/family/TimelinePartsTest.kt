@@ -6,15 +6,18 @@ import com.anohini.letter.family.digest.digestErrorMessage
 import com.anohini.letter.family.household.RemoteErrorKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class TimelinePartsTest {
 
     private val digest = WeeklyDigest(0L, "A calm week.", 3)
 
     @Test
-    fun `digest source line is singular for one note`() {
-        assertEquals("Written in the cloud from 1 note", digestSourceLine(1))
-        assertEquals("Written in the cloud from 12 notes", digestSourceLine(12))
+    fun `the digest is dated with its week, Monday to Sunday`() {
+        val monday = LocalDate.of(2026, 11, 16).atStartOfDay(TEST_ZONE).toInstant().toEpochMilli()
+        assertEquals("Nov 16\u201322", digestWeekLabel(monday, TEST_ZONE))
+        val acrossMonths = LocalDate.of(2026, 11, 30).atStartOfDay(TEST_ZONE).toInstant().toEpochMilli()
+        assertEquals("Nov 30 \u2013 Dec 6", digestWeekLabel(acrossMonths, TEST_ZONE))
     }
 
     @Test

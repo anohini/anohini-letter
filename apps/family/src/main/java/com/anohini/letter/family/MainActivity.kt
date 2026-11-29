@@ -11,12 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.anohini.letter.designsystem.AnohiniTheme
+import com.anohini.letter.designsystem.ProvideFeltTextures
 import com.anohini.letter.family.digest.DigestFlow
 import com.anohini.letter.family.digest.FirestoreDigestRepository
 import com.anohini.letter.family.digest.GeminiDigestWriter
 import com.anohini.letter.family.household.FirebaseFamilyAuth
 import com.anohini.letter.family.household.FirestorePairingRepository
 import com.anohini.letter.family.household.PrefsFamilyHouseholdStore
+import com.anohini.letter.family.letters.FirestoreLetterFeed
 import com.anohini.letter.family.notices.FirestoreNoticeFeed
 import com.anohini.letter.family.photos.AndroidPhotoEncoder
 import com.anohini.letter.family.photos.FirestorePhotoRepository
@@ -29,18 +31,21 @@ import com.anohini.letter.family.ui.PairingScreen
 import com.anohini.letter.family.ui.StartingScreen
 import com.anohini.letter.family.ui.StartupFailedScreen
 import com.anohini.letter.family.ui.TimelineCallbacks
-import com.anohini.letter.family.ui.TimelineScreen
+import com.anohini.letter.family.ui.TodayScreen
 
 private const val TAG = "FamilyMainActivity"
 
 /**
  * Family app.
  *
- * Pairs with the home terminal using its 6-digit code (anonymous sign-in), then
- * reads the day at home as a live timeline of captions (letters from home), each
- * with its processing-route badge. Above the timeline: notices from the last
- * 24 hours, the weekly digest (written in the cloud from caption text), and
- * "Send a photo" for the home frame (letters back), with a few optional words.
+ * Pairs with the home terminal using its 6-digit code (anonymous sign-in), then opens on
+ * TODAY (docs/experience.md section 8): Ano's daily letter as the hero (swipe for earlier
+ * days), this morning's wake-up time, up to three of today's notes, the frame with "Send"
+ * (words and photos back to the home frame), and one "All notes" fold with the rest of
+ * today's notes and the weekly digest (written in the cloud from caption text). A notice
+ * from the last 24 hours sits on top. Every letter and note carries its route (gold on the
+ * home terminal, silver in the cloud). Everything is cut from the kiosk room's felt
+ * (shared/designsystem), with as few words as possible and no headings.
  *
  * TODO(hackathon): FCM notices, MediaStore incremental scan, ML Kit face/label
  * pre-filter for photo auto-selection.
@@ -60,6 +65,7 @@ class MainActivity : ComponentActivity() {
                     feed = FirestoreCaptionFeed(),
                     services = TimelineServices(
                         notices = FirestoreNoticeFeed(),
+                        letters = FirestoreLetterFeed(),
                         photos = photos,
                         photoSender = PhotoSender(AndroidPhotoEncoder(applicationContext), photos),
                         digest = DigestFlow(FirestoreDigestRepository(auth), GeminiDigestWriter()),
@@ -74,8 +80,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            // Always the day (ivory) theme. The felt textures are decoded once for every screen.
             AnohiniTheme {
-                FamilyRoute(viewModel)
+                ProvideFeltTextures {
+                    FamilyRoute(viewModel)
+                }
             }
         }
     }
@@ -92,7 +101,7 @@ private fun FamilyRoute(viewModel: FamilyViewModel) {
             onCodeChanged = viewModel::onCodeChanged,
             onPair = viewModel::onPairClicked
         )
-        is FamilyUiState.Timeline -> TimelineScreen(
+        is FamilyUiState.Timeline -> TodayScreen(
             state = current,
             callbacks = TimelineCallbacks(
                 onPhotoMessageChanged = viewModel::onPhotoMessageChanged,

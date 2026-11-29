@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.NIGHT_VEIL_ALPHA
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.photos.BoundedCache
 import com.anohini.letter.kiosk.photos.HomePhoto
@@ -48,7 +49,7 @@ private val BACKDROP_BLUR = 32.dp
 private const val BACKDROP_VEIL_ALPHA = 0.7f
 
 /** At night the photos are dimmed under Deep Indigo, so the frame does not glow in a dark room. */
-internal const val NIGHT_PHOTO_DIM_ALPHA = 0.4f
+internal const val NIGHT_PHOTO_DIM_ALPHA = NIGHT_VEIL_ALPHA
 
 /**
  * Idle photo frame: the family's photos, newest first, crossfading every 30 seconds.

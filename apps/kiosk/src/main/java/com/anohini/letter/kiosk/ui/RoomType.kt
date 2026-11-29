@@ -1,24 +1,20 @@
 package com.anohini.letter.kiosk.ui
 
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import com.anohini.letter.kiosk.R
+import com.anohini.letter.designsystem.FeltFont
 
 /**
- * The single text face of the felt UI (room screen, menu, cards, dialogs): Zen Maru Gothic
- * (SIL OFL 1.1, The Zen Maru Gothic Project Authors; licence in
+ * The single text face of the felt UI (room screen, menu, cards, dialogs): the shared
+ * [FeltFont], Zen Maru Gothic (SIL OFL 1.1, The Zen Maru Gothic Project Authors; licence in
  * assets/licenses/zen-maru-gothic-OFL.txt), rounded and hand-made in feel. Only Medium and
  * Bold are bundled, so every style below uses one of the two (no synthesized weights).
- * Swapping the face is this one value.
+ * Swapping the room's face is this one value.
  */
-internal val RoomFont: FontFamily = FontFamily(
-    Font(R.font.zen_maru_gothic_medium, FontWeight.Medium),
-    Font(R.font.zen_maru_gothic_bold, FontWeight.Bold)
-)
+internal val RoomFont: FontFamily = FeltFont
 
 /**
  * [RoomFont]'s cap height as a share of the font size: OS/2 sCapHeight 700 of unitsPerEm

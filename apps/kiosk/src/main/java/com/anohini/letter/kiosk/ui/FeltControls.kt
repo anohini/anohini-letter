@@ -6,12 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,17 +20,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.FeltPillSize
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.R
 
 /** Minimum height of any felt button: at least the 48 dp touch target. */
 internal val FELT_PILL_MIN_HEIGHT = FELT_PILL_MIN_HEIGHT_DP.dp
-private val FELT_PILL_ELEVATION = 2.dp
 private val FELT_PILL_PADDING_HORIZONTAL = 24.dp
 private val FELT_PILL_PADDING_VERTICAL = FELT_PILL_PADDING_VERTICAL_DP.dp
 
@@ -42,16 +36,15 @@ private val FELT_PILL_SMALL_MIN_HEIGHT = FELT_PILL_SMALL_MIN_HEIGHT_DP.dp
 private val FELT_PILL_SMALL_PADDING_HORIZONTAL = FELT_PILL_SMALL_PADDING_HORIZONTAL_DP.dp
 private val FELT_PILL_SMALL_PADDING_VERTICAL = FELT_PILL_SMALL_PADDING_VERTICAL_DP.dp
 
-/** One pill size: its visual minimum height (the corner radius is half of it), padding and type. */
-private data class FeltPillSize(val minHeight: Dp, val paddingHorizontal: Dp, val paddingVertical: Dp, val style: TextStyle)
-
-private val REGULAR_PILL = FeltPillSize(FELT_PILL_MIN_HEIGHT, FELT_PILL_PADDING_HORIZONTAL, FELT_PILL_PADDING_VERTICAL, RoomType.menuSetting)
+/** The room's regular pill (settings, dialog buttons). */
+internal val REGULAR_PILL = FeltPillSize(FELT_PILL_MIN_HEIGHT, FELT_PILL_PADDING_HORIZONTAL, FELT_PILL_PADDING_VERTICAL, RoomType.menuSetting)
 private val SMALL_PILL = FeltPillSize(FELT_PILL_SMALL_MIN_HEIGHT, FELT_PILL_SMALL_PADDING_HORIZONTAL, FELT_PILL_SMALL_PADDING_VERTICAL, RoomType.smallPill)
 
 /**
- * A felt pill button. [emphasized] is the Deep Indigo felt with ivory text (a dialog's
- * main action); otherwise the lighter ivory felt with Deep Indigo text. [small] is the
- * 32 dp pill with label-sized words (the compact pairing card's Done, under its hint).
+ * The room's felt pill button (shared [com.anohini.letter.designsystem.FeltPillButton] in
+ * the room's sizes). [emphasized] is the Deep Indigo felt with ivory text (a dialog's main
+ * action); otherwise the lighter ivory felt with Deep Indigo text. [small] is the 32 dp
+ * pill with label-sized words (the compact pairing card's Done, under its hint).
  */
 @Composable
 internal fun FeltPillButton(
@@ -62,28 +55,14 @@ internal fun FeltPillButton(
     emphasized: Boolean = false,
     small: Boolean = false
 ) {
-    val size = if (small) SMALL_PILL else REGULAR_PILL
-    FeltPatch(
-        felt = if (emphasized) Felt.INDIGO else Felt.IVORY_LIGHT,
-        shape = FeltShape(size.minHeight / 2),
-        elevation = FELT_PILL_ELEVATION,
+    com.anohini.letter.designsystem.FeltPillButton(
+        label = label,
         onClick = onClick,
+        size = if (small) SMALL_PILL else REGULAR_PILL,
+        modifier = modifier,
         enabled = enabled,
-        // Not padded to 48 dp: for touch, Compose already widens the hit area of a clickable
-        // smaller than ViewConfiguration.minimumTouchTargetSize (48 dp) without changing its
-        // layout (NodeCoordinator hit testing, "hitNear"); this applies to FeltPatch's clickable.
-        modifier = modifier.heightIn(min = size.minHeight)
-    ) {
-        Text(
-            text = label,
-            style = size.style,
-            color = if (emphasized) AnohiniColors.WarmIvory else FeltInk,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = size.paddingHorizontal, vertical = size.paddingVertical)
-        )
-    }
+        emphasized = emphasized
+    )
 }
 
 private val CORD_LENGTH = 22.dp

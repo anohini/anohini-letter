@@ -9,11 +9,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.anohini.letter.designsystem.AnohiniColors
 
 const val APP_TITLE = "Anohini Letter"
 
-/** Ivory paper behind the system bars; content stays clear of bars, cutouts, and the keyboard. */
+/**
+ * The Warm Ivory ground behind the system bars, day and night (the family app has no night
+ * theme); the felt cards sit on it. Content stays clear of bars, cutouts, and the keyboard.
+ */
 @Composable
 fun PaperBackground(content: @Composable BoxScope.() -> Unit) {
     Box(
@@ -25,12 +30,13 @@ fun PaperBackground(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
+/** The app's name in the felt face (the logo itself is always the vector asset). */
 @Composable
 fun AppTitle(modifier: Modifier = Modifier) {
     Text(
         text = APP_TITLE,
         style = MaterialTheme.typography.headlineLarge,
-        color = AnohiniColors.DeepIndigo,
-        modifier = modifier
+        color = LetterInk,
+        modifier = modifier.semantics { heading() }
     )
 }

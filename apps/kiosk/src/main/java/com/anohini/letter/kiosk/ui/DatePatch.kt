@@ -1,5 +1,10 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.designsystem.BADGE_BOTTOM
+import com.anohini.letter.designsystem.BADGE_TOP
+import com.anohini.letter.designsystem.PATCH_SOURCE_HEIGHT
+import com.anohini.letter.designsystem.PATCH_SOURCE_WIDTH
+
 /** Beside the date the route badge is about this wide (dp), larger than it was on the card. */
 const val DATE_PATCH_WIDTH_DP = 104f
 

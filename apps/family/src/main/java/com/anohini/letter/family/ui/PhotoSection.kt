@@ -3,30 +3,28 @@ package com.anohini.letter.family.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
-import com.anohini.letter.designsystem.LetterCard
-import com.anohini.letter.designsystem.SectionLabel
 import com.anohini.letter.family.PhotoSendState
 import com.anohini.letter.family.photoProgressText
 import com.anohini.letter.family.photos.MAX_PHOTOS_PER_SEND
 import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SentPhoto
 
-const val PHOTO_INTRO_TEXT = "Photos are resized and sent without location data."
+const val SEND_PHOTO_LABEL = "Send a photo"
+const val PHOTO_INTRO_TEXT = "Sent resized, without location data."
 
 /**
- * "Send a photo" with the system photo picker (images only, up to five), a few optional
- * words and the sender's name to go with them ([PhotoNoteFields]), progress, and the result.
+ * Words and photos for the home frame on a felt card: a few optional words and the sender's
+ * name ([PhotoNoteFields]), "Send a photo" (the Deep Indigo felt pill) with the system photo
+ * picker (images only, up to five), progress and the result, then the photos sent lately.
  */
 @Composable
 fun PhotoSection(
@@ -39,28 +37,26 @@ fun PhotoSection(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = MAX_PHOTOS_PER_SEND)
     ) { uris -> callbacks.onPhotosPicked(uris.map { it.toString() }) }
 
-    LetterCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionLabel(text = "Photos for the home frame", color = AnohiniColors.DeepIndigo)
-            Text(PHOTO_INTRO_TEXT, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.InkMuted)
-            PhotoNoteFields(
-                draft = note,
-                enabled = !state.isSending,
-                onMessageChanged = callbacks.onPhotoMessageChanged,
-                onNameChanged = callbacks.onPhotoNameChanged
-            )
-            Button(
-                onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                enabled = !state.isSending,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Send a photo")
-            }
-            SendStatus(state)
-            if (sentPhotos.isNotEmpty()) SentPhotoStrip(sentPhotos, callbacks.onDeletePhoto)
-        }
+    LetterFeltCard {
+        PhotoNoteFields(
+            draft = note,
+            enabled = !state.isSending,
+            onMessageChanged = callbacks.onPhotoMessageChanged,
+            onNameChanged = callbacks.onPhotoNameChanged
+        )
+        LetterIconPill(
+            icon = Icons.AutoMirrored.Rounded.Send,
+            label = SEND_PHOTO_LABEL,
+            onClick = {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            enabled = !state.isSending,
+            emphasized = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        SendStatus(state)
+        QuietText(PHOTO_INTRO_TEXT)
+        if (sentPhotos.isNotEmpty()) SentPhotoStrip(sentPhotos, callbacks.onDeletePhoto)
     }
 }
 
@@ -68,7 +64,7 @@ fun PhotoSection(
 private fun SendStatus(state: PhotoSendState) {
     when {
         state.isSending -> {
-            Text(photoProgressText(state), style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.InkMuted)
+            QuietText(photoProgressText(state))
             LinearProgressIndicator(
                 progress = { if (state.total == 0) 0f else state.done.toFloat() / state.total },
                 modifier = Modifier.fillMaxWidth(),
@@ -77,6 +73,6 @@ private fun SendStatus(state: PhotoSendState) {
             )
         }
         state.message != null ->
-            Text(state.message, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.DeepIndigo)
+            Text(state.message, style = MaterialTheme.typography.bodyMedium, color = LetterInk)
     }
 }

@@ -16,6 +16,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.anohini.letter.designsystem.Felt
+import com.anohini.letter.designsystem.FeltInkMuted
+import com.anohini.letter.designsystem.FeltPatch
+import com.anohini.letter.designsystem.FeltShape
 import com.anohini.letter.kiosk.household.PairingCode
 
 private val PAIRING_CORNER = 24.dp

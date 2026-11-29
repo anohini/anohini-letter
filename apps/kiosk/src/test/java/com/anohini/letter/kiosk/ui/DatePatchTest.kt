@@ -1,5 +1,9 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.designsystem.BADGE_BOTTOM
+import com.anohini.letter.designsystem.BADGE_TOP
+import com.anohini.letter.designsystem.PATCH_SOURCE_HEIGHT
+import com.anohini.letter.designsystem.PATCH_SOURCE_WIDTH
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -8,6 +8,7 @@ object FirestorePaths {
     const val PHOTOS = "photos"
     const val NOTICES = "notices"
     const val DIGESTS = "digests"
+    const val LETTERS = "letters"
     const val PAIRING_CODES = "pairingCodes"
 
     const val ROLE = "role"
@@ -46,6 +47,18 @@ object NoticeFields {
     const val KIND = "kind"
     const val MESSAGE = "message"
     const val DETECTED_AT = "detectedAt"
+}
+
+/** Field names of `households/{id}/letters/{yyyy-MM-dd}`, written by the kiosk (Ano's daily letter). */
+object LetterFields {
+    const val TEXT = "text"
+    /** yyyy-MM-dd, the day the letter is about (the document ID too). */
+    const val DAY = "day"
+    const val WRITTEN_AT = "writtenAt"
+    const val SENT_AT = "sentAt"
+    /** Her first movement the morning the letter went out. */
+    const val UP_AT = "upAt"
+    const val SOURCE = "source"
 }
 
 /** Field names of `households/{id}/digests/{weekId}`, written by family members. */

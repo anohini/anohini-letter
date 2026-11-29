@@ -1,4 +1,4 @@
-package com.anohini.letter.kiosk.ui
+package com.anohini.letter.designsystem
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -16,8 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -40,19 +43,16 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
-import com.anohini.letter.designsystem.brand
-import com.anohini.letter.kiosk.R
 
-/** The felt the room UI is cut from. */
-internal enum class Felt {
-    /** Warm ivory flocked felt: the note card, the pairing card, the menu panel, dialogs. */
+/** The felt the UI is cut from (kiosk room UI and family app alike). */
+enum class Felt {
+    /** Warm ivory flocked felt: cards, the pairing card, the menu panel, dialogs. */
     IVORY,
 
     /** The same felt lifted towards raised paper: pills on a felt panel. */
     IVORY_LIGHT,
 
-    /** Deep Indigo felt: the pose Ano is in, a dialog's main button. */
+    /** Deep Indigo felt: the pose Ano is in, a dialog's or screen's main button. */
     INDIGO
 }
 
@@ -62,10 +62,13 @@ private val STITCH_DASH = 5.dp
 private val STITCH_GAP = 5.dp
 
 /** Pills are lifted towards raised paper by this much, over the ivory felt. */
-private const val LIGHT_FELT_ALPHA = 0.45f
+const val LIGHT_FELT_ALPHA = 0.45f
 
-/** Shadow tint: a soft Deep Indigo, never black, so the felt sits on the warm wall. */
-internal const val FELT_SHADOW_ALPHA = 0.45f
+/** Shadow tint: a soft Deep Indigo, never black, so the felt sits on a warm ground. */
+const val FELT_SHADOW_ALPHA = 0.45f
+
+/** The night veil: Deep Indigo at this alpha over felt and photos while it is night in Ano's room (kiosk only). */
+const val NIGHT_VEIL_ALPHA = 0.4f
 
 /** Pressed felt sinks in: its shadow shrinks to this share and it scales down a touch. */
 private const val PRESSED_ELEVATION_SHARE = 0.25f
@@ -79,7 +82,7 @@ private const val DISABLED_ALPHA = 0.5f
  * Felt cut to a rounded shape with [cornerRadius]. With [openEnd] the end corners are
  * square and the stitch runs off the end edge, as for a panel flush with the screen edge.
  */
-internal data class FeltShape(val cornerRadius: Dp, val openEnd: Boolean = false) {
+data class FeltShape(val cornerRadius: Dp, val openEnd: Boolean = false) {
     val shape: RoundedCornerShape
         get() = if (openEnd) {
             RoundedCornerShape(topStart = cornerRadius, bottomStart = cornerRadius, topEnd = 0.dp, bottomEnd = 0.dp)
@@ -91,14 +94,14 @@ internal data class FeltShape(val cornerRadius: Dp, val openEnd: Boolean = false
 /**
  * A raised felt patch: soft drop shadow, the felt texture (mirrored tiles, so the tile
  * edges never show a seam), an optional dashed stitch ([stitchColor], Warm Gold unless
- * the felt says otherwise) inset from the edge, and
- * at night the same Deep Indigo veil as the room ([NightDim]), so it dims with her.
+ * the caller says otherwise) inset from the edge, and at night (kiosk only) the room's
+ * Deep Indigo veil ([NIGHT_VEIL_ALPHA]), so it dims with her.
  *
  * [onClick] makes the whole patch a button, with its ripple inside the felt; pressed, it
  * sinks in (smaller shadow, slightly smaller). [enabled] false fades it and ignores taps.
  */
 @Composable
-internal fun FeltPatch(
+fun FeltPatch(
     felt: Felt,
     shape: FeltShape,
     elevation: Dp,
@@ -137,7 +140,7 @@ internal fun FeltPatch(
             .drawWithContent {
                 drawContent()
                 if (stitched) drawStitch(shape, stitchColor)
-                if (night) drawRect(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_PHOTO_DIM_ALPHA))
+                if (night) drawRect(AnohiniColors.DeepIndigo.copy(alpha = NIGHT_VEIL_ALPHA))
             },
         content = content
     )
@@ -150,12 +153,37 @@ private fun feltTint(felt: Felt): Color? =
         Felt.IVORY, Felt.INDIGO -> null
     }
 
+/** The felt textures as brushes, decoded once for a whole screen ([ProvideFeltTextures]). */
+@Immutable
+class FeltTextures internal constructor(internal val ivory: Brush, internal val indigo: Brush) {
+    internal fun brush(felt: Felt): Brush = if (felt == Felt.INDIGO) indigo else ivory
+}
+
+private val LocalFeltTextures = staticCompositionLocalOf<FeltTextures?> { null }
+
+/**
+ * Decodes the two felt textures once for [content], so a long list of felt pieces (the
+ * family timeline's cards, pills and photo mats) shares one bitmap of each instead of
+ * decoding its own. Without it, each [FeltPatch] decodes its own (the kiosk's few pieces).
+ */
+@Composable
+fun ProvideFeltTextures(content: @Composable () -> Unit) {
+    val ivory = ImageBitmap.imageResource(R.drawable.felt_texture_ivory)
+    val indigo = ImageBitmap.imageResource(R.drawable.felt_texture_indigo)
+    val textures = remember(ivory, indigo) { FeltTextures(ivory = feltBrush(ivory), indigo = feltBrush(indigo)) }
+    CompositionLocalProvider(LocalFeltTextures provides textures, content = content)
+}
+
+/** Mirrored tiles, so the tile edges never show a seam. */
+private fun feltBrush(image: ImageBitmap): Brush = ShaderBrush(ImageShader(image, TileMode.Mirror, TileMode.Mirror))
+
 @Composable
 private fun rememberFeltBrush(felt: Felt): Brush {
+    LocalFeltTextures.current?.let { return it.brush(felt) }
     val image = ImageBitmap.imageResource(
         if (felt == Felt.INDIGO) R.drawable.felt_texture_indigo else R.drawable.felt_texture_ivory
     )
-    return remember(image) { ShaderBrush(ImageShader(image, TileMode.Mirror, TileMode.Mirror)) }
+    return remember(image) { feltBrush(image) }
 }
 
 /** Running stitch: short round-capped dashes in [color], inset from the felt's edge. */
@@ -175,12 +203,12 @@ private fun DrawScope.drawStitch(shape: FeltShape, color: Color) {
 private fun DrawScope.stitchDashes(): PathEffect =
     PathEffect.dashPathEffect(floatArrayOf(STITCH_DASH.toPx(), STITCH_GAP.toPx()))
 
-/** A straight running stitch across the felt, between sections. */
+/** A straight running stitch in [color] (Warm Gold), across felt between sections or under a heading. */
 @Composable
-internal fun StitchedDivider(modifier: Modifier = Modifier) {
+fun StitchedDivider(modifier: Modifier = Modifier, color: Color = AnohiniColors.WarmGold) {
     Canvas(modifier = modifier.fillMaxWidth().height(STITCH_WIDTH * 2)) {
         drawLine(
-            color = AnohiniColors.WarmGold,
+            color = color,
             start = Offset(0f, size.height / 2),
             end = Offset(size.width, size.height / 2),
             strokeWidth = STITCH_WIDTH.toPx(),
@@ -191,7 +219,7 @@ internal fun StitchedDivider(modifier: Modifier = Modifier) {
 }
 
 /** Text on ivory felt: always Deep Indigo, day and night (the felt itself never turns dark). */
-internal val FeltInk: Color = AnohiniColors.DeepIndigo
+val FeltInk: Color = AnohiniColors.DeepIndigo
 
-/** Quiet text on ivory felt (times, calm notes, hints). */
-internal val FeltInkMuted: Color = AnohiniColors.InkMuted
+/** Quiet text on ivory felt in the kiosk room (times, calm notes, hints). */
+val FeltInkMuted: Color = AnohiniColors.InkMuted

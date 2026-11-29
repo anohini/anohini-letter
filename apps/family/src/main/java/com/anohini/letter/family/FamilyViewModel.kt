@@ -21,10 +21,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** A broken listener (captions, notices, photos) is re-attached after this long. */
+/** A broken listener (captions, letters, notices, photos) is re-attached after this long. */
 const val FEED_RETRY_DELAY_MILLIS = 30_000L
 
-/** Startup -> pairing -> live timeline with notices, the weekly digest, and photo sending. */
+/** Startup -> pairing -> the live TODAY screen: letters, notes, notices, the weekly digest, and photo sending. */
 class FamilyViewModel(
     private val startup: StartupFlow,
     private val pairing: PairingFlow,
@@ -113,6 +113,11 @@ class FamilyViewModel(
                     onError = { kind -> updateTimeline(householdId) { it.withError(kind) } })
             }
             launch {
+                observeWithRetry("Letter", { services.letters.letters(householdId) },
+                    onValue = { letters -> updateTimeline(householdId) { it.withLetters(letters) } },
+                    onError = { updateTimeline(householdId) { it.lettersUnavailable() } })
+            }
+            launch {
                 observeWithRetry("Notice", { services.notices.notices(householdId) },
                     onValue = { notices -> updateTimeline(householdId) { it.copy(notices = notices) } })
             }
@@ -126,7 +131,8 @@ class FamilyViewModel(
 
     /**
      * Listens until cancelled; a failed listener is reported and re-attached.
-     * Only the caption listener shows its error; the others retry quietly.
+     * Only the caption listener shows its error; the others retry quietly (the letters only
+     * stop waiting, so the screen can show its placeholder).
      */
     private suspend fun <T> observeWithRetry(
         name: String,

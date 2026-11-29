@@ -3,6 +3,7 @@ package com.anohini.letter.family
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.family.household.RemoteErrorKind
+import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.session.PairingFailure
 import com.anohini.letter.family.session.StartDestination
 import com.anohini.letter.family.session.pairingMessage
@@ -12,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class FamilyUiStateTest {
 
@@ -76,5 +78,19 @@ class FamilyUiStateTest {
         assertFalse(FamilyUiState.Timeline("h1").isEmpty)
         assertTrue(FamilyUiState.Timeline("h1").withCaptions(emptyList()).isEmpty)
         assertFalse(FamilyUiState.Timeline("h1").withCaptions(listOf(entry)).isEmpty)
+    }
+
+    @Test
+    fun `letters arrive once loaded, and a failed listener keeps those shown`() {
+        val letter = DailyLetter("2026-11-17", LocalDate.of(2026, 11, 17), "A calm day.", CaptionSource.ON_DEVICE)
+        val initial = FamilyUiState.Timeline("h1")
+        assertFalse(initial.lettersLoaded)
+        val loaded = initial.withLetters(listOf(letter))
+        assertTrue(loaded.lettersLoaded)
+        assertEquals(listOf(letter), loaded.letters)
+        val failed = loaded.lettersUnavailable()
+        assertTrue(failed.lettersLoaded)
+        assertEquals(listOf(letter), failed.letters)
+        assertTrue(initial.lettersUnavailable().lettersLoaded)
     }
 }

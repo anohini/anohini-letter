@@ -35,6 +35,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
+import com.anohini.letter.designsystem.Felt
+import com.anohini.letter.designsystem.FeltInk
+import com.anohini.letter.designsystem.FeltInkMuted
+import com.anohini.letter.designsystem.FeltPatch
+import com.anohini.letter.designsystem.FeltShape
 import com.anohini.letter.designsystem.brand
 import com.anohini.letter.kiosk.KioskUiState
 import java.time.ZoneId

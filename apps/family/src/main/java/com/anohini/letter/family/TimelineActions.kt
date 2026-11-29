@@ -1,6 +1,7 @@
 package com.anohini.letter.family
 
 import com.anohini.letter.family.digest.DigestFlow
+import com.anohini.letter.family.letters.LetterFeed
 import com.anohini.letter.family.notices.NoticeFeed
 import com.anohini.letter.family.photos.MAX_PHOTOS_PER_SEND
 import com.anohini.letter.family.photos.PHOTO_REMOVED_TEXT
@@ -25,6 +26,8 @@ const val PHOTO_DELETE_TIMEOUT_MILLIS = 15_000L
 /** Ports the timeline uses besides the caption feed. */
 class TimelineServices(
     val notices: NoticeFeed,
+    /** Ano's daily letters. */
+    val letters: LetterFeed,
     val photos: PhotoRepository,
     val photoSender: PhotoSender,
     val digest: DigestFlow,

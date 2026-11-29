@@ -66,7 +66,7 @@ class DigestFlow(
 
 /** Calm copy for a digest that could not be read or written. */
 fun digestErrorMessage(kind: RemoteErrorKind): String = when (kind) {
-    RemoteErrorKind.NETWORK -> "Couldn't reach the cloud. Check your connection and try again."
-    RemoteErrorKind.DENIED, RemoteErrorKind.NOT_FOUND -> "This phone can't open this week's summary right now."
-    RemoteErrorKind.OTHER -> "Couldn't write the summary right now. Please try again in a moment."
+    RemoteErrorKind.NETWORK -> "Couldn't reach the cloud. Check your connection."
+    RemoteErrorKind.DENIED, RemoteErrorKind.NOT_FOUND -> "This phone can't open the summary now."
+    RemoteErrorKind.OTHER -> "Couldn't write the summary. Try again soon."
 }

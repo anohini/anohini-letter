@@ -6,6 +6,7 @@ import com.anohini.letter.family.household.CaptionFeed
 import com.anohini.letter.family.household.PairingCodeRecord
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.RemoteFailure
+import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.session.FakeAuth
 import com.anohini.letter.family.session.FakeCaptionFeed
 import com.anohini.letter.family.session.FakePairingRepository
@@ -28,9 +29,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FamilyViewModelTest {
@@ -50,11 +54,19 @@ class FamilyViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val fakes = fakeServices()
+    private val letter = DailyLetter(
+        id = "2026-11-17",
+        day = LocalDate.of(2026, 11, 17),
+        text = "The cat came to the veranda again.",
+        source = CaptionSource.ON_DEVICE
+    )
+
     private fun TestScope.viewModel(captionFeed: CaptionFeed = feed) = FamilyViewModel(
         startup = StartupFlow(auth, repository, store),
         pairing = PairingFlow(auth, repository, store, clock = { 0L }, timeoutMillis = 5_000L),
         feed = captionFeed,
-        services = fakeServices().services,
+        services = fakes.services,
         feedRetryDelayMillis = 1_000L
     )
 
@@ -138,5 +150,37 @@ class FamilyViewModelTest {
         runCurrent()
         assertEquals(loadedTimeline().withCaptions(listOf(entry)), vm.state.value)
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun `letters from home reach the timeline`() = runTest(dispatcher) {
+        store.save("family-uid", "h1")
+        repository.members = setOf("h1" to "family-uid")
+        val vm = viewModel()
+        runCurrent()
+        assertFalse((vm.state.value as FamilyUiState.Timeline).lettersLoaded)
+        fakes.letters.shelf.emit(listOf(letter))
+        runCurrent()
+        val state = vm.state.value as FamilyUiState.Timeline
+        assertEquals(listOf(letter), state.letters)
+        assertTrue(state.lettersLoaded)
+    }
+
+    @Test
+    fun `a broken letter listener is retried quietly`() = runTest(dispatcher) {
+        store.save("family-uid", "h1")
+        repository.members = setOf("h1" to "family-uid")
+        fakes.letters.firstFailure = RemoteFailure(RemoteErrorKind.DENIED)
+        val vm = viewModel()
+        runCurrent()
+        val failed = vm.state.value as FamilyUiState.Timeline
+        assertTrue(failed.lettersLoaded)
+        assertTrue(failed.letters.isEmpty())
+        assertNull(failed.errorMessage)
+        fakes.letters.shelf.emit(listOf(letter))
+        advanceTimeBy(1_001L)
+        runCurrent()
+        assertEquals(listOf(letter), (vm.state.value as FamilyUiState.Timeline).letters)
+        assertEquals(2, fakes.letters.subscriptions)
     }
 }

@@ -2,6 +2,7 @@ package com.anohini.letter.family
 
 import com.anohini.letter.core.AnomalyNotice
 import com.anohini.letter.core.CaptionEntry
+import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.household.RemoteErrorKind
@@ -38,6 +39,10 @@ sealed interface FamilyUiState {
         val errorMessage: String? = null,
         /** Newest first, as kept live; the screen shows those from the last 24 hours. */
         val notices: List<AnomalyNotice> = emptyList(),
+        /** Ano's daily letters, newest day first. */
+        val letters: List<DailyLetter> = emptyList(),
+        /** False until the letters were read once (or could not be): no placeholder before that. */
+        val lettersLoaded: Boolean = false,
         val digest: DigestCardState = DigestCardState.Loading,
         val photoSend: PhotoSendState = PhotoSendState(),
         /** The few words and the name typed for the next photos. */
@@ -70,3 +75,9 @@ fun FamilyUiState.Timeline.withCaptions(captions: List<CaptionEntry>): FamilyUiS
 /** Keeps the captions already shown; the listener is retried. */
 fun FamilyUiState.Timeline.withError(kind: RemoteErrorKind): FamilyUiState.Timeline =
     copy(isLoading = false, errorMessage = timelineErrorMessage(kind))
+
+fun FamilyUiState.Timeline.withLetters(letters: List<DailyLetter>): FamilyUiState.Timeline =
+    copy(letters = letters, lettersLoaded = true)
+
+/** The letter listener broke: keeps the letters already shown; the listener is retried quietly. */
+fun FamilyUiState.Timeline.lettersUnavailable(): FamilyUiState.Timeline = copy(lettersLoaded = true)

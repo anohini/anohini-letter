@@ -10,9 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,12 +22,15 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.designsystem.AnohiniStackedLogo
 import com.anohini.letter.designsystem.logoClearSpace
-import com.anohini.letter.designsystem.LetterCard
 import com.anohini.letter.family.FamilyUiState
 
+/** The field says where the code is; no separate instruction. */
+const val PAIRING_CODE_LABEL = "Code on the home terminal"
+const val PAIRING_PRIVACY_TEXT = "Words only, never camera images."
+
+/** Joining a home: the logo, the code field and "Pair" on felt, and one line on what is shared. */
 @Composable
 fun PairingScreen(
     state: FamilyUiState.Pairing,
@@ -45,20 +46,11 @@ fun PairingScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             WelcomeLogo()
-            AppTitle()
-            Text(
-                text = "Connect to the home terminal",
-                style = MaterialTheme.typography.titleLarge,
-                color = AnohiniColors.InkMuted
-            )
-            LetterCard {
+            // The same stitched felt as the pairing card on the home terminal.
+            LetterFeltCard {
                 PairingForm(state = state, onCodeChanged = onCodeChanged, onPair = onPair)
             }
-            Text(
-                text = "Only short sentences about the day at home are shared. Never camera images.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AnohiniColors.InkMuted
-            )
+            QuietText(PAIRING_PRIVACY_TEXT, modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally))
         }
     }
 }
@@ -85,32 +77,26 @@ private fun PairingForm(
     onPair: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            text = "Enter the code shown on the home terminal.",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        OutlinedTextField(
+        LetterTextField(
             value = state.codeInput,
             onValueChange = onCodeChanged,
-            label = { Text("6-digit code") },
-            singleLine = true,
+            label = PAIRING_CODE_LABEL,
             enabled = !state.isWorking,
             textStyle = MaterialTheme.typography.headlineMedium,
             visualTransformation = GroupedCodeTransformation,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (state.canSubmit) onPair() }),
-            modifier = Modifier.fillMaxWidth()
+            keyboardActions = KeyboardActions(onDone = { if (state.canSubmit) onPair() })
         )
         state.message?.let { message ->
-            Text(text = message, style = MaterialTheme.typography.bodyMedium, color = AnohiniColors.DeepIndigo)
+            Text(text = message, style = MaterialTheme.typography.bodyMedium, color = LetterInk)
         }
-        Button(
+        LetterPillButton(
+            label = if (state.isWorking) "Pairing..." else "Pair",
             onClick = onPair,
             enabled = state.canSubmit,
+            emphasized = true,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (state.isWorking) "Pairing..." else "Pair")
-        }
+        )
     }
 }
 
