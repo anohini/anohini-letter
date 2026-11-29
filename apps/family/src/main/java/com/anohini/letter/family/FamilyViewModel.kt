@@ -2,59 +2,52 @@ package com.anohini.letter.family
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.anohini.letter.family.household.CaptionFeed
-import com.anohini.letter.family.household.RemoteErrorKind
+import com.anohini.letter.family.home.SettingsRequest
+import com.anohini.letter.family.household.CallAction
+import com.anohini.letter.family.household.HomeList
+import com.anohini.letter.family.household.callAction
+import com.anohini.letter.family.household.phoneNumberInput
 import com.anohini.letter.family.household.toRemoteFailure
+import com.anohini.letter.family.photos.PhotoChoosing
 import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.withName
-import com.anohini.letter.family.session.PairingFlow
-import com.anohini.letter.family.session.PairingOutcome
-import com.anohini.letter.family.session.StartupFlow
 import com.anohini.letter.family.session.startupErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** A broken listener (captions, letters, notices, photos) is re-attached after this long. */
-const val FEED_RETRY_DELAY_MILLIS = 30_000L
-
-/** Startup -> pairing -> the live TODAY screen: letters, notes, notices, the weekly digest, and photo sending. */
+/**
+ * Startup -> pairing -> Home (owner, 2026-11-29: every home at a glance): one card per home,
+ * a tap opens its detail, "..." its settings, "Send" the sending screen, "+" pairing (then the
+ * character screen). Holds the homes on this phone, one live feed per home, each home's
+ * phone number (kept on this phone only) and what is open over Home. [preset] (the debug
+ * demo only) opens screens once the homes are read. iOS: `FamilyModel.swift`.
+ */
 class FamilyViewModel(
-    private val startup: StartupFlow,
-    private val pairing: PairingFlow,
-    private val feed: CaptionFeed,
-    private val services: TimelineServices,
-    private val feedRetryDelayMillis: Long = FEED_RETRY_DELAY_MILLIS,
+    private val services: FamilyServices,
+    private val preset: StartPreset? = null,
     private val onFailure: (String, Throwable) -> Unit = { _, _ -> }
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<FamilyUiState>(FamilyUiState.Starting)
     val state: StateFlow<FamilyUiState> = _state.asStateFlow()
 
-    private var timelineJob: Job? = null
+    private val ready = ReadyState(_state)
+    private val homesLock = Mutex()
+    private var uid: String? = null
+    private var toastJob: Job? = null
 
-    private val actions = TimelineActions(
-        services = services,
-        scope = viewModelScope,
-        current = { _state.value as? FamilyUiState.Timeline },
-        update = ::updateTimeline,
-        onFailure = onFailure
-    )
-
-    private val pictureActions = PictureActions(
-        services = services.pictures,
-        scope = viewModelScope,
-        current = { _state.value as? FamilyUiState.Timeline },
-        update = ::updateTimeline,
-        retryDelayMillis = feedRetryDelayMillis,
-        onFailure = onFailure
-    )
+    private val pictures = PictureActions(services.pictures, viewModelScope, ready, services.feedRetryDelayMillis, onFailure)
+    private val feeds = HomeFeeds(services, viewModelScope, ready, _state, pictures, onFailure)
+    private val sending = SendActions(services, viewModelScope, ready, onSent = ::showToast)
+    private val photos = PhotoActions(services, viewModelScope, ready, onFailure)
+    private val pairing = PairingActions(services, viewModelScope, ready, onPaired = ::addPairedHome)
 
     init {
         start()
@@ -64,57 +57,130 @@ class FamilyViewModel(
         if (_state.value is FamilyUiState.StartupFailed) start()
     }
 
-    fun onCodeChanged(raw: String) {
-        updatePairing { it.withInput(raw) }
+    // Screens over Home
+
+    fun openDetail(householdId: String) {
+        ready.update { it.copy(screens = it.screens.openingDetail(householdId)) }
+        feeds.startPhotos(householdId)
+        feeds.loadDigestOnce(householdId)
     }
 
-    fun onPairClicked() {
-        val current = _state.value as? FamilyUiState.Pairing ?: return
-        if (!current.canSubmit) return
-        _state.value = current.submitting()
-        viewModelScope.launch {
-            when (val outcome = pairing.pair(current.codeInput)) {
-                is PairingOutcome.Paired -> showTimeline(outcome.householdId)
-                is PairingOutcome.Failed -> updatePairing { it.failed(outcome.reason) }
+    fun closeDetail() = ready.update { it.copy(screens = it.screens.openingDetail(null).openingPhotos(null), choosing = PhotoChoosing()) }
+
+    /** Every photo sent to the home (from the "12 >" beside the photo on her frame now). */
+    fun openPhotos(householdId: String) {
+        ready.update { it.copy(screens = it.screens.openingPhotos(householdId), choosing = PhotoChoosing()) }
+        feeds.startPhotos(householdId)
+    }
+
+    fun closePhotos() {
+        if (ready.current?.choosing?.isRemoving == true) return
+        ready.update { it.copy(screens = it.screens.openingPhotos(null), choosing = PhotoChoosing()) }
+    }
+
+    fun openSettings(householdId: String, focusPhone: Boolean = false) =
+        ready.update { it.copy(screens = it.screens.openingSettings(SettingsRequest(householdId, focusPhone))) }
+
+    fun closeSettings() = ready.update { it.copy(screens = it.screens.openingSettings(null)) }
+
+    fun openCharacter(householdId: String) {
+        if (ready.current?.offersPictures != true) return
+        ready.update { it.copy(screens = it.screens.openingCharacter(householdId)) }
+    }
+
+    fun closeCharacter() = ready.update { it.copy(screens = it.screens.openingCharacter(null)) }
+
+    // Homes
+
+    /** A blank label keeps the old one. */
+    fun renameHome(householdId: String, label: String) = changeHomes { it.renaming(householdId, label) }
+
+    /**
+     * Forgets the home on this phone, with its number (its membership stays in Firestore;
+     * pairing again needs a new code). The last home gone: pairing.
+     */
+    fun removeHome(householdId: String) {
+        ready.update { it.copy(screens = it.screens.forgetting(householdId), phoneNumbers = it.phoneNumbers - householdId) }
+        viewModelScope.launch { services.phones.save(householdId, null) }
+        changeHomes { it.removing(householdId) }
+    }
+
+    /** The number typed in a home's settings, kept on this phone at once. */
+    fun onPhoneChanged(householdId: String, raw: String) {
+        val number = phoneNumberInput(raw)
+        ready.update { state ->
+            val numbers = if (number.isEmpty()) state.phoneNumbers - householdId else state.phoneNumbers + (householdId to number)
+            state.copy(phoneNumbers = numbers)
+        }
+        viewModelScope.launch { services.phones.save(householdId, number) }
+    }
+
+    /** "Call Mom": the `tel:` URI to open in the phone's dialer, or (no number) null after opening her settings at the number field. */
+    fun call(householdId: String): String? =
+        when (val action = callAction(ready.current?.phoneNumbers?.get(householdId))) {
+            is CallAction.Dial -> action.uri
+            CallAction.AskForNumber -> {
+                openSettings(householdId, focusPhone = true)
+                null
             }
         }
-    }
 
-    /** The few words to send with the next photos (one line, at most 80 characters). */
-    fun onPhotoMessageChanged(raw: String) = actions.changePhotoMessage(raw)
+    // Pairing ("+" and the first run)
 
-    /** The sender's name for those words (at most 20 characters), remembered on the phone. */
-    fun onPhotoNameChanged(raw: String) = actions.changePhotoName(raw)
+    fun beginAddingHome() = pairing.begin()
+    fun cancelAddingHome() = pairing.cancel()
+    fun onCodeChanged(raw: String) = pairing.changeCode(raw)
+    fun onLabelChanged(raw: String) = pairing.changeLabel(raw)
+    fun onPairingPhoneChanged(raw: String) = pairing.changePhone(raw)
+    fun onPairClicked() = pairing.pair()
 
-    /** Content URIs from the photo picker. */
-    fun onPhotosPicked(uris: List<String>) = actions.sendPhotos(uris)
+    // Send
 
-    fun onDeletePhoto(photoId: String) = actions.deletePhoto(photoId)
+    fun openSend(choosing: String? = null) = sending.open(choosing)
+    fun closeSend() = sending.close()
+    fun onSendHomeToggled(householdId: String) = sending.toggle(householdId)
+    fun onSendPhotoPicked(uri: String) = sending.pick(uri)
+    fun onSendPhotoCleared() = sending.clearPhoto()
+    fun onPhotoMessageChanged(raw: String) = sending.changeMessage(raw)
+    fun onPhotoNameChanged(raw: String) = sending.changeName(raw)
+    fun onSendClicked() = sending.send()
 
-    fun onWriteDigest() = actions.writeDigest()
+    // A home's photos
 
-    fun onRetryDigest() = actions.retryDigest()
+    fun onChoosePhotos() = photos.choose()
+    fun onChooseWith(photoId: String) = photos.chooseWith(photoId)
+    fun onPhotoToggled(photoId: String) = photos.toggle(photoId)
+    fun onChooseAllOrNone(householdId: String) = photos.chooseAllOrNone(householdId)
+    fun onCancelChoosing() = photos.cancel()
+    fun onTakeOff(householdId: String) = photos.takeOff(householdId)
+    fun onDeletePhoto(householdId: String, photoId: String, onResult: (String) -> Unit) = photos.deleteOne(householdId, photoId, onResult)
 
-    /** "Picture" in the fold: the consent line comes first. */
-    fun onOpenCharacter() = pictureActions.openMaker()
+    // The weekly digest
 
-    fun onCharacterConsentChanged(agreed: Boolean) = pictureActions.changeConsent(agreed)
+    fun onWriteDigest(householdId: String) = feeds.writeDigest(householdId)
+    fun onRetryDigest(householdId: String) = feeds.retryDigest(householdId)
 
-    /** The one photo for the character (a content URI from the system picker). */
-    fun onCharacterPhotoPicked(uri: String) = pictureActions.pickPhoto(uri)
+    // The picture character
 
-    fun onUseCharacter() = pictureActions.useCharacter()
-
-    fun onCancelCharacter() = pictureActions.cancelMaker()
-
-    fun onRemoveCharacter() = pictureActions.removeCharacter()
+    fun onOpenMaker(householdId: String) = pictures.openMaker(householdId)
+    fun onCharacterConsentChanged(householdId: String, agreed: Boolean) = pictures.changeConsent(householdId, agreed)
+    fun onCharacterPhotoPicked(householdId: String, uri: String) = pictures.pickPhoto(householdId, uri)
+    fun onUseCharacter(householdId: String) = pictures.useCharacter(householdId, onSaved = ::closeCharacter)
+    fun onCancelMaker(householdId: String) = pictures.cancelMaker(householdId)
+    fun onRemoveCharacter(householdId: String) = pictures.removeCharacter(householdId)
 
     private fun start() {
         _state.value = FamilyUiState.Starting
         viewModelScope.launch {
             try {
-                val next = startup.resolve().toUiState()
-                if (next is FamilyUiState.Timeline) showTimeline(next.householdId) else _state.value = next
+                val result = services.startup.resolve()
+                uid = result.uid
+                _state.value = FamilyUiState.Ready(
+                    photoNote = PhotoNoteDraft().withName(services.senderName.load().orEmpty()),
+                    offersPictures = services.pictures != null
+                )
+                homesLock.withLock { setHomes(result.homes, save = false) }
+                preset?.let(::applyPreset)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -124,68 +190,53 @@ class FamilyViewModel(
         }
     }
 
-    private fun showTimeline(householdId: String) {
-        // The name typed last time on this phone is filled in again.
-        val draft = PhotoNoteDraft().withName(services.senderName.load().orEmpty())
-        _state.value = FamilyUiState.Timeline(householdId, photoNote = draft)
-        timelineJob?.cancel()
-        timelineJob = viewModelScope.launch {
-            launch {
-                observeWithRetry("Caption", { feed.captions(householdId) },
-                    onValue = { captions -> updateTimeline(householdId) { it.withCaptions(captions) } },
-                    onError = { kind -> updateTimeline(householdId) { it.withError(kind) } })
-            }
-            launch {
-                observeWithRetry("Letter", { services.letters.letters(householdId) },
-                    onValue = { letters -> updateTimeline(householdId) { it.withLetters(letters) } },
-                    onError = { updateTimeline(householdId) { it.lettersUnavailable() } })
-            }
-            launch {
-                observeWithRetry("Notice", { services.notices.notices(householdId) },
-                    onValue = { notices -> updateTimeline(householdId) { it.copy(notices = notices) } })
-            }
-            launch {
-                observeWithRetry("Photo", { services.photos.recent(householdId) },
-                    onValue = { photos -> updateTimeline(householdId) { it.copy(sentPhotos = photos) } })
-            }
-            launch { pictureActions.observe(householdId, _state) }
-            actions.loadDigest(householdId)
+    /** Paired: the new home joins Home with the number typed for it, and its character screen opens (Later skips it). */
+    private fun addPairedHome(householdId: String, label: String, phone: String?) {
+        changeHomes { it.adding(householdId, label) }
+        ready.update {
+            val character = householdId.takeIf { _ -> it.offersPictures }
+            val numbers = phone?.let { number -> it.phoneNumbers + (householdId to number) } ?: it.phoneNumbers
+            it.copy(screens = it.screens.addingHome(false).openingCharacter(character), phoneNumbers = numbers)
         }
     }
 
-    /**
-     * Listens until cancelled; a failed listener is reported and re-attached.
-     * Only the caption listener shows its error; the others retry quietly (the letters only
-     * stop waiting, so the screen can show its placeholder).
-     */
-    private suspend fun <T> observeWithRetry(
-        name: String,
-        source: () -> Flow<T>,
-        onValue: (T) -> Unit,
-        onError: (RemoteErrorKind) -> Unit = {}
-    ) {
-        while (true) {
-            try {
-                source().collect { onValue(it) }
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onFailure("$name listener failed", e)
-                onError(e.toRemoteFailure().kind)
-                delay(feedRetryDelayMillis)
+    private fun changeHomes(transform: (HomeList) -> HomeList) {
+        viewModelScope.launch {
+            homesLock.withLock {
+                val current = ready.current?.homes ?: return@withLock
+                setHomes(transform(current), save = true)
             }
         }
     }
 
-    private fun updatePairing(transform: (FamilyUiState.Pairing) -> FamilyUiState.Pairing) {
-        _state.update { if (it is FamilyUiState.Pairing) transform(it) else it }
+    /** The homes change: saved, feeds started for new ones and stopped for removed ones, the numbers read. */
+    private suspend fun setHomes(list: HomeList, save: Boolean) {
+        ready.update { it.withHomes(list) }
+        val owner = uid
+        if (save && owner != null && !services.homeStore.save(owner, list)) {
+            onFailure("Could not keep the homes on this phone", IllegalStateException("Home store refused the write"))
+        }
+        feeds.sync(list)
+        // Numbers typed on this run stay as they are; the others are read from the phone.
+        val known = ready.current?.phoneNumbers.orEmpty()
+        val loaded = list.homes.filterNot { it.householdId in known }
+            .mapNotNull { home -> services.phones.load(home.householdId)?.let { home.householdId to it } }
+            .toMap()
+        ready.update { state -> state.copy(phoneNumbers = (state.phoneNumbers + loaded).filterKeys { it in state.homes }) }
     }
 
-    private fun updateTimeline(
-        householdId: String,
-        transform: (FamilyUiState.Timeline) -> FamilyUiState.Timeline
-    ) {
-        _state.update { if (it is FamilyUiState.Timeline && it.householdId == householdId) transform(it) else it }
+    private fun applyPreset(start: StartPreset) {
+        ready.update { start.applyTo(it) }
+        start.screens.detail?.let { feeds.startPhotos(it); feeds.loadDigestOnce(it) }
+        start.screens.photos?.let(feeds::startPhotos)
+    }
+
+    private fun showToast(text: String) {
+        toastJob?.cancel()
+        ready.update { it.copy(toast = text) }
+        toastJob = viewModelScope.launch {
+            delay(services.toastMillis)
+            ready.update { it.copy(toast = null) }
+        }
     }
 }

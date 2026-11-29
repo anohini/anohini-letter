@@ -3,8 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Photo auto-selection scans the family member's own library, on-device only. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- allowBackup false: the homes and their phone numbers are kept on this phone only. -->
     <application
         android:name=".FamilyApplication"
+        android:allowBackup="false"
         android:label="Letter"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -67,10 +67,23 @@ class LetterFeltTest {
     }
 
     @Test
-    fun `ivory words on the Notice red felt meet AA`() {
-        val noticeFelt = NoticeFelt.compositeOver(ivoryFelt)
-        val ratio = contrast(AnohiniColors.WarmIvory, noticeFelt)
+    fun `paper words on the Notice red felt meet AA`() {
+        val noticeFelt = dyed(AnohiniColors.Notice, ivoryFelt)
+        val ratio = contrast(AnohiniColors.PaperRaised, noticeFelt)
         assertTrue("ivory on the notice felt is $ratio:1", ratio >= 4.5f)
+    }
+
+    @Test
+    fun `ink on the gold felt (bold labels only) is above 3 to 1`() {
+        // About 3.9:1, as on iOS: the approved design puts only bold labels (15 sp and up) on gold.
+        val ratio = contrast(LetterInk, dyed(AnohiniColors.WarmGold, ivoryFelt))
+        assertTrue("ink on the gold felt is $ratio:1", ratio >= 3f)
+    }
+
+    @Test
+    fun `ivory words on the indigo name patch are well above AA`() {
+        assertTrue(contrast(AnohiniColors.WarmIvory, indigoFelt) >= 7f)
+        assertTrue(TOUCH_SIZE.value >= 48f)
     }
 
     @Test

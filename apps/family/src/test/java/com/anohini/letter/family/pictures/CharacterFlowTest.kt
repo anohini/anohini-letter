@@ -26,7 +26,7 @@ class CharacterFlowTest {
         val sent = painter.requests.single()
         assertEquals(PictureKind.CHARACTER, sent.kind)
         assertEquals(characterPrompt(), sent.prompt)
-        assertEquals(16, sent.referenceJpeg.size)
+        assertArrayEquals(FakePhotoEncoder.RESIZED.jpeg, sent.referenceJpeg)
         assertTrue(outcome is CharacterDrawOutcome.Drawn)
         assertArrayEquals(painter.reply, (outcome as CharacterDrawOutcome.Drawn).jpeg)
     }

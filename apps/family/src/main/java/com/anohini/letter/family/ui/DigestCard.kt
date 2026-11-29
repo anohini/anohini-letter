@@ -1,98 +1,95 @@
 package com.anohini.letter.family.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.anohini.letter.designsystem.AnohiniColors
-import com.anohini.letter.designsystem.ProcessingSource
-import com.anohini.letter.designsystem.routeThreadColor
-import com.anohini.letter.family.DigestCardState
-import com.anohini.letter.family.digestWeekLabel
+import com.anohini.letter.core.CaptionSource
+import com.anohini.letter.family.digest.DigestCardState
+import com.anohini.letter.family.digest.WRITE_DIGEST_LABEL
+import com.anohini.letter.family.digest.digestWeekLabel
 import java.time.ZoneId
 
-const val WRITE_DIGEST_LABEL = "Sum up this week"
-
-/** The cloud's thread: the digest's stitch, patch and progress ring. */
-private val CloudThread = routeThreadColor(ProcessingSource.IN_CLOUD)
-
-private val PROGRESS_SIZE = 20.dp
-private val PROGRESS_STROKE = 2.dp
+const val DIGEST_WRITING_TEXT = "Writing..."
+const val DIGEST_TRY_AGAIN_LABEL = "Try again"
 
 /**
- * The weekly digest, in the "All notes" fold: written in the cloud from caption text, so it
- * always carries the silver "On cloud" patch and is stitched in silver thread. Once written,
- * its week stands in the corner like a letter's date; no heading.
+ * The weekly digest at the foot of a home's detail, on paper: its week ("Nov 23 – 29")
+ * beside a small calendar, the text, and the silver "ON CLOUD" patch (it is written in the
+ * cloud from the week's caption text). Before there is one: the offer to write it, with the
+ * same patch. iOS: `DigestCard.swift`.
  */
 @Composable
-fun DigestCard(state: DigestCardState, onWrite: () -> Unit, onRetry: () -> Unit) {
-    LetterFeltCard(stitchColor = if (state is DigestCardState.Ready) CloudThread else AnohiniColors.WarmGold) {
+fun DigestCard(state: DigestCardState, onWrite: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val zone = remember { ZoneId.systemDefault() }
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shade(Shade(2.dp, 5.dp, 0.2f), shape)
+            .clip(shape)
+            .background(Palette.paperRaised)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         when (state) {
-            DigestCardState.Loading -> ProgressRing()
-            is DigestCardState.Ready -> WrittenDigest(state)
-            is DigestCardState.CanWrite -> {
-                state.message?.let { BodyLine(it) }
-                PillWithCloudPatch { LetterPillButton(label = WRITE_DIGEST_LABEL, onClick = onWrite) }
-            }
-            DigestCardState.Writing -> PillWithCloudPatch {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing()
-                    QuietText("Writing...")
+            DigestCardState.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CloudRing() }
+            is DigestCardState.Ready -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics(mergeDescendants = true) { }
+                ) {
+                    Icon(Icons.Outlined.DateRange, contentDescription = null, tint = Palette.inkQuiet, modifier = Modifier.size(16.dp))
+                    Text(digestWeekLabel(state.digest.weekStartMillis, zone), style = FeltType.label, color = Palette.inkQuiet)
+                }
+                Text(state.digest.summaryText, style = FeltType.digest, color = Palette.ink)
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    RouteBadge(CaptionSource.IN_CLOUD, height = 20.dp)
                 }
             }
+            is DigestCardState.CanWrite -> {
+                state.message?.let { Text(it, style = FeltType.moment, color = Palette.ink) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    LetterPillButton(label = WRITE_DIGEST_LABEL, onClick = onWrite)
+                    Spacer(Modifier.weight(1f))
+                    RouteBadge(CaptionSource.IN_CLOUD, height = 20.dp)
+                }
+            }
+            DigestCardState.Writing -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CloudRing()
+                Text(DIGEST_WRITING_TEXT, style = FeltType.quiet, color = Palette.inkQuiet)
+                Spacer(Modifier.weight(1f))
+                RouteBadge(CaptionSource.IN_CLOUD, height = 20.dp)
+            }
             is DigestCardState.LoadFailed -> {
-                BodyLine(state.message)
-                LetterPillButton(label = "Try again", onClick = onRetry)
+                Text(state.message, style = FeltType.moment, color = Palette.ink)
+                LetterPillButton(label = DIGEST_TRY_AGAIN_LABEL, onClick = onRetry)
             }
         }
     }
 }
 
 @Composable
-private fun WrittenDigest(state: DigestCardState.Ready) {
-    val zone = remember { ZoneId.systemDefault() }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        NotePatch(ProcessingSource.IN_CLOUD)
-        Text(
-            text = digestWeekLabel(state.digest.weekStartMillis, zone),
-            style = MaterialTheme.typography.labelMedium,
-            color = LetterInkQuiet
-        )
-    }
-    Text(state.digest.summaryText, style = MaterialTheme.typography.bodyLarge, color = LetterInk)
-}
-
-/** The action (or its progress) with the silver patch beside it: this is written in the cloud. */
-@Composable
-private fun PillWithCloudPatch(action: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        action()
-        NotePatch(ProcessingSource.IN_CLOUD)
-    }
-}
-
-@Composable
-private fun ProgressRing() {
-    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), strokeWidth = PROGRESS_STROKE, color = CloudThread)
-}
-
-@Composable
-private fun BodyLine(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = LetterInk)
+private fun CloudRing() {
+    CircularProgressIndicator(color = Palette.thread(CaptionSource.IN_CLOUD), strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
 }

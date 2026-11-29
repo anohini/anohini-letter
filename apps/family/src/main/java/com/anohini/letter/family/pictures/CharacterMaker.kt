@@ -1,19 +1,32 @@
 package com.anohini.letter.family.pictures
 
 import com.anohini.letter.family.household.RemoteErrorKind
+import com.anohini.letter.family.household.possessive
 
 /*
- * The steps of making the character, in the "All notes" fold: consent (ticked by the
- * family for the person), one photo from the system picker, the cloud drawing, then
- * Use / Try again / Cancel. Pure transitions; a step that does not apply leaves the
+ * The steps of making the character, on the character screen (after pairing, or from a
+ * home's settings): consent (ticked by the family for the person), one photo from the
+ * system picker, the cloud drawing, then Use this picture / Try another photo / Cancel. Pure transitions; a step that does not apply leaves the
  * state as it is (a late result after Cancel changes nothing).
  */
 
-/** What the family ticks for the person: neutral, no name (the app does not know it). */
-const val CHARACTER_CONSENT_TEXT = "The person at home agreed to have a picture character made from one photo."
+/** The character screen's line, with the name the family gave the home. */
+fun characterInviteText(name: String): String = "Ano can draw $name\ninto each letter."
 
-/** The promise under the consent line. */
+/** What the family ticks for the person. */
+fun characterConsentText(name: String): String = "$name said yes to a picture character made from one photo."
+
+/** The gold button that opens the system photo picker for the one photo. */
+fun choosePhotoOfLabel(name: String): String = "Choose a photo of $name"
+
+/** The promise above that button. */
 const val CHARACTER_PHOTO_TEXT = "The photo is used once and not kept."
+
+/** The picture character's row in a home's settings. */
+const val CHARACTER_ROW_TITLE = "In Ano's pictures"
+const val NO_CHARACTER_ROW_TITLE = "Not in Ano's pictures yet"
+
+fun characterRowNote(name: String): String = "Made once from one photo, with ${possessive(name)} OK"
 
 const val CHARACTER_NO_IMAGE_TEXT = "Couldn't draw from this photo. Try another one."
 const val CHARACTER_PHOTO_UNREADABLE_TEXT = "Couldn't open this photo. Try another one."

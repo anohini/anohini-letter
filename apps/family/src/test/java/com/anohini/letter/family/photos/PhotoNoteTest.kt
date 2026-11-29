@@ -51,8 +51,8 @@ class PhotoNoteTest {
 
     @Test
     fun `the counter shows the characters used of the limit`() {
-        assertEquals("17/80", photoNoteCounter("We won on Sunday!"))
-        assertEquals("0/80", photoNoteCounter(""))
+        assertEquals("17 / 80", photoNoteCounter("We won on Sunday!"))
+        assertEquals("0 / 80", photoNoteCounter(""))
     }
 
     @Test

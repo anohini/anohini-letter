@@ -1,76 +1,66 @@
 package com.anohini.letter.family.session
 
+import com.anohini.letter.family.household.Home
+import com.anohini.letter.family.household.HomeList
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.RemoteFailure
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
 import org.junit.Test
 
+/** Mirrors iOS `SessionTests.swift` (Startup flow). */
 class StartupFlowTest {
 
     private val auth = FakeAuth()
     private val repository = FakePairingRepository()
+    private val mom = Home("h1", "Mom")
+    private val dad = Home("h2", "Dad")
 
     @Test
-    fun `nothing stored shows pairing`() = runTest {
-        val flow = StartupFlow(auth, repository, FakeStore())
-        assertEquals(StartDestination.Pairing, flow.resolve())
+    fun `no stored homes - pairing`() = runTest {
+        val result = StartupFlow(auth, repository, MemoryHomeStore()).resolve()
+        assertEquals(StartupResult("family-uid", HomeList()), result)
         assertEquals(1, auth.calls)
     }
 
     @Test
-    fun `stored household with a live membership opens the timeline`() = runTest {
-        repository.members = setOf("h1" to "family-uid")
-        val flow = StartupFlow(auth, repository, FakeStore("family-uid" to "h1"))
-        assertEquals(StartDestination.Timeline("h1"), flow.resolve())
+    fun `keeps the homes that still have this phone, in order`() = runTest {
+        repository.members = setOf("h1" to "family-uid", "h2" to "family-uid")
+        val store = MemoryHomeStore("family-uid", HomeList(listOf(mom, dad)))
+        assertEquals(listOf(mom, dad), StartupFlow(auth, repository, store).resolve().homes.homes)
+        assertEquals(0, store.saves)
     }
 
     @Test
-    fun `a household stored for another uid is ignored`() = runTest {
+    fun `forgets a home that no longer has this phone and saves the rest`() = runTest {
+        repository.members = setOf("h2" to "family-uid")
+        val store = MemoryHomeStore("family-uid", HomeList(listOf(mom, dad)))
+        assertEquals(listOf(dad), StartupFlow(auth, repository, store).resolve().homes.homes)
+        assertEquals(listOf(dad), store.load("family-uid").homes)
+    }
+
+    @Test
+    fun `a home that cannot be checked now is kept`() = runTest {
+        repository.membershipFailures = mapOf("h1" to RemoteFailure(RemoteErrorKind.NETWORK), "h2" to RemoteFailure(RemoteErrorKind.OTHER))
+        val store = MemoryHomeStore("family-uid", HomeList(listOf(mom, dad)))
+        assertEquals(listOf(mom, dad), StartupFlow(auth, repository, store).resolve().homes.homes)
+    }
+
+    @Test
+    fun `homes stored for another uid are not this phone's`() = runTest {
         repository.members = setOf("h1" to "old-uid")
-        val flow = StartupFlow(auth, repository, FakeStore("old-uid" to "h1"))
-        assertEquals(StartDestination.Pairing, flow.resolve())
+        val store = MemoryHomeStore("old-uid", HomeList(listOf(mom)))
+        assertEquals(HomeList(), StartupFlow(auth, repository, store).resolve().homes)
     }
 
     @Test
-    fun `a membership that no longer exists clears the store and shows pairing`() = runTest {
-        val store = FakeStore("family-uid" to "h1")
-        val flow = StartupFlow(auth, repository, store)
-        assertEquals(StartDestination.Pairing, flow.resolve())
-        assertNull(store.stored)
-        assertEquals(1, store.clears)
-    }
-
-    @Test
-    fun `offline membership check keeps the stored household`() = runTest {
-        repository.membershipFailure = RemoteFailure(RemoteErrorKind.NETWORK)
-        val store = FakeStore("family-uid" to "h1")
-        val flow = StartupFlow(auth, repository, store)
-        assertEquals(StartDestination.Timeline("h1"), flow.resolve())
-        assertEquals(0, store.clears)
-    }
-
-    @Test
-    fun `other membership failures are thrown`() = runTest {
-        val failure = RemoteFailure(RemoteErrorKind.OTHER)
-        repository.membershipFailure = failure
-        try {
-            StartupFlow(auth, repository, FakeStore("family-uid" to "h1")).resolve()
-            fail("expected failure")
-        } catch (e: RemoteFailure) {
-            assertSame(failure, e)
-        }
-    }
-
-    @Test
-    fun `sign-in failure is thrown`() = runTest {
+    fun `a failed sign-in is thrown`() = runTest {
         val failure = RemoteFailure(RemoteErrorKind.NETWORK)
         auth.failure = failure
         try {
-            StartupFlow(auth, repository, FakeStore()).resolve()
+            StartupFlow(auth, repository, MemoryHomeStore()).resolve()
             fail("expected failure")
         } catch (e: RemoteFailure) {
             assertSame(failure, e)

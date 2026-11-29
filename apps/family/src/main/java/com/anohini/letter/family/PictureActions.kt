@@ -41,22 +41,21 @@ class PictureServices(
 )
 
 /**
- * Ano's pictures on TODAY: listens to the character and the daily pictures, draws the
- * newest letter's picture when [pictureToDraw] says so, and runs the character maker in
- * the fold. Every change goes through [update], so state stays immutable.
+ * Ano's pictures of each home: listens to its character and daily pictures, draws the
+ * newest letter's picture when [pictureToDraw] says so, and runs the character maker of the
+ * character screen. Every change goes through [state], so state stays immutable.
  */
 internal class PictureActions(
     private val services: PictureServices?,
     private val scope: CoroutineScope,
-    private val current: () -> FamilyUiState.Timeline?,
-    private val update: (String, (FamilyUiState.Timeline) -> FamilyUiState.Timeline) -> Unit,
+    private val state: ReadyState,
     private val retryDelayMillis: Long,
     private val onFailure: (String, Throwable) -> Unit
 ) {
 
     private var makerJob: Job? = null
 
-    /** Until cancelled: the two listeners and the drawing of new letters' pictures. Nothing without [services]. */
+    /** Until cancelled: the two listeners of [householdId] and the drawing of new letters' pictures. */
     suspend fun observe(householdId: String, states: Flow<FamilyUiState>) {
         val pictures = services ?: return
         coroutineScope {
@@ -73,7 +72,7 @@ internal class PictureActions(
             val drawing = this
             launch {
                 states
-                    .mapNotNull { state -> (state as? FamilyUiState.Timeline)?.takeIf { it.householdId == householdId } }
+                    .mapNotNull { (it as? FamilyUiState.Ready)?.feeds?.get(householdId) }
                     .map { pictureToDraw(it.letters, it.pictures) }
                     .distinctUntilChanged()
                     .collect { request -> request?.let { draw(drawing, pictures, householdId, it) } }
@@ -81,53 +80,53 @@ internal class PictureActions(
         }
     }
 
-    fun openMaker() = updateMaker { it.opened() }
+    /** The character screen opened: the consent line comes first. */
+    fun openMaker(householdId: String) = updateMaker(householdId) { it.opened() }
 
-    fun changeConsent(agreed: Boolean) = updateMaker { it.agreed(agreed) }
+    fun changeConsent(householdId: String, agreed: Boolean) = updateMaker(householdId) { it.agreed(agreed) }
 
     /** The one photo from the system picker: sent once to draw the character, then dropped. */
-    fun pickPhoto(uri: String) {
-        val timeline = current() ?: return
+    fun pickPhoto(householdId: String, uri: String) {
         val pictures = services ?: return
-        if (!timeline.pictures.maker.canPick) return
-        updateMaker { it.photoPicked() }
+        val maker = state.current?.feeds?.get(householdId)?.pictures?.maker ?: return
+        if (!maker.canPick) return
+        updateMaker(householdId) { it.photoPicked() }
         makerJob?.cancel()
         makerJob = scope.launch {
             val outcome = pictures.character.draw(uri)
-            update(timeline.householdId) { it.withMaker(it.pictures.maker.drawn(outcome)) }
+            updateMaker(householdId) { it.drawn(outcome) }
         }
     }
 
-    /** "Use": only the confirmed character is stored, with consent. */
-    fun useCharacter() {
-        val timeline = current() ?: return
+    /** "Use this picture": only the confirmed character is stored, with consent. Kept: [onSaved]. */
+    fun useCharacter(householdId: String, onSaved: () -> Unit) {
         val pictures = services ?: return
-        val proposed = timeline.pictures.maker as? CharacterMaker.Proposed ?: return
-        updateMaker { it.using() }
+        val proposed = state.current?.feeds?.get(householdId)?.pictures?.maker as? CharacterMaker.Proposed ?: return
+        updateMaker(householdId) { it.using() }
         makerJob?.cancel()
         makerJob = scope.launch {
-            val outcome = pictures.character.save(timeline.householdId, proposed.jpeg)
-            update(timeline.householdId) { it.withMaker(it.pictures.maker.saved(outcome)) }
+            val outcome = pictures.character.save(householdId, proposed.jpeg)
+            updateMaker(householdId) { it.saved(outcome) }
+            if (state.current?.feeds?.get(householdId)?.pictures?.maker == CharacterMaker.Idle()) onSaved()
         }
     }
 
-    fun cancelMaker() {
+    fun cancelMaker(householdId: String) {
         makerJob?.cancel()
-        updateMaker { it.cancelled() }
+        updateMaker(householdId) { it.cancelled() }
     }
 
-    fun removeCharacter() {
-        val timeline = current() ?: return
+    fun removeCharacter(householdId: String) {
         val pictures = services ?: return
         scope.launch {
-            val removed = pictures.character.remove(timeline.householdId)
+            val removed = pictures.character.remove(householdId)
             val maker = CharacterMaker.Idle(message = CHARACTER_REMOVE_FAILED_TEXT.takeUnless { removed })
-            update(timeline.householdId) { it.withMaker(maker) }
+            updateMaker(householdId) { maker }
         }
     }
 
     private fun draw(scope: CoroutineScope, pictures: PictureServices, householdId: String, request: DrawRequest) {
-        val character = current()?.pictures?.character ?: return
+        val character = state.current?.feeds?.get(householdId)?.pictures?.character ?: return
         updatePictures(householdId) { it.drawingStarted(request.day) }
         scope.launch {
             val outcome = pictures.daily.draw(householdId, request, character)
@@ -136,13 +135,12 @@ internal class PictureActions(
         }
     }
 
-    private fun updateMaker(transform: (CharacterMaker) -> CharacterMaker) {
-        val householdId = current()?.householdId ?: return
-        update(householdId) { it.withMaker(transform(it.pictures.maker)) }
+    private fun updateMaker(householdId: String, transform: (CharacterMaker) -> CharacterMaker) {
+        updatePictures(householdId) { it.copy(maker = transform(it.maker)) }
     }
 
     private fun updatePictures(householdId: String, transform: (PictureUiState) -> PictureUiState) {
-        update(householdId) { it.copy(pictures = transform(it.pictures)) }
+        state.updateFeed(householdId) { it.copy(pictures = transform(it.pictures)) }
     }
 
     /** Listens until cancelled; a broken listener is reported and re-attached, quietly. */
@@ -169,6 +167,3 @@ private class PictureNotDrawn(outcome: DrawOutcome) : Exception(
         is DrawOutcome.Drawn -> "Drawn"
     }
 )
-
-private fun FamilyUiState.Timeline.withMaker(maker: CharacterMaker): FamilyUiState.Timeline =
-    copy(pictures = pictures.copy(maker = maker))

@@ -16,14 +16,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-/** How many recently sent photos the strip shows. */
-const val RECENT_PHOTO_LIMIT = 10L
-
 /** `households/{id}/photos`: JPEG Blobs for the home photo frame (Spark plan, no Cloud Storage). */
 class FirestorePhotoRepository(
     private val auth: FamilyAuth,
-    private val firestore: () -> FirebaseFirestore = FirebaseFirestore::getInstance,
-    private val recentLimit: Long = RECENT_PHOTO_LIMIT
+    private val firestore: () -> FirebaseFirestore = FirebaseFirestore::getInstance
 ) : PhotoRepository {
 
     private val db by lazy { firestore() }
@@ -32,7 +28,7 @@ class FirestorePhotoRepository(
         firebaseCall {
             val uid = auth.currentOrAnonymousUid()
             // Exactly the keys the rules allow for a photo; note and from only with words.
-            photos(householdId).document()
+            collection(householdId).document()
                 .set(
                     mapOf(
                         PhotoFields.JPEG to Blob.fromBytes(photo.jpeg),
@@ -46,10 +42,10 @@ class FirestorePhotoRepository(
         }
     }
 
-    override fun recent(householdId: String): Flow<List<SentPhoto>> = callbackFlow {
-        val registration = photos(householdId)
+    /** Every photo of the home (the photos screen lists them all; the newest is on the frame). */
+    override fun photos(householdId: String): Flow<List<SentPhoto>> = callbackFlow {
+        val registration = collection(householdId)
             .orderBy(PhotoFields.ADDED_AT, Query.Direction.DESCENDING)
-            .limit(recentLimit)
             .addSnapshotListener { snapshot, error ->
                 when {
                     error != null -> close(error.toFirebaseRemoteFailure())
@@ -60,10 +56,21 @@ class FirestorePhotoRepository(
     }
 
     override suspend fun delete(householdId: String, photoId: String) {
-        firebaseCall { photos(householdId).document(photoId).delete().await() }
+        firebaseCall { collection(householdId).document(photoId).delete().await() }
     }
 
-    private fun photos(householdId: String) =
+    /** One batched write (all or none); the rules let any family member delete a photo. */
+    override suspend fun delete(householdId: String, photoIds: List<String>) {
+        if (photoIds.isEmpty()) return
+        firebaseCall {
+            val photos = collection(householdId)
+            val batch = db.batch()
+            photoIds.forEach { batch.delete(photos.document(it)) }
+            batch.commit().await()
+        }
+    }
+
+    private fun collection(householdId: String) =
         db.collection(FirestorePaths.HOUSEHOLDS).document(householdId).collection(FirestorePaths.PHOTOS)
 
     /** A just-sent photo has no server time yet; the local estimate keeps it at the top. */
@@ -74,7 +81,8 @@ class FirestorePhotoRepository(
             id = doc.id,
             addedAtMillis = addedAt?.toMillis() ?: 0L,
             jpeg = jpeg,
-            note = trimmedOrNull(doc.get(PhotoFields.NOTE) as? String)
+            note = trimmedOrNull(doc.get(PhotoFields.NOTE) as? String),
+            from = trimmedOrNull(doc.get(PhotoFields.FROM) as? String)
         )
     }
 }

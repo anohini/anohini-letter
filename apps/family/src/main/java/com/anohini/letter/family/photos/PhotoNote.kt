@@ -14,8 +14,11 @@ const val SENDER_NAME_MAX_CHARS = 20
  */
 data class PhotoNote(val text: String, val from: String?)
 
-/** What the family typed under "Send a photo", as shown in the fields (one line each, within the limits). */
+/** What the family typed on the sending screen, as shown in the fields (one line each, within the limits). */
 data class PhotoNoteDraft(val message: String = "", val name: String = "")
+
+/** After a send: the words are cleared for the next photo; the name stays. */
+fun PhotoNoteDraft.clearingMessage(): PhotoNoteDraft = PhotoNoteDraft(name = name)
 
 fun PhotoNoteDraft.withMessage(raw: String): PhotoNoteDraft = copy(message = limitOneLine(raw, PHOTO_NOTE_MAX_CHARS))
 
@@ -34,8 +37,8 @@ fun photoNoteFields(note: PhotoNote?): Map<String, String> {
     return mapOf(PhotoFields.NOTE to note.text) + from
 }
 
-/** "17/80" under the message field. */
-fun photoNoteCounter(message: String): String = "${message.length}/$PHOTO_NOTE_MAX_CHARS"
+/** "17 / 80" under the words field. */
+fun photoNoteCounter(message: String): String = "${message.length} / $PHOTO_NOTE_MAX_CHARS"
 
 /** [raw] trimmed, or null when it is null or blank (a name to remember, a note read back). */
 fun trimmedOrNull(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }

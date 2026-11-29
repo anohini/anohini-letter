@@ -7,7 +7,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -16,7 +15,6 @@ class PairingFlowTest {
 
     private val now = 1_000_000L
     private val auth = FakeAuth()
-    private val store = FakeStore()
     private val repository = FakePairingRepository(
         codes = mapOf("123456" to PairingCodeRecord(householdId = "h1", expiresAtMillis = now + 60_000L))
     )
@@ -24,16 +22,14 @@ class PairingFlowTest {
     private fun TestScope.flow() = PairingFlow(
         auth = auth,
         repository = repository,
-        store = store,
         clock = { now },
         timeoutMillis = 5_000L
     )
 
     @Test
-    fun `a live code joins the household and stores it`() = runTest {
+    fun `a live code joins the household`() = runTest {
         assertEquals(PairingOutcome.Paired("h1"), flow().pair("123 456"))
         assertEquals(listOf(Triple("h1", "family-uid", "123456")), repository.joins)
-        assertEquals("family-uid" to "h1", store.stored)
     }
 
     @Test
@@ -46,7 +42,6 @@ class PairingFlowTest {
     fun `an unknown code is invalid`() = runTest {
         assertEquals(PairingOutcome.Failed(PairingFailure.INVALID_CODE), flow().pair("654321"))
         assertTrue(repository.joins.isEmpty())
-        assertNull(store.stored)
     }
 
     @Test
@@ -60,7 +55,6 @@ class PairingFlowTest {
     fun `a denied join is invalid`() = runTest {
         repository.joinFailure = RemoteFailure(RemoteErrorKind.DENIED)
         assertEquals(PairingOutcome.Failed(PairingFailure.INVALID_CODE), flow().pair("123456"))
-        assertNull(store.stored)
     }
 
     @Test
@@ -69,7 +63,6 @@ class PairingFlowTest {
         repository.members = setOf("h1" to "family-uid")
         repository.joinFailure = RemoteFailure(RemoteErrorKind.DENIED)
         assertEquals(PairingOutcome.Paired("h1"), flow().pair("123456"))
-        assertEquals("family-uid" to "h1", store.stored)
     }
 
     @Test
@@ -94,7 +87,6 @@ class PairingFlowTest {
     fun `a join that never completes times out as network`() = runTest {
         repository.joinHangs = true
         assertEquals(PairingOutcome.Failed(PairingFailure.NETWORK), flow().pair("123456"))
-        assertNull(store.stored)
     }
 
     @Test

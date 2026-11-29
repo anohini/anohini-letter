@@ -1,10 +1,8 @@
 package com.anohini.letter.family.photos
 
+import com.anohini.letter.family.household.Home
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** The photo picker allows this many at once; extra items are ignored. */
-const val MAX_PHOTOS_PER_SEND = 5
 
 /**
  * A write still pending after this long is left to Firestore's offline queue
@@ -12,67 +10,90 @@ const val MAX_PHOTOS_PER_SEND = 5
  */
 const val PHOTO_UPLOAD_TIMEOUT_MILLIS = 45_000L
 
-data class PhotoSendReport(
-    val sent: Int = 0,
-    val pending: Int = 0,
-    val tooLarge: Int = 0,
-    val failed: Int = 0
-) {
-    operator fun plus(other: PhotoSendReport) = PhotoSendReport(
-        sent = sent + other.sent,
-        pending = pending + other.pending,
-        tooLarge = tooLarge + other.tooLarge,
-        failed = failed + other.failed
-    )
+/** A photo removal still unconfirmed after this long is reported as pending. */
+const val PHOTO_DELETE_TIMEOUT_MILLIS = 15_000L
+
+/** Why a picked photo cannot be sent. */
+enum class PhotoError { TOO_LARGE, UNREADABLE }
+
+/** The picked photo, read and resized right after it is picked (held in memory only), or why it cannot be sent. */
+sealed interface PhotoPreparation {
+    data class Ready(val photo: EncodedPhoto) : PhotoPreparation
+    data class Failed(val error: PhotoError) : PhotoPreparation
 }
 
-/** Re-encodes and writes picked photos one by one. Never throws (except cancellation). */
+/**
+ * Reads the picked photo ([uri]) and resizes it with [encoder] (1280 px, JPEG, no metadata).
+ * Nothing is written or uploaded. Never throws (except cancellation).
+ */
+suspend fun preparePhoto(uri: String, encoder: PhotoEncoder): PhotoPreparation =
+    try {
+        PhotoPreparation.Ready(encoder.encode(uri))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: PhotoTooLargeException) {
+        PhotoPreparation.Failed(PhotoError.TOO_LARGE)
+    } catch (e: Exception) {
+        PhotoPreparation.Failed(PhotoError.UNREADABLE)
+    }
+
+/**
+ * Which of the chosen homes the photo reached: written, left to the offline queue (sent when
+ * the connection is back), or refused. Household IDs in the order they were sent.
+ */
+data class PhotoSendResult(
+    val sent: List<String> = emptyList(),
+    val pending: List<String> = emptyList(),
+    val failed: List<String> = emptyList()
+)
+
+private enum class WriteOutcome { WRITTEN, PENDING, REFUSED }
+
+/**
+ * Writes one resized photo to every chosen home, one home after the other. A refused home
+ * does not stop the others. Never throws (except cancellation). iOS: `PhotoSender.swift`.
+ */
 class PhotoSender(
-    private val encoder: PhotoEncoder,
     private val repository: PhotoRepository,
     private val uploadTimeoutMillis: Long = PHOTO_UPLOAD_TIMEOUT_MILLIS
 ) {
-    /** Sends [uris]; the few words in [note], if any, go with every photo of this send. */
-    suspend fun send(
-        householdId: String,
-        uris: List<String>,
-        note: PhotoNote? = null,
-        onProgress: (done: Int, total: Int) -> Unit
-    ): PhotoSendReport {
-        val batch = uris.take(MAX_PHOTOS_PER_SEND)
-        onProgress(0, batch.size)
-        return batch.foldIndexed(PhotoSendReport()) { index, report, uri ->
-            val next = report + sendOne(householdId, uri, note)
-            onProgress(index + 1, batch.size)
-            next
-        }
+    /** Sends [photo] to every home in [householdIds], with the few words in [note], if any. */
+    suspend fun send(photo: EncodedPhoto, householdIds: List<String>, note: PhotoNote?): PhotoSendResult {
+        val outcomes = householdIds.map { it to write(photo, it, note) }
+        fun ids(outcome: WriteOutcome) = outcomes.filter { it.second == outcome }.map { it.first }
+        return PhotoSendResult(sent = ids(WriteOutcome.WRITTEN), pending = ids(WriteOutcome.PENDING), failed = ids(WriteOutcome.REFUSED))
     }
 
-    private suspend fun sendOne(householdId: String, uri: String, note: PhotoNote?): PhotoSendReport =
+    private suspend fun write(photo: EncodedPhoto, householdId: String, note: PhotoNote?): WriteOutcome =
         try {
-            val photo = encoder.encode(uri)
             val written = withTimeoutOrNull(uploadTimeoutMillis) { repository.add(householdId, photo, note) }
-            if (written == null) PhotoSendReport(pending = 1) else PhotoSendReport(sent = 1)
+            if (written == null) WriteOutcome.PENDING else WriteOutcome.WRITTEN
         } catch (e: CancellationException) {
             throw e
-        } catch (e: PhotoTooLargeException) {
-            PhotoSendReport(tooLarge = 1)
         } catch (e: Exception) {
-            PhotoSendReport(failed = 1)
+            WriteOutcome.REFUSED
         }
 }
 
-/** One calm sentence per kind of result, e.g. "2 photos sent to the home frame." */
-fun photoSendMessage(report: PhotoSendReport): String = listOfNotNull(
-    report.sent.takeIf { it > 0 }?.let { "${photos(it)} sent to the home frame." },
-    report.pending.takeIf { it > 0 }?.let { "${photos(it)} will be sent when the connection is back." },
-    report.tooLarge.takeIf { it > 0 }?.let { "${photos(it)} ${wasOrWere(it)} too large to send, even after resizing." },
-    report.failed.takeIf { it > 0 }?.let { "${photos(it)} couldn't be sent. Please try again." }
-).joinToString(" ")
+/**
+ * One calm sentence per kind of result, naming the one home ("Sent to Mom.") or counting the
+ * frames ("Sent to 2 home frames."), e.g. "Sent to Mom. Couldn't send to Dad. Please try again."
+ */
+fun photoSendMessage(result: PhotoSendResult, homes: List<Home>): String {
+    fun reached(ids: List<String>): String =
+        if (ids.size != 1) "${ids.size} home frames" else homes.firstOrNull { it.householdId == ids[0] }?.label ?: "the home frame"
+    return listOfNotNull(
+        result.sent.takeIf { it.isNotEmpty() }?.let { "Sent to ${reached(it)}." },
+        result.pending.takeIf { it.isNotEmpty() }?.let { "Will reach ${reached(it)} when the connection is back." },
+        result.failed.takeIf { it.isNotEmpty() }?.let { "Couldn't send to ${reached(it)}. Please try again." }
+    ).joinToString(" ")
+}
 
-private fun photos(count: Int): String = if (count == 1) "1 photo" else "$count photos"
-
-private fun wasOrWere(count: Int): String = if (count == 1) "was" else "were"
+/** Why a picked photo cannot be sent. */
+fun photoPrepareMessage(error: PhotoError): String = when (error) {
+    PhotoError.TOO_LARGE -> "This photo is too large to send, even after resizing."
+    PhotoError.UNREADABLE -> "This photo couldn't be opened."
+}
 
 const val PHOTO_REMOVED_TEXT = "Photo removed from the home frame."
 const val PHOTO_REMOVE_PENDING_TEXT = "The photo will be removed when the connection is back."

@@ -39,11 +39,3 @@ interface CaptionFeed {
     /** Emits on every change; fails with a [RemoteFailure] when the listener breaks. */
     fun captions(householdId: String): Flow<List<CaptionEntry>>
 }
-
-/** The household this phone joined, remembered per uid across restarts. */
-interface FamilyHouseholdStore {
-    /** The stored household ID, only if it was stored for [uid]. */
-    fun load(uid: String): String?
-    fun save(uid: String, householdId: String)
-    fun clear()
-}

@@ -3,7 +3,9 @@ package com.anohini.letter.family.session
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.family.household.CaptionFeed
 import com.anohini.letter.family.household.FamilyAuth
-import com.anohini.letter.family.household.FamilyHouseholdStore
+import com.anohini.letter.family.household.HomeList
+import com.anohini.letter.family.household.HomeStore
+import com.anohini.letter.family.household.KeyValueStorage
 import com.anohini.letter.family.household.Membership
 import com.anohini.letter.family.household.PairingCodeRecord
 import com.anohini.letter.family.household.PairingRepository
@@ -20,19 +22,36 @@ class FakeAuth(var uid: String = "family-uid", var failure: Exception? = null) :
     }
 }
 
-class FakeStore(initial: Pair<String, String>? = null) : FamilyHouseholdStore {
-    /** uid to householdId. */
-    var stored: Pair<String, String>? = initial
+/** A [KeyValueStorage] in memory; [refusesWrites] makes every write fail. */
+class MemoryStorage(initial: Map<String, String> = emptyMap(), private val refusesWrites: Boolean = false) : KeyValueStorage {
+    var values: Map<String, String> = initial
         private set
-    var clears = 0
 
-    override fun load(uid: String): String? = stored?.takeIf { it.first == uid }?.second
-    override fun save(uid: String, householdId: String) {
-        stored = uid to householdId
+    override suspend fun string(key: String): String? = values[key]
+
+    override suspend fun set(key: String, value: String): Boolean {
+        if (refusesWrites) return false
+        values = values + (key to value)
+        return true
     }
-    override fun clear() {
-        stored = null
-        clears++
+
+    override suspend fun remove(key: String) {
+        values = values - key
+    }
+}
+
+/** The homes stored per uid, in memory. */
+class MemoryHomeStore(uid: String? = null, homes: HomeList = HomeList()) : HomeStore {
+    var stored: Pair<String, HomeList>? = uid?.let { it to homes }
+        private set
+    var saves = 0
+
+    override suspend fun load(uid: String): HomeList = stored?.takeIf { it.first == uid }?.second ?: HomeList()
+
+    override suspend fun save(uid: String, homes: HomeList): Boolean {
+        stored = uid to homes
+        saves++
+        return true
     }
 }
 
@@ -43,6 +62,8 @@ class FakePairingRepository(
     var findFailure: Exception? = null
     var joinFailure: Exception? = null
     var membershipFailure: Exception? = null
+    /** Per household: its membership check fails with this. */
+    var membershipFailures: Map<String, Exception> = emptyMap()
     var joinHangs = false
     val joins = mutableListOf<Triple<String, String, String>>()
 
@@ -60,6 +81,7 @@ class FakePairingRepository(
 
     override suspend fun membership(householdId: String, uid: String): Membership {
         membershipFailure?.let { throw it }
+        membershipFailures[householdId]?.let { throw it }
         return if ((householdId to uid) in members) Membership.MEMBER else Membership.NOT_MEMBER
     }
 }

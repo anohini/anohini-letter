@@ -1,25 +1,22 @@
 package com.anohini.letter.family
 
-import com.anohini.letter.core.CaptionEntry
-import com.anohini.letter.core.CaptionSource
-import com.anohini.letter.family.household.CaptionFeed
+import com.anohini.letter.core.WeeklyDigest
+import com.anohini.letter.family.digest.DigestCardState
+import com.anohini.letter.family.digest.currentWeek
+import com.anohini.letter.family.home.HomeCardBody
+import com.anohini.letter.family.home.SettingsRequest
+import com.anohini.letter.family.household.Home
+import com.anohini.letter.family.household.HomeList
 import com.anohini.letter.family.household.PairingCodeRecord
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.RemoteFailure
-import com.anohini.letter.family.letters.DailyLetter
-import com.anohini.letter.family.session.FakeAuth
-import com.anohini.letter.family.session.FakeCaptionFeed
-import com.anohini.letter.family.session.FakePairingRepository
-import com.anohini.letter.family.session.FakeStore
+import com.anohini.letter.family.photos.PhotoChoosing
+import com.anohini.letter.family.session.MemoryHomeStore
 import com.anohini.letter.family.session.PairingFailure
-import com.anohini.letter.family.session.PairingFlow
-import com.anohini.letter.family.session.StartupFlow
 import com.anohini.letter.family.session.pairingMessage
-import com.anohini.letter.family.session.timelineErrorMessage
+import com.anohini.letter.family.session.startupErrorMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -34,19 +31,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
 
+/** Startup, several homes, pairing, Call, Send and a home's photos, through the ViewModel (iOS `FamilyModel`). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FamilyViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val auth = FakeAuth()
-    private val store = FakeStore()
-    private val repository = FakePairingRepository(
-        codes = mapOf("123456" to PairingCodeRecord("h1", expiresAtMillis = Long.MAX_VALUE))
-    )
-    private val feed = FakeCaptionFeed()
-    private val entry = CaptionEntry("c1", 1L, "Quiet room.", CaptionSource.ON_DEVICE)
+    private val fakes = FakeServices()
+    private val mom = Home("h1", "Mom")
+    private val dad = Home("h2", "Dad")
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -54,133 +47,273 @@ class FamilyViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private val fakes = fakeServices()
-    private val letter = DailyLetter(
-        id = "2026-11-17",
-        day = LocalDate.of(2026, 11, 17),
-        text = "The cat came to the veranda again.",
-        source = CaptionSource.ON_DEVICE
-    )
+    private fun TestScope.viewModel(homes: List<Home> = emptyList()): FamilyViewModel {
+        if (homes.isNotEmpty()) {
+            fakes.homeStore.save(homes)
+            fakes.pairing.members = homes.map { it.householdId to "family-uid" }.toSet()
+        }
+        val vm = FamilyViewModel(fakes.services())
+        runCurrent()
+        return vm
+    }
 
-    private fun TestScope.viewModel(captionFeed: CaptionFeed = feed) = FamilyViewModel(
-        startup = StartupFlow(auth, repository, store),
-        pairing = PairingFlow(auth, repository, store, clock = { 0L }, timeoutMillis = 5_000L),
-        feed = captionFeed,
-        services = fakes.services,
-        feedRetryDelayMillis = 1_000L
-    )
+    private fun MemoryHomeStore.save(homes: List<Home>) = kotlinx.coroutines.runBlocking { save("family-uid", HomeList(homes)) }
 
-    /** A fresh timeline once the digest lookup found nothing for this week. */
-    private fun loadedTimeline() = FamilyUiState.Timeline("h1", digest = DigestCardState.CanWrite())
+    private fun FamilyViewModel.ready(): FamilyUiState.Ready = state.value as FamilyUiState.Ready
 
     @Test
-    fun `starts on pairing when nothing is stored`() = runTest(dispatcher) {
-        val vm = viewModel()
-        assertEquals(FamilyUiState.Starting, vm.state.value)
-        runCurrent()
-        assertEquals(FamilyUiState.Pairing(), vm.state.value)
+    fun `nothing stored opens pairing, with the name remembered for photos`() = runTest(dispatcher) {
+        fakes.senderName.name = "Haruto"
+        val ready = viewModel().ready()
+        assertTrue(ready.homes.isEmpty)
+        assertTrue(ready.showsPairing)
+        assertEquals("Haruto", ready.photoNote.name)
     }
 
     @Test
-    fun `starts on the timeline for a stored membership and shows captions`() = runTest(dispatcher) {
-        store.save("family-uid", "h1")
-        repository.members = setOf("h1" to "family-uid")
-        val vm = viewModel()
+    fun `stored homes open on Home, one live card each, a notice first`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom, dad))
+        fakes.letters.flowFor("h1").emit(emptyList())
+        fakes.letters.flowFor("h2").emit(emptyList())
+        fakes.notices.flowFor("h2").emit(listOf(notice("n", TEST_NOW - 1_000L)))
         runCurrent()
-        feed.flowFor("h1").emit(listOf(entry))
-        runCurrent()
-        assertEquals(loadedTimeline().withCaptions(listOf(entry)), vm.state.value)
+        val cards = vm.ready().cards(TEST_NOW, TEST_ZONE)
+        assertEquals(listOf("h2", "h1"), cards.map { it.id })
+        assertEquals(listOf(HomeCardBody.Waiting, HomeCardBody.Waiting), cards.map { it.body })
+        assertFalse(vm.ready().showsPairing)
     }
 
     @Test
-    fun `pairing with a valid code opens the timeline`() = runTest(dispatcher) {
+    fun `a failed sign-in says so, Try again starts over`() = runTest(dispatcher) {
+        fakes.auth.failure = RemoteFailure(RemoteErrorKind.NETWORK)
         val vm = viewModel()
-        runCurrent()
-        vm.onCodeChanged("123 456")
-        vm.onPairClicked()
-        assertTrue((vm.state.value as FamilyUiState.Pairing).isWorking)
-        runCurrent()
-        assertEquals(loadedTimeline(), vm.state.value)
-        assertEquals(1, feed.subscriptions)
-    }
-
-    @Test
-    fun `pairing with a wrong code shows the friendly message`() = runTest(dispatcher) {
-        val vm = viewModel()
-        runCurrent()
-        vm.onCodeChanged("000000")
-        vm.onPairClicked()
-        runCurrent()
-        val state = vm.state.value as FamilyUiState.Pairing
-        assertEquals(pairingMessage(PairingFailure.INVALID_CODE), state.message)
-        assertEquals(false, state.isWorking)
-    }
-
-    @Test
-    fun `startup failure can be retried`() = runTest(dispatcher) {
-        auth.failure = RemoteFailure(RemoteErrorKind.NETWORK)
-        val vm = viewModel()
-        runCurrent()
-        assertTrue(vm.state.value is FamilyUiState.StartupFailed)
-        auth.failure = null
+        assertEquals(FamilyUiState.StartupFailed(startupErrorMessage(RemoteErrorKind.NETWORK)), vm.state.value)
+        fakes.auth.failure = null
         vm.retryStartup()
         runCurrent()
-        assertEquals(FamilyUiState.Pairing(), vm.state.value)
+        assertTrue(vm.state.value is FamilyUiState.Ready)
     }
 
     @Test
-    fun `feed errors show a calm message and the listener is retried`() = runTest(dispatcher) {
-        store.save("family-uid", "h1")
-        repository.members = setOf("h1" to "family-uid")
-        var attempts = 0
-        val failingOnce = object : CaptionFeed {
-            override fun captions(householdId: String): Flow<List<CaptionEntry>> = flow {
-                attempts++
-                if (attempts == 1) throw RemoteFailure(RemoteErrorKind.NETWORK)
-                emit(listOf(entry))
-            }
-        }
-        val vm = viewModel(failingOnce)
-        runCurrent()
-        assertEquals(
-            timelineErrorMessage(RemoteErrorKind.NETWORK),
-            (vm.state.value as FamilyUiState.Timeline).errorMessage
-        )
-        advanceTimeBy(1_001L)
-        runCurrent()
-        assertEquals(loadedTimeline().withCaptions(listOf(entry)), vm.state.value)
-        assertEquals(2, attempts)
-    }
-
-    @Test
-    fun `letters from home reach the timeline`() = runTest(dispatcher) {
-        store.save("family-uid", "h1")
-        repository.members = setOf("h1" to "family-uid")
+    fun `pairing adds the home with its name and number, then offers the picture character`() = runTest(dispatcher) {
+        fakes.pairing.codes = mapOf("123456" to PairingCodeRecord("h1", Long.MAX_VALUE))
         val vm = viewModel()
+        vm.onCodeChanged("123 456")
+        vm.onLabelChanged("Mom")
+        vm.onPairingPhoneChanged("0268-00-0000")
+        vm.onPairClicked()
+        assertTrue(vm.ready().pairingForm.isWorking)
         runCurrent()
-        assertFalse((vm.state.value as FamilyUiState.Timeline).lettersLoaded)
-        fakes.letters.shelf.emit(listOf(letter))
-        runCurrent()
-        val state = vm.state.value as FamilyUiState.Timeline
-        assertEquals(listOf(letter), state.letters)
-        assertTrue(state.lettersLoaded)
+        val ready = vm.ready()
+        assertEquals(listOf(mom), ready.homes.homes)
+        assertEquals("h1", ready.screens.character)
+        assertFalse(ready.showsPairing)
+        assertEquals("0268-00-0000", ready.phoneNumbers["h1"])
+        assertEquals(mapOf("phone.h1" to "0268-00-0000"), fakes.phoneStorage.values)
+        assertEquals("family-uid" to HomeList(listOf(mom)), fakes.homeStore.stored)
     }
 
     @Test
-    fun `a broken letter listener is retried quietly`() = runTest(dispatcher) {
-        store.save("family-uid", "h1")
-        repository.members = setOf("h1" to "family-uid")
-        fakes.letters.firstFailure = RemoteFailure(RemoteErrorKind.DENIED)
+    fun `a code that does not work says so and keeps the form`() = runTest(dispatcher) {
         val vm = viewModel()
+        vm.onCodeChanged("654321")
+        vm.onLabelChanged("Dad")
+        vm.onPairClicked()
         runCurrent()
-        val failed = vm.state.value as FamilyUiState.Timeline
-        assertTrue(failed.lettersLoaded)
-        assertTrue(failed.letters.isEmpty())
-        assertNull(failed.errorMessage)
-        fakes.letters.shelf.emit(listOf(letter))
+        assertEquals(pairingMessage(PairingFailure.INVALID_CODE), vm.ready().pairingForm.message)
+        assertEquals("Dad", vm.ready().pairingForm.labelInput)
+        assertTrue(vm.ready().homes.isEmpty)
+    }
+
+    @Test
+    fun `plus adds a further home over Home, the cross goes back`() = runTest(dispatcher) {
+        fakes.pairing.codes = mapOf("222222" to PairingCodeRecord("h2", Long.MAX_VALUE))
+        val vm = viewModel(listOf(mom))
+        vm.beginAddingHome()
+        assertTrue(vm.ready().showsPairing)
+        vm.cancelAddingHome()
+        assertFalse(vm.ready().showsPairing)
+        vm.beginAddingHome()
+        vm.onCodeChanged("222222")
+        vm.onPairClicked()
+        runCurrent()
+        assertEquals(listOf(mom, Home("h2", "Home")), vm.ready().homes.homes)
+        assertFalse(vm.ready().screens.isAddingHome)
+    }
+
+    @Test
+    fun `without picture services pairing goes straight to Home`() = runTest(dispatcher) {
+        fakes.pairing.codes = mapOf("123456" to PairingCodeRecord("h1", Long.MAX_VALUE))
+        val vm = FamilyViewModel(fakes.services(pictures = false))
+        runCurrent()
+        vm.onCodeChanged("123456")
+        vm.onPairClicked()
+        runCurrent()
+        assertNull(vm.ready().screens.character)
+        assertFalse(vm.ready().offersPictures)
+    }
+
+    @Test
+    fun `rename and remove change only this phone's list`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom, dad))
+        vm.onPhoneChanged("h1", "0268-00-0000")
+        vm.openDetail("h1")
+        vm.renameHome("h2", "Father")
+        runCurrent()
+        assertEquals(listOf("Mom", "Father"), vm.ready().homes.homes.map { it.label })
+        vm.removeHome("h1")
+        runCurrent()
+        val ready = vm.ready()
+        assertEquals(listOf(Home("h2", "Father")), ready.homes.homes)
+        assertNull(ready.screens.detail)
+        assertNull(ready.phoneNumbers["h1"])
+        assertTrue(fakes.phoneStorage.values.isEmpty())
+        assertEquals(HomeList(listOf(Home("h2", "Father"))), fakes.homeStore.stored?.second)
+        assertEquals(setOf("h2"), ready.feeds.keys)
+    }
+
+    @Test
+    fun `the last home removed opens pairing`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom))
+        vm.removeHome("h1")
+        runCurrent()
+        assertTrue(vm.ready().showsPairing)
+    }
+
+    @Test
+    fun `Call dials the number kept for the home, without one its settings open at the number field`() = runTest(dispatcher) {
+        fakes.phoneStorage.set("phone.h1", "0268-00-0000")
+        val vm = viewModel(listOf(mom, dad))
+        assertEquals("tel:0268000000", vm.call("h1"))
+        assertNull(vm.ready().screens.settings)
+        assertNull(vm.call("h2"))
+        assertEquals(SettingsRequest("h2", focusPhone = true), vm.ready().screens.settings)
+        vm.onPhoneChanged("h2", "tel: 090")
+        runCurrent()
+        assertEquals(" 090", vm.ready().phoneNumbers["h2"])
+        assertEquals("090", fakes.phoneStorage.values["phone.h2"])
+        vm.onPhoneChanged("h2", "")
+        runCurrent()
+        assertNull(vm.ready().phoneNumbers["h2"])
+        assertNull(fakes.phoneStorage.values["phone.h2"])
+    }
+
+    @Test
+    fun `Send - one photo to the chosen homes, then a short line on Home`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom, dad))
+        vm.openSend()
+        assertTrue(vm.ready().send!!.targets.chosenIds.isEmpty())
+        vm.onSendPhotoPicked("content://photo/1")
+        assertTrue(vm.ready().send!!.isPreparing)
+        runCurrent()
+        assertEquals(listOf("content://photo/1"), fakes.encoder.encoded)
+        assertTrue(fakes.photos.writes.isEmpty())
+        vm.onSendHomeToggled("h1")
+        vm.onSendHomeToggled("h2")
+        vm.onPhotoMessageChanged("We won")
+        vm.onPhotoNameChanged("Haruto")
+        vm.onSendClicked()
+        runCurrent()
+        assertEquals(listOf("h1:We won", "h2:We won"), fakes.photos.writes)
+        val ready = vm.ready()
+        assertNull(ready.send)
+        assertFalse(ready.screens.isSending)
+        assertEquals("Sent to 2 home frames.", ready.toast)
+        assertEquals("", ready.photoNote.message)
+        assertEquals("Haruto", fakes.senderName.name)
         advanceTimeBy(1_001L)
+        assertNull(vm.ready().toast)
+    }
+
+    @Test
+    fun `a home that was missed keeps the photo on Send, with only that home chosen`() = runTest(dispatcher) {
+        fakes.photos.failing = setOf("h2")
+        val vm = viewModel(listOf(mom, dad))
+        vm.openSend()
+        vm.onSendPhotoPicked("content://photo/1")
         runCurrent()
-        assertEquals(listOf(letter), (vm.state.value as FamilyUiState.Timeline).letters)
-        assertEquals(2, fakes.letters.subscriptions)
+        vm.onSendHomeToggled("h1")
+        vm.onSendHomeToggled("h2")
+        vm.onPhotoMessageChanged("We won")
+        vm.onSendClicked()
+        runCurrent()
+        val form = vm.ready().send!!
+        assertEquals(listOf("h2"), form.targets.chosenIds)
+        assertEquals("Sent to Mom. Couldn't send to Dad. Please try again.", form.message)
+        assertEquals("We won", vm.ready().photoNote.message)
+        assertTrue(vm.ready().screens.isSending)
+    }
+
+    @Test
+    fun `Send from a home's photos has that home chosen, closing drops the photo`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom, dad))
+        vm.openSend(choosing = "h2")
+        assertEquals(listOf("h2"), vm.ready().send!!.targets.chosenIds)
+        vm.onSendPhotoPicked("content://photo/1")
+        runCurrent()
+        vm.closeSend()
+        assertNull(vm.ready().send)
+        assertFalse(vm.ready().screens.isSending)
+    }
+
+    @Test
+    fun `a detail reads the home's photos and this week's digest once`() = runTest(dispatcher) {
+        val week = currentWeek(TEST_NOW, TEST_ZONE)
+        val digest = WeeklyDigest(week.startMillis, "A calm week.", 3)
+        fakes.digestRepository.digests = mapOf(("h1" to week.id) to digest)
+        val vm = viewModel(listOf(mom))
+        vm.openDetail("h1")
+        fakes.photos.flowFor("h1").emit(listOf(sentPhoto("p1", 1L)))
+        runCurrent()
+        assertEquals(DigestCardState.Ready(digest), vm.ready().feed("h1").digest)
+        assertTrue(vm.ready().feed("h1").photosLoaded)
+        assertEquals(1, fakes.photos.photoFlows["h1"]?.subscriptionCount?.value)
+        vm.closeDetail()
+        vm.openDetail("h1")
+        runCurrent()
+        // Read once: the listener and the digest stay as they were.
+        assertEquals(1, fakes.photos.photoFlows["h1"]?.subscriptionCount?.value)
+        assertEquals(DigestCardState.Ready(digest), vm.ready().feed("h1").digest)
+    }
+
+    @Test
+    fun `choosing photos and taking them off in one batch`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom))
+        vm.openDetail("h1")
+        vm.openPhotos("h1")
+        fakes.photos.flowFor("h1").emit(listOf(sentPhoto("a", 3L), sentPhoto("b", 2L), sentPhoto("c", 1L)))
+        runCurrent()
+        vm.onChooseWith("b")
+        vm.onPhotoToggled("c")
+        assertEquals(setOf("b", "c"), vm.ready().choosing.chosen)
+        vm.onChooseAllOrNone("h1")
+        assertEquals(setOf("a", "b", "c"), vm.ready().choosing.chosen)
+        vm.onChooseAllOrNone("h1")
+        assertTrue(vm.ready().choosing.chosen.isEmpty())
+        vm.onPhotoToggled("a")
+        vm.onTakeOff("h1")
+        assertTrue(vm.ready().choosing.isRemoving)
+        runCurrent()
+        assertEquals(listOf("h1:a"), fakes.photos.deletedBatches)
+        assertEquals(PhotoChoosing(), vm.ready().choosing)
+    }
+
+    @Test
+    fun `one photo taken off from the large viewer reports its line`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom))
+        var line: String? = null
+        vm.onDeletePhoto("h1", "p1") { line = it }
+        runCurrent()
+        assertEquals("Photo removed from the home frame.", line)
+        assertEquals(listOf("h1" to "p1"), fakes.photos.deleted)
+    }
+
+    @Test
+    fun `notes arrive live on the home's feed`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom))
+        fakes.captions.flowFor("h1").emit(listOf(caption("c1", 1L)))
+        runCurrent()
+        assertEquals(1, vm.ready().feed("h1").captions.size)
+        assertEquals(1, fakes.captions.subscriptions)
     }
 }

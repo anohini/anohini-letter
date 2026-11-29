@@ -1,86 +1,73 @@
 package com.anohini.letter.family
 
-import com.anohini.letter.core.AnomalyNotice
-import com.anohini.letter.core.CaptionEntry
-import com.anohini.letter.family.letters.DailyLetter
+import com.anohini.letter.family.home.HomeCard
+import com.anohini.letter.family.home.HomeFeedState
+import com.anohini.letter.family.home.Screens
+import com.anohini.letter.family.home.homeCards
+import com.anohini.letter.family.household.HomeList
+import com.anohini.letter.family.photos.PhotoChoosing
 import com.anohini.letter.family.photos.PhotoNoteDraft
-import com.anohini.letter.family.photos.SentPhoto
-import com.anohini.letter.family.pictures.PictureUiState
-import com.anohini.letter.family.household.RemoteErrorKind
-import com.anohini.letter.family.household.normalizePairingCode
-import com.anohini.letter.family.household.sanitizePairingCodeInput
-import com.anohini.letter.family.session.PairingFailure
-import com.anohini.letter.family.session.StartDestination
-import com.anohini.letter.family.session.pairingMessage
-import com.anohini.letter.family.session.timelineErrorMessage
+import com.anohini.letter.family.photos.SendForm
+import com.anohini.letter.family.session.PairingForm
+import java.time.ZoneId
 
-/** The one screen the family app shows at a time. */
+/** What the family app shows: starting, a failed start, or Home with what is open over it. */
 sealed interface FamilyUiState {
 
-    /** Signing in and checking the stored household. */
+    /** Signing in and checking the stored homes. */
     data object Starting : FamilyUiState
 
     data class StartupFailed(val message: String) : FamilyUiState
 
-    data class Pairing(
-        /** Digits only, at most 6. */
-        val codeInput: String = "",
-        val isWorking: Boolean = false,
-        val message: String? = null
-    ) : FamilyUiState {
-        val canSubmit: Boolean
-            get() = !isWorking && normalizePairingCode(codeInput) != null
-    }
-
-    data class Timeline(
-        val householdId: String,
-        /** Newest first. */
-        val captions: List<CaptionEntry> = emptyList(),
-        val isLoading: Boolean = true,
-        val errorMessage: String? = null,
-        /** Newest first, as kept live; the screen shows those from the last 24 hours. */
-        val notices: List<AnomalyNotice> = emptyList(),
-        /** Ano's daily letters, newest day first. */
-        val letters: List<DailyLetter> = emptyList(),
-        /** False until the letters were read once (or could not be): no placeholder before that. */
-        val lettersLoaded: Boolean = false,
-        val digest: DigestCardState = DigestCardState.Loading,
-        val photoSend: PhotoSendState = PhotoSendState(),
-        /** The few words and the name typed for the next photos. */
+    /**
+     * Home (owner, 2026-11-29: every home at a glance) and what is open over it. Holds the
+     * homes on this phone, one live feed per home, each home's phone number (kept on this
+     * phone only) and the forms of the screens over Home. iOS: `FamilyModel`.
+     */
+    data class Ready(
+        /** The homes on this phone, in the family's order. */
+        val homes: HomeList = HomeList(),
+        /** One live feed per home, by household ID. */
+        val feeds: Map<String, HomeFeedState> = emptyMap(),
+        /** Each home's number for "Call", by household ID (on this phone only). */
+        val phoneNumbers: Map<String, String> = emptyMap(),
+        val screens: Screens = Screens(),
+        val pairingForm: PairingForm = PairingForm(),
+        /** The few words and the name typed for the next photo. */
         val photoNote: PhotoNoteDraft = PhotoNoteDraft(),
-        /** Recently sent photos, newest first. */
-        val sentPhotos: List<SentPhoto> = emptyList(),
-        /** Ano's pictures: the character, its maker in the fold, and the daily pictures. */
-        val pictures: PictureUiState = PictureUiState()
+        /** The sending screen's form, while it is open: the chosen photo is held here in memory only. */
+        val send: SendForm? = null,
+        /** Choosing photos on a home's photos screen. */
+        val choosing: PhotoChoosing = PhotoChoosing(),
+        /** A short line on Home after a send ("Sent to Mom."), for a few seconds. */
+        val toast: String? = null,
+        /** Ano's pictures are offered (no picture services, no character screen). */
+        val offersPictures: Boolean = true
     ) : FamilyUiState {
-        val isEmpty: Boolean
-            get() = !isLoading && captions.isEmpty()
+
+        /** The pairing screen: before the first home, and while adding one. */
+        val showsPairing: Boolean
+            get() = homes.isEmpty || screens.isAddingHome
+
+        fun feed(householdId: String): HomeFeedState = feeds[householdId] ?: HomeFeedState()
+
+        /** One card per home, a home with a notice first. */
+        fun cards(nowMillis: Long, zone: ZoneId): List<HomeCard> =
+            homeCards(homes, feeds, feeds.mapValues { it.value.pictures.illustrations.keys }, nowMillis, zone)
+
+        /** Only the homes in [list] keep their feeds; new ones get an empty feed. */
+        fun withHomes(list: HomeList): Ready =
+            copy(
+                homes = list,
+                feeds = list.homes.associate { it.householdId to feed(it.householdId) },
+                phoneNumbers = phoneNumbers.filterKeys { it in list },
+                screens = homes.homes.filterNot { it.householdId in list }.fold(screens) { open, gone -> open.forgetting(gone.householdId) },
+                send = send?.within(list)
+            )
+
+        fun updatingFeed(householdId: String, transform: (HomeFeedState) -> HomeFeedState): Ready {
+            val current = feeds[householdId] ?: return this
+            return copy(feeds = feeds + (householdId to transform(current)))
+        }
     }
 }
-
-fun StartDestination.toUiState(): FamilyUiState = when (this) {
-    StartDestination.Pairing -> FamilyUiState.Pairing()
-    is StartDestination.Timeline -> FamilyUiState.Timeline(householdId)
-}
-
-fun FamilyUiState.Pairing.withInput(raw: String): FamilyUiState.Pairing =
-    copy(codeInput = sanitizePairingCodeInput(raw), message = null)
-
-fun FamilyUiState.Pairing.submitting(): FamilyUiState.Pairing =
-    copy(isWorking = true, message = null)
-
-fun FamilyUiState.Pairing.failed(reason: PairingFailure): FamilyUiState.Pairing =
-    copy(isWorking = false, message = pairingMessage(reason))
-
-fun FamilyUiState.Timeline.withCaptions(captions: List<CaptionEntry>): FamilyUiState.Timeline =
-    copy(captions = captions, isLoading = false, errorMessage = null)
-
-/** Keeps the captions already shown; the listener is retried. */
-fun FamilyUiState.Timeline.withError(kind: RemoteErrorKind): FamilyUiState.Timeline =
-    copy(isLoading = false, errorMessage = timelineErrorMessage(kind))
-
-fun FamilyUiState.Timeline.withLetters(letters: List<DailyLetter>): FamilyUiState.Timeline =
-    copy(letters = letters, lettersLoaded = true)
-
-/** The letter listener broke: keeps the letters already shown; the listener is retried quietly. */
-fun FamilyUiState.Timeline.lettersUnavailable(): FamilyUiState.Timeline = copy(lettersLoaded = true)

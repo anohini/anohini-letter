@@ -1,7 +1,6 @@
 package com.anohini.letter.family.session
 
 import com.anohini.letter.family.household.FamilyAuth
-import com.anohini.letter.family.household.FamilyHouseholdStore
 import com.anohini.letter.family.household.Membership
 import com.anohini.letter.family.household.PairingRepository
 import com.anohini.letter.family.household.RemoteErrorKind
@@ -23,13 +22,13 @@ sealed interface PairingOutcome {
 private class PairingRejected : Exception()
 
 /**
- * Family side of household pairing: look up the 6-digit code, join its household
- * as a family member, and remember the household. Never throws (except cancellation).
+ * Family side of household pairing: look up the 6-digit code and join its household as a
+ * family member. The caller remembers the home with its label (several homes per phone).
+ * Never throws (except cancellation).
  */
 class PairingFlow(
     private val auth: FamilyAuth,
     private val repository: PairingRepository,
-    private val store: FamilyHouseholdStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val timeoutMillis: Long = PAIRING_TIMEOUT_MILLIS
 ) {
@@ -60,7 +59,6 @@ class PairingFlow(
             val denied = e.toRemoteFailure().kind == RemoteErrorKind.DENIED
             if (!denied || repository.membership(record.householdId, uid) != Membership.MEMBER) throw e
         }
-        store.save(uid, record.householdId)
         return record.householdId
     }
 

@@ -17,6 +17,9 @@ media3 = "1.5.1"
 junit = "4.13.2"
 # Matches the kotlinx-coroutines version resolved transitively (ML Kit genai-common via firebase-ai-ondevice).
 coroutines = "1.11.0"
+# The family app keeps its homes and their phone numbers on the phone (never in Firestore).
+# 1.1.7 is the version Firebase already resolves transitively.
+datastore = "1.1.7"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
@@ -38,6 +41,7 @@ camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", versi
 camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-face-detection = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFaceDetection" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 kotlinx-coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version.ref = "coroutines" }
 # Task.await() for Firebase Auth / Firestore calls.
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutines" }
