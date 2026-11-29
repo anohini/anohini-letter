@@ -19,6 +19,11 @@ private const val PENDING_TEXT = "pendingText"
 private const val PENDING_SOURCE = "pendingSource"
 private const val PENDING_WRITTEN_AT = "pendingWrittenAt"
 private const val PENDING_UP_AT = "pendingUpAt"
+private const val SCENE_PLACE = "pendingScenePlace"
+private const val SCENE_ACTIVITY = "pendingSceneActivity"
+private const val SCENE_OBJECTS = "pendingSceneObjects"
+private const val SCENE_TIME_OF_DAY = "pendingSceneTimeOfDay"
+private const val OBJECT_SEPARATOR = '|'
 
 /** Tabs and line breaks would break the formats: all whitespace becomes single spaces. */
 internal fun oneLine(text: String): String = text.trim().replace(WHITESPACE, " ")
@@ -46,9 +51,17 @@ internal fun encodeState(state: LetterState): String {
         pending?.let { PENDING_SOURCE to it.source.name },
         pending?.upAtMillis?.let { PENDING_UP_AT to it.toString() },
         pending?.let { PENDING_TEXT to oneLine(it.text) }
-    )
+    ) + pending?.scene?.let(::sceneFields).orEmpty()
     return fields.joinToString("") { (key, value) -> "$key=$value\n" }
 }
+
+/** The scene's lines; an object never holds the separator (a scene's words are letters only). */
+private fun sceneFields(scene: LetterScene): List<Pair<String, String>> = listOf(
+    SCENE_PLACE to oneLine(scene.place),
+    SCENE_ACTIVITY to oneLine(scene.activity),
+    SCENE_OBJECTS to scene.objects.joinToString(OBJECT_SEPARATOR.toString()) { oneLine(it).replace(OBJECT_SEPARATOR, ' ') },
+    SCENE_TIME_OF_DAY to scene.timeOfDay.wire
+)
 
 internal fun decodeState(text: String): LetterState {
     val fields = text.lineSequence()
@@ -66,7 +79,16 @@ private fun decodePending(fields: Map<String, String>): DailyLetter? {
     val text = fields[PENDING_TEXT]?.takeIf { it.isNotBlank() } ?: return null
     val source = fields[PENDING_SOURCE]?.let(::sourceOf) ?: return null
     val writtenAt = fields[PENDING_WRITTEN_AT]?.toLongOrNull() ?: return null
-    return DailyLetter(day, text, source, writtenAt, upAtMillis = fields[PENDING_UP_AT]?.toLongOrNull())
+    return DailyLetter(day, text, source, writtenAt, upAtMillis = fields[PENDING_UP_AT]?.toLongOrNull(), scene = decodeScene(fields))
+}
+
+/** The waiting letter's scene; a missing or broken one is none (the letter keeps its text). */
+private fun decodeScene(fields: Map<String, String>): LetterScene? {
+    val place = fields[SCENE_PLACE] ?: return null
+    val activity = fields[SCENE_ACTIVITY] ?: return null
+    val timeOfDay = TimeOfDay.of(fields[SCENE_TIME_OF_DAY]) ?: return null
+    val objects = fields[SCENE_OBJECTS].orEmpty().split(OBJECT_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
+    return LetterScene(place, activity, objects, timeOfDay).takeIf { it.isWellFormed() }
 }
 
 private fun dayOf(text: String): LocalDate? =

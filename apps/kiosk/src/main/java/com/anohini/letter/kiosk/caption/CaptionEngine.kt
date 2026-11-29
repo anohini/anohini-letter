@@ -23,6 +23,13 @@ interface CaptionEngine {
 /** Thrown when the model returned nothing usable as a caption. */
 class EmptyCaptionException : IllegalStateException("The model returned an empty caption.")
 
+/**
+ * Thrown when a caption was written but may not be kept ([isOffLimitsCaption]): it is
+ * treated as no caption, so nothing is sent or kept for the letter. Never carries the text.
+ */
+class DroppedCaptionException :
+    IllegalStateException("The caption was dropped: it mentioned appearance or a private scene.")
+
 fun CaptionResult.toEntry(id: String, capturedAtMillis: Long): CaptionEntry =
     CaptionEntry(
         id = id,

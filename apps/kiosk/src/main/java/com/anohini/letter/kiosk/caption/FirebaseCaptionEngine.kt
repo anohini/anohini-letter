@@ -2,6 +2,7 @@ package com.anohini.letter.kiosk.caption
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.anohini.letter.kiosk.BuildConfig
 import com.anohini.letter.kiosk.pipeline.TierCooldown
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.PublicPreviewAPI
@@ -35,6 +36,10 @@ data class CaptionEngineConfig(
  * drops the names. The cloud tier always gets the plain frame and [CAPTION_PROMPT]:
  * family faces and names never leave the kiosk. A null source (feature off) or an empty
  * registry captions exactly as without faces.
+ *
+ * A caption with an off-limits word ([isOffLimitsCaption]) is dropped with
+ * [DroppedCaptionException] after the tier that wrote it: the tier still succeeded, so no
+ * other tier (and never the cloud) is asked about the same frame.
  */
 @OptIn(PublicPreviewAPI::class)
 class FirebaseCaptionEngine(
@@ -54,7 +59,7 @@ class FirebaseCaptionEngine(
                 text(CAPTION_PROMPT)
             }
             // An empty answer counts as a tier failure, so the next tier is tried.
-            return models.generate { model, onDevice ->
+            val result = models.generate { model, onDevice ->
                 val names = if (onDevice && collage != null) matchNames(model, collage) else emptyList()
                 val prompt = if (names.isEmpty()) {
                     plainPrompt
@@ -68,12 +73,20 @@ class FirebaseCaptionEngine(
                 val text = cleanCaption(response.text) ?: throw EmptyCaptionException()
                 CaptionResult(text = text, source = mapInferenceSource(response.inferenceSource))
             }
+            return keptOrDropped(result)
         } finally {
             // Image discarded after captioning: the downscaled copy and the collage are
             // freed here, the caller frees the original frame. Nothing is written to disk.
             if (scaled !== image) scaled.recycle()
             collage?.image?.recycle()
         }
+    }
+
+    /** [result], or [DroppedCaptionException] when it may not be kept; its words are logged in debug builds only. */
+    private fun keptOrDropped(result: CaptionResult): CaptionResult {
+        if (!isOffLimitsCaption(result.text)) return result
+        if (BuildConfig.DEBUG) Log.d(TAG, "Caption dropped (off-limits word): ${result.text}")
+        throw DroppedCaptionException()
     }
 
     /**

@@ -7,6 +7,8 @@ package com.anohini.letter.kiosk.caption
  * or safety judgments. Age words are banned explicitly because the PREVIEW model
  * described a person as "young" on the real device with a softer prompt.
  * "Care" was dropped from the wording after the model called a home "a care facility".
+ * [PRIVACY_RULE] (owner, 2026-11-29) came after real captions described a bathrobe, glasses
+ * and a selfie; [isOffLimitsCaption] drops a caption that breaks it anyway.
  * The rules below are shared by [CAPTION_PROMPT] and [captionPromptWithNames].
  */
 
@@ -22,6 +24,15 @@ private const val ANONYMOUS_PEOPLE_RULE =
 
 private const val AGE_WORDS = "young, old, elderly, child, or kid"
 
+/** Doing and the room only: never appearance, private scenes, or the camera. */
+internal const val PRIVACY_RULE =
+    "Describe only what people seem to be doing and the room. " +
+        "Never describe clothing, what anyone is wearing, appearance, body, hair, glasses, or accessories. " +
+        "Never mention bathing, showering, dressing or undressing, a towel, nightwear, bathrobes, " +
+        "the toilet, the bathroom, the bed, or the bedroom. " +
+        "Never mention the camera, taking photos or selfies, or anyone looking into the camera; " +
+        "if someone is very close, say they seem to be nearby. "
+
 private const val SAFETY_HOME_EMPTY_ROOM_RULES =
     "Never make medical, health, or safety judgments. " +
         "The place is a home: never call it a hospital, clinic, or care facility, " +
@@ -34,6 +45,7 @@ internal const val CAPTION_PROMPT =
         NON_ASSERTIVE_RULE +
         ANONYMOUS_PEOPLE_RULE +
         "Never mention names, ages, or age words such as $AGE_WORDS. " +
+        PRIVACY_RULE +
         SAFETY_HOME_EMPTY_ROOM_RULES
 
 /**
@@ -52,6 +64,7 @@ internal fun captionPromptWithNames(names: List<String>): String {
         "Refer to anyone else only as \"someone\" or \"a person\". " +
         "Never use any other name. " +
         "Never mention ages or age words such as $AGE_WORDS. " +
+        PRIVACY_RULE +
         SAFETY_HOME_EMPTY_ROOM_RULES
 }
 

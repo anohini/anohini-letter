@@ -90,10 +90,21 @@ fun KioskHomeScreen(
     roomFade: RoomFade? = null,
     roomVideo: RoomVideoSetup? = null,
     /** The family's few words while their photo hangs in Ano's room (none: no card). */
-    wallWords: KioskMessage? = null
+    wallWords: KioskMessage? = null,
+    /** The photo on the room's wall, shown large on a tap on the frame (none: the frame takes no tap). */
+    largePhoto: LargeWallPhoto? = null
 ) {
     when (background) {
-        HomeBackground.ROOM -> KioskRoomScreen(state, actions, faceMenu, director, roomFade = roomFade, roomVideo = roomVideo, wallWords = wallWords)
+        HomeBackground.ROOM -> KioskRoomScreen(
+            state,
+            actions,
+            faceMenu,
+            director,
+            roomFade = roomFade,
+            roomVideo = roomVideo,
+            wallWords = wallWords,
+            largePhoto = largePhoto
+        )
         HomeBackground.PHOTOS -> KioskPhotoScreen(state, photos, cameraAccess, actions, faceMenu)
     }
 }

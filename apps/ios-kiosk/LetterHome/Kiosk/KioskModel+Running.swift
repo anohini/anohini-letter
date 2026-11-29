@@ -123,7 +123,10 @@ extension KioskModel {
             apply(result, reason: reason)
             if started { noteHub.send(.finished(sent: result.outcome.send)) }
         } catch {
-            KioskLog.caption.warning("Caption failed (\(reason.rawValue)): \(describeError(error))")
+            // A dropped caption is no caption; the engine logs it, in debug builds only.
+            if !(error is DroppedCaptionError) {
+                KioskLog.caption.warning("Caption failed (\(reason.rawValue)): \(describeError(error))")
+            }
             updateCaption { $0.failed(describeError(error)) }
             if started { noteHub.send(.finished(sent: false)) }
         }

@@ -72,6 +72,19 @@ letter follow once the frame hangs.
 A photo the family deletes comes off the wall at once, behind a fade, as soon
 as the frame is not in the video; the next photo, if any, is hung after that.
 
+**Seeing the photo large** (owner, 2026-11-29; Android and iOS). While a photo
+hangs (not while she carries it, not on an empty wall), a tap on the wall frame
+shows that photo large over the room: the whole photo fitted to the screen over a
+blurred copy of itself, with the family's words under it on the felt words card
+when it has words (at night too, though the room hides them under the clock). At
+night it is veiled like the room's photos. The room plays on underneath. A tap
+anywhere, Back (Android) or 30 s without a touch closes it, and so does the photo
+leaving the wall (she starts taking the frame down, or the family deletes it). The
+frame's tap area is the hung frame's overlay box mapped onto the screen with the
+video; it takes the tap, so debug builds do not caption on it and the menu stays
+shut. TalkBack and VoiceOver read the frame as "Photo from the family, tap to see
+it large".
+
 "Step out" (`D-to-r09`, `r09-hold`, `r09-to-D`) is in the motion menu, and the
 morning cuts to the empty room (`r09-empty`) and brings Ano in with `r09-to-D`.
 

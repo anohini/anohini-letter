@@ -196,6 +196,38 @@ settled; raise a question with the owner before changing any of them.
   Owner's view: portrait rights are not an issue because no image is
   published or sent.
 
+- **Captions never describe clothing, appearance or private scenes** (owner,
+  2026-11-29). Real captions from the iPhone kiosk reached the family: "Someone
+  seems to be relaxing indoors, possibly in a bathrobe, ..." and "Someone seems
+  to be taking a selfie indoors, wearing glasses and a striped robe." A caption
+  says what seems to be happening and where, nothing else. Both kiosks, the
+  same rules and tests (`caption/CaptionPrompt`, `caption/CaptionPrivacy`):
+  - Prompt (standard and with names): describe only what people seem to be
+    doing and the room; never clothing, what anyone is wearing, appearance,
+    body, hair, glasses or accessories; never bathing, showering, dressing or
+    undressing, a towel, nightwear, bathrobes, the toilet, the bathroom, the
+    bed or the bedroom; never the camera, taking photos or selfies, or anyone
+    looking into the camera (someone very close "seems to be nearby"; "looking
+    at a photo" stays allowed, for the photo loop of `docs/experience.md`).
+  - After the model, an aside about clothing or appearance is removed when
+    the rest still reads as a sentence: a comma aside (", wearing glasses and
+    a striped robe", ", possibly in a bathrobe,") or an inline phrase (" in
+    pajamas", " in a red shirt"). An aside with a private scene word (towel,
+    shower, underwear, ...) is never removed.
+  - Then a caption that still has an off-limits word is dropped: bath(e,
+    -ing, -tub, -room), shower, towel, toilet, bed, bedside, bedroom, dressing,
+    getting dressed, undress(ing), naked, nude, underwear, lingerie, robe(s,
+    -d), bathrobe, pajama(s)/pyjama(s), nightgown, nightwear, nightclothes,
+    nightdress, wearing, selfie, camera. Whole words, any case ("probe",
+    "wardrobe", "Robert", "toiletries", "flowerbed" are kept; "salad
+    dressing" and "sofa bed" are dropped, accepted). A dropped caption is no
+    caption: nothing is sent, nothing is kept for the letter, no other tier
+    (never the cloud) is asked about the frame, and the tier is not put on
+    cooldown. Its words are logged in debug builds only.
+  The two real captions become "Someone seems to be relaxing indoors, with
+  natural light coming through a window." and dropped (the selfie stays
+  after the clothing tail is removed).
+
 - **Daily letter, written on-device after she goes to sleep, delivered
   when she starts moving** (owner, 2026-11-18; thresholds chosen by Claude,
   configurable in a `LetterConfig`):
@@ -278,6 +310,50 @@ settled; raise a question with the owner before changing any of them.
   Why: Kenichi reads one letter about yesterday on the morning train, and
   it arrives when the room wakes up; the day's notes never leave the
   terminal, only the finished letter does.
+
+- **Ano's illustration: scene on the device, picture in the cloud, the
+  person's character made once with consent** (owner, 2026-11-29: build it
+  now, including the character; follows `docs/experience.md` section 7,
+  "Ano's illustration"; details marked "Claude" where not owner-set):
+  - Scene on the kiosk: once the letter's text is final (after the
+    letter's cleanup), the kiosk asks the same tiers (on-device PREVIEW,
+    then STABLE, then cloud; text only, the finished letter in; the cloud
+    gets it with registered names replaced by "someone") for one calm,
+    everyday moment as a JSON object: `place`, `activity`, `objects` (0
+    to 3) and `timeOfDay` (morning / afternoon / evening / night). Prompt
+    and checks: kiosk `letter/ScenePrompt.kt`, `letter/SceneText.kt`.
+  - Checked in pure code, otherwise no scene and no picture: exactly the
+    four keys and their types; lower-case plain words, each field at most
+    40 characters; no off-limits word (the letter's list plus bed, sleep,
+    dressing and clothes, health aids, crying, being alone; Claude); no
+    registered name and no word the letter only writes as a name (Claude);
+    the activity's things must be words of the letter (Claude); a place
+    the letter does not mention becomes the generic "home", which adds
+    nothing the letter does not imply (coordinator, 2026-11-29, for the
+    demo); objects it does not mention are dropped (Claude). Sleep and nap
+    words stay off-limits (coordinator, 2026-11-29). Only a model that
+    fails falls through to the next tier; an invalid answer is simply no
+    scene, so it never puts an on-device tier on cooldown or sends the
+    letter to the cloud (Claude). The quiet day gets no scene. A scene that
+    cannot be written never holds the letter back.
+  - Sent with the letter: `households/{id}/letters/{day}` gains `scene`
+    (null, or the map of exactly the four fields). The kiosk keeps the
+    waiting letter's scene on the device with it until the morning send.
+  - The person's character: `households/{id}/character/main` (`image` as
+    a base64 JPEG string, `createdAt`, `createdBy`, `consent` must be
+    true), made once by a family member with the person's consent from
+    one photo; re-making replaces it. The photo itself is not stored.
+    Family members create, update and delete; members (the kiosk too) read.
+  - The picture: `households/{id}/illustrations/{day}` (`image` base64
+    JPEG, `day`, `createdAt`, `createdBy`, `source` must be `IN_CLOUD`,
+    `model`), one per letter day, made in the cloud by a family phone from
+    the scene and the character, shared by every family phone. The first
+    writer wins (no update); nobody deletes.
+  Why: words stay the letter and the picture only warms it; the small
+  on-device model only describes the scene, while the house style and the
+  promises live in a fixed template; no camera image is ever used, and the
+  likeness comes from a character made once with consent, never from the
+  photo again.
 
 ## Family side
 

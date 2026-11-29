@@ -53,7 +53,7 @@ import com.anohini.letter.kiosk.room.roomVideoFrame
 internal val ROOM_OUTER_PADDING = 24.dp
 
 /** The pairing card and the family's words keep a readable width on a wide screen. */
-private val ROOM_CARD_MAX_WIDTH = 480.dp
+internal val ROOM_CARD_MAX_WIDTH = 480.dp
 private val CLOCK_BUTTON_GAP = 16.dp
 
 /** Between the clock block and the card under it. */
@@ -87,6 +87,11 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * code" and "Debug", which turns it to a page with her motions, the settings, the debug
  * actions and the debug line; in release builds one page with her motions and the
  * settings. A tap outside closes it; Back closes it, or on the debug page goes back a page.
+ *
+ * While a photo hangs on the wall ([largePhoto]), a tap on the wall frame ([WallFrameTapArea])
+ * shows it large over the room ([LargeWallPhotoOverlay], with the family's words); a tap,
+ * Back or 30 s without a touch closes it, and so does the photo leaving the wall (owner,
+ * 2026-11-29). The frame's tap never captions (debug) nor opens the menu.
  */
 @Composable
 internal fun KioskRoomScreen(
@@ -96,9 +101,12 @@ internal fun KioskRoomScreen(
     director: AnoDirector,
     roomFade: RoomFade? = null,
     roomVideo: RoomVideoSetup? = null,
-    wallWords: KioskMessage? = null
+    wallWords: KioskMessage? = null,
+    largePhoto: LargeWallPhoto? = null
 ) {
     val ano by director.state.collectAsState()
+    val hung = largePhoto?.hung
+    val photoView = rememberLargePhotoState(hung?.id)
     var menuOpen by remember { mutableStateOf(false) }
     var menuPage by remember { mutableStateOf(RoomMenuPage.TOP) }
     var dialog by remember { mutableStateOf<FaceDialog?>(null) }
@@ -112,8 +120,10 @@ internal fun KioskRoomScreen(
             .background(ROOM_WALL_COLOR)
             .then(debugTapModifier(actions.onDebugCapture))
     ) {
-        val infoMaxBottom = roomVideoFrame(maxWidth.value, maxHeight.value).infoMaxBottom.dp
+        val video = roomVideoFrame(maxWidth.value, maxHeight.value)
+        val infoMaxBottom = video.infoMaxBottom.dp
         AnoRoomVideo(director = director, setup = roomVideo, modifier = Modifier.fillMaxSize(), fade = roomFade)
+        if (hung != null) WallFrameTapArea(video = video, onOpen = { photoView.open(hung.id) })
         RoomInfo(
             state = state,
             actions = actions,
@@ -147,6 +157,7 @@ internal fun KioskRoomScreen(
             },
             onDismiss = closeMenu
         )
+        largePhoto?.let { LargeWallPhotoOverlay(state = photoView, hung = it.hung, decode = it.decode) }
     }
     FaceDialogSlot(dialog = dialog, faceMenu = faceMenu, onDismiss = { dialog = null })
 }

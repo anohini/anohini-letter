@@ -8,6 +8,15 @@ fun interface LetterAuthor {
     suspend fun write(notes: List<DayNote>): LetterDraft
 }
 
+/**
+ * Writes the scene of Ano's illustration from a finished letter's text (text only, never an
+ * image), e.g. with the hybrid model; null when the letter has no valid scene. Throws when no
+ * model could answer.
+ */
+fun interface SceneAuthor {
+    suspend fun describe(letterText: String): LetterScene?
+}
+
 /** Sends one finished letter to the family (Firestore), waiting for the household if needed. Throws on failure. */
 fun interface LetterOutbox {
     suspend fun send(letter: DailyLetter)

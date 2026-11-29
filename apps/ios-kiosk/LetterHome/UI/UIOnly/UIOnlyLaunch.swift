@@ -38,4 +38,8 @@ enum UIOnlyScenario: String, CaseIterable {
     case nightPairing
     /// The photo frame layer alone, with the debug sample photo.
     case photos
+    /// The family's photo shown large over the room, with its words (as after a tap on the wall frame).
+    case largePhoto
+    /// The same at night: the photo veiled with the room.
+    case nightLargePhoto
 }

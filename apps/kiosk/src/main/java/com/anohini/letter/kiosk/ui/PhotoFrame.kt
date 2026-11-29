@@ -99,9 +99,10 @@ internal fun NightDim() {
 /**
  * The same photo, filling the screen behind the whole photo: blurred on API 31+
  * (Modifier.blur is a no-op before that), otherwise veiled in the translucent ground.
+ * Also behind the wall photo shown large ([LargeWallPhotoLayer]).
  */
 @Composable
-private fun PhotoBackdrop(bitmap: ImageBitmap) {
+internal fun PhotoBackdrop(bitmap: ImageBitmap) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         PhotoImage(bitmap, ContentScale.Crop, Modifier.fillMaxSize().blur(BACKDROP_BLUR))
     } else {

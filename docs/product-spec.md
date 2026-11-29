@@ -46,6 +46,9 @@ than this product's scope.
   never hides what it is doing.
 - Caption wording never asserts: "seems to be ..." phrasing. No medical or
   safety determinations, ever.
+- Captions say only what seems to be happening and where: never clothing or
+  appearance, private scenes (bath, dressing, toilet, bed) or the camera; a
+  caption that still names one is dropped (`docs/decisions.md`, 2026-11-29).
 
 ## 4. Family app (apps/family)
 

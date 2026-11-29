@@ -45,3 +45,13 @@ public struct EmptyCaptionError: Error, LocalizedError {
         "The model returned an empty caption."
     }
 }
+
+/// Thrown when a caption was written but may not be kept (`isOffLimitsCaption`): it is
+/// treated as no caption, so nothing is sent. Never carries the text.
+public struct DroppedCaptionError: Error, LocalizedError {
+    public init() {}
+
+    public var errorDescription: String? {
+        "The caption was dropped: it mentioned appearance or a private scene."
+    }
+}

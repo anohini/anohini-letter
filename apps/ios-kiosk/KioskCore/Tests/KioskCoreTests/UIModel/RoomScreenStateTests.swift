@@ -29,6 +29,15 @@ struct RoomScreenStateTests {
         #expect(words.infoCard == .words(haruto))
     }
 
+    @Test("the photo that hangs comes with the screen's state, for the frame's tap; none by default")
+    func hungPhoto() {
+        let hung = HungWallPhoto(id: "p1", words: haruto)
+        let state = RoomScreenState(household: HouseholdState(householdId: "h"), night: true, latest: nil, wallWords: nil, hungPhoto: hung, debugStatus: nil)
+        #expect(state.hungPhoto == hung)
+        #expect(state.infoCard == nil, "at night the card under the clock stays away; the large view has the words")
+        #expect(RoomScreenState().hungPhoto == nil)
+    }
+
     @Test("no code and no words: no card")
     func nothing() {
         #expect(RoomScreenState().infoCard == nil)

@@ -22,6 +22,7 @@ import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
 import com.anohini.letter.kiosk.letter.DailyLetters
 import com.anohini.letter.kiosk.letter.FileLetterStore
 import com.anohini.letter.kiosk.letter.FirebaseLetterAuthor
+import com.anohini.letter.kiosk.letter.FirebaseSceneAuthor
 import com.anohini.letter.kiosk.letter.LETTER_NIGHT_WRITE_FROM
 import com.anohini.letter.kiosk.letter.LetterConfig
 import com.anohini.letter.kiosk.letter.LetterOutbox
@@ -122,7 +123,7 @@ fun createKioskViewModel(context: Context): KioskViewModel {
  * the waiting letter live in `noBackupFilesDir/letter` (never uploaded, synced or backed up);
  * only the finished letter is sent, once the household is ready. Debug builds shorten the
  * dark settle and drop the evening and next-morning rules, so the light can be tried at any
- * hour, and log the letter's text for prompt work.
+ * hour, and log the letter's text and scene for prompt work.
  */
 private fun createDailyLetters(
     context: Context,
@@ -135,6 +136,8 @@ private fun createDailyLetters(
     return DailyLetters(
         store = FileLetterStore(FileLetterStore.directory(context.noBackupFilesDir)),
         author = FirebaseLetterAuthor(captionConfig, tierCooldown, registeredNames = { faceRegistry?.names().orEmpty() }),
+        // The scene of Ano's illustration, from the finished letter's text (docs/experience.md section 7).
+        scenes = FirebaseSceneAuthor(captionConfig, tierCooldown, registeredNames = { faceRegistry?.names().orEmpty() }),
         outbox = LetterOutbox { letter -> sender.send(household.state.mapNotNull { it.householdId }.first(), letter) },
         schedule = LetterSchedule(
             LetterConfig(
@@ -144,7 +147,9 @@ private fun createDailyLetters(
             )
         ),
         log = { message, error -> if (error == null) Log.i(LETTER_TAG, message) else Log.w(LETTER_TAG, message, error) },
-        onWritten = { letter -> if (BuildConfig.DEBUG) Log.d(LETTER_TAG, "Letter for ${letter.day}: ${letter.text}") }
+        onWritten = { letter ->
+            if (BuildConfig.DEBUG) Log.d(LETTER_TAG, "Letter for ${letter.day}: ${letter.text} | scene: ${letter.scene}")
+        }
     )
 }
 

@@ -17,6 +17,7 @@ class CaptionPromptTest {
         assertTrue(CAPTION_PROMPT.contains("Do not assert"))
         assertTrue(CAPTION_PROMPT.contains("Never make medical, health, or safety judgments."))
         assertTrue(CAPTION_PROMPT.contains("never call it a hospital, clinic, or care facility"))
+        assertTrue(CAPTION_PROMPT.contains(PRIVACY_RULE))
         assertTrue(CAPTION_PROMPT.endsWith("If nobody is visible, briefly say what the room seems like."))
         assertFalse(CAPTION_PROMPT.contains("reference"))
         assertFalse(CAPTION_PROMPT.contains("recognised"))
@@ -45,7 +46,27 @@ class CaptionPromptTest {
         assertTrue(named.contains("Never make medical, health, or safety judgments."))
         assertTrue(named.contains("never call it a hospital, clinic, or care facility"))
         assertTrue(named.contains("never mention medical equipment"))
+        assertTrue(named.contains(PRIVACY_RULE))
         assertTrue(named.endsWith("If nobody is visible, briefly say what the room seems like."))
+    }
+
+    @Test
+    fun `the privacy rule keeps to doing and the room, never appearance, private scenes or the camera`() {
+        assertEquals(
+            "Describe only what people seem to be doing and the room. " +
+                "Never describe clothing, what anyone is wearing, appearance, body, hair, glasses, or accessories. " +
+                "Never mention bathing, showering, dressing or undressing, a towel, nightwear, bathrobes, " +
+                "the toilet, the bathroom, the bed, or the bedroom. " +
+                "Never mention the camera, taking photos or selfies, or anyone looking into the camera; " +
+                "if someone is very close, say they seem to be nearby. ",
+            PRIVACY_RULE
+        )
+    }
+
+    @Test
+    fun `the prompts stay short`() {
+        assertTrue(CAPTION_PROMPT.length < 1400)
+        assertTrue(captionPromptWithNames(listOf("Hide", "Kanata", "Mio", "Sora")).length < 1600)
     }
 
     @Test

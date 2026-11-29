@@ -4,8 +4,8 @@ import {
   Timestamp, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc,
 } from 'firebase/firestore';
 import {
-  FAMILY, HID, KIOSK, LETTER_DAY, MAX_LETTER_CHARS, OTHER_HID, OTHER_KIOSK, STRANGER, createTestEnv, db, seed,
-  seededFamily, seededHousehold, validLetter,
+  FAMILY, HID, KIOSK, LETTER_DAY, MAX_LETTER_CHARS, MAX_SCENE_FIELD_CHARS, MAX_SCENE_OBJECTS, OTHER_HID, OTHER_KIOSK,
+  STRANGER, createTestEnv, db, seed, seededFamily, seededHousehold, validLetter, validScene,
 } from './helpers.js';
 
 describe('letters', () => {
@@ -106,6 +106,79 @@ describe('letters', () => {
       // sentAt stays the old value, which is not the request time.
       await assertFails(updateDoc(letterRef(KIOSK), { text: 'Edited.' }));
       await assertFails(updateDoc(letterRef(FAMILY), { text: 'Edited.' }));
+    });
+  });
+
+  describe('scene', () => {
+    const withScene = (overrides = {}) => validLetter({ scene: validScene(overrides) });
+    const sceneWith = (scene) => validLetter({ scene });
+
+    it('allows a letter with a scene, and a resend with one', async () => {
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene()));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ place: 'veranda', objects: [] })));
+    });
+
+    it('allows no scene: null, or absent (older kiosks)', async () => {
+      await assertSucceeds(setDoc(letterRef(KIOSK), validLetter({ scene: null })));
+      await assertSucceeds(setDoc(letterRef(KIOSK), validLetter()));
+    });
+
+    it('allows 0 to 3 objects and fields of exactly the limit', async () => {
+      const max = 'a'.repeat(MAX_SCENE_FIELD_CHARS);
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ objects: [] })));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ objects: ['cup'] })));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ objects: Array(MAX_SCENE_OBJECTS).fill(max) })));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ place: max, activity: max })));
+    });
+
+    it('allows every time of day', async () => {
+      for (const timeOfDay of ['morning', 'afternoon', 'evening', 'night']) {
+        await assertSucceeds(setDoc(letterRef(KIOSK), withScene({ timeOfDay })));
+      }
+    });
+
+    it('denies a scene that is not a map', async () => {
+      await assertFails(setDoc(letterRef(KIOSK), sceneWith('sofa, resting with tea')));
+      await assertFails(setDoc(letterRef(KIOSK), sceneWith(['sofa'])));
+      await assertFails(setDoc(letterRef(KIOSK), sceneWith(3)));
+    });
+
+    it('denies extra and missing scene keys (exactly the four)', async () => {
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ mood: 'calm' })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ image: 'data:image/jpeg;base64,' })));
+      for (const key of ['place', 'activity', 'objects', 'timeOfDay']) {
+        const { [key]: _, ...missing } = validScene();
+        await assertFails(setDoc(letterRef(KIOSK), sceneWith(missing)));
+      }
+    });
+
+    it('denies an empty, over-long or non-string place or activity', async () => {
+      for (const key of ['place', 'activity']) {
+        await assertFails(setDoc(letterRef(KIOSK), withScene({ [key]: '' })));
+        await assertFails(setDoc(letterRef(KIOSK), withScene({ [key]: 'a'.repeat(MAX_SCENE_FIELD_CHARS + 1) })));
+        await assertFails(setDoc(letterRef(KIOSK), withScene({ [key]: 5 })));
+        await assertFails(setDoc(letterRef(KIOSK), withScene({ [key]: null })));
+      }
+    });
+
+    it('denies objects that are not a list of up to 3 short strings', async () => {
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: 'cup' })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: null })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: ['cup', 'cushion', 'tea', 'sofa'] })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: [1] })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: ['cup', ''] })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: ['cup', 'tea', 'a'.repeat(MAX_SCENE_FIELD_CHARS + 1)] })));
+      await assertFails(setDoc(letterRef(KIOSK), withScene({ objects: [{ name: 'cup' }] })));
+    });
+
+    it('denies an unknown or non-string time of day', async () => {
+      for (const timeOfDay of ['noon', 'Morning', '', 3, null]) {
+        await assertFails(setDoc(letterRef(KIOSK), withScene({ timeOfDay })));
+      }
+    });
+
+    it('denies a family member writing a letter with a scene', async () => {
+      await assertFails(setDoc(letterRef(FAMILY), withScene()));
     });
   });
 

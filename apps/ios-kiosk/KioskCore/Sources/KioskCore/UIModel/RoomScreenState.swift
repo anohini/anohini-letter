@@ -11,6 +11,9 @@ public struct RoomScreenState: Equatable, Sendable {
     public let isExtraPairing: Bool
     /// The family's few words while their photo hangs on the wall.
     public let wallWords: KioskMessage?
+    /// The photo that hangs on the wall now (day and night), which a tap on the frame shows
+    /// large with its words (`hungWallPhoto`); nil: the frame takes no tap.
+    public let hungPhoto: HungWallPhoto?
     /// Debug builds: the pipeline's debug line (`debugStatusLine`); nil in release builds.
     public let debugStatus: String?
 
@@ -20,6 +23,7 @@ public struct RoomScreenState: Equatable, Sendable {
         pairingCode: String? = nil,
         isExtraPairing: Bool = false,
         wallWords: KioskMessage? = nil,
+        hungPhoto: HungWallPhoto? = nil,
         debugStatus: String? = nil
     ) {
         self.night = night
@@ -27,6 +31,7 @@ public struct RoomScreenState: Equatable, Sendable {
         self.pairingCode = pairingCode
         self.isExtraPairing = isExtraPairing
         self.wallWords = wallWords
+        self.hungPhoto = hungPhoto
         self.debugStatus = debugStatus
     }
 
@@ -37,6 +42,7 @@ public struct RoomScreenState: Equatable, Sendable {
         night: Bool,
         latest: CaptionEntry?,
         wallWords: KioskMessage?,
+        hungPhoto: HungWallPhoto? = nil,
         debugStatus: String?
     ) {
         self.init(
@@ -45,6 +51,7 @@ public struct RoomScreenState: Equatable, Sendable {
             pairingCode: household.visiblePairingCode?.displayText,
             isExtraPairing: household.isExtraPairing,
             wallWords: wallWords,
+            hungPhoto: hungPhoto,
             debugStatus: debugStatus
         )
     }

@@ -9,6 +9,7 @@ import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.InferenceThrottle
 import com.anohini.letter.kiosk.pipeline.SendPolicy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,6 +47,13 @@ class KioskViewModelWallPhotosTest {
     @Test
     fun `release builds show the family's photos`() {
         assertTrue(viewModel(wallPictures = null).wallUsesRealPhotos.value)
+    }
+
+    @Test
+    fun `nothing hangs at the start, so the frame shows nothing large`() = runTest {
+        val viewModel = viewModel(wallPictures = null)
+        assertNull(viewModel.hungWallPhoto.value)
+        assertNull("a photo the kiosk does not have is not decoded", viewModel.decodeLargeWallPhoto("missing", 1080, 2410))
     }
 
     @Test

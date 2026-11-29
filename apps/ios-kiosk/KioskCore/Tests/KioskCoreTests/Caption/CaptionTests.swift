@@ -89,13 +89,25 @@ struct CaptionPromptAndRouteTests {
         "Write exactly one short sentence in English about what is happening in this indoor scene in a family "
         + "home, for a family timeline. Do not assert: use non-assertive phrasing such as \"Someone seems to be "
         + "...\". Refer to people only as \"someone\" or \"a person\". Never mention names, ages, or age words "
-        + "such as young, old, elderly, child, or kid. Never make medical, health, or safety judgments. The place "
+        + "such as young, old, elderly, child, or kid. Describe only what people seem to be doing and the room. "
+        + "Never describe clothing, what anyone is wearing, appearance, body, hair, glasses, or accessories. "
+        + "Never mention bathing, showering, dressing or undressing, a towel, nightwear, bathrobes, the toilet, "
+        + "the bathroom, the bed, or the bedroom. Never mention the camera, taking photos or selfies, or anyone "
+        + "looking into the camera; if someone is very close, say they seem to be nearby. "
+        + "Never make medical, health, or safety judgments. The place "
         + "is a home: never call it a hospital, clinic, or care facility, and never mention medical equipment. "
         + "If nobody is visible, briefly say what the room seems like."
 
     @Test("the caption prompt is the same as Android's")
     func promptParity() {
         #expect(captionPrompt == androidCaptionPrompt)
+    }
+
+    @Test("the caption prompt has the privacy rule and stays short")
+    func privacyRuleInPrompt() {
+        #expect(captionPrompt.contains(privacyRule))
+        #expect(captionPrompt.hasSuffix("If nobody is visible, briefly say what the room seems like."))
+        #expect(captionPrompt.count < 1400)
     }
 
     @Test("sources use the Firestore strings")

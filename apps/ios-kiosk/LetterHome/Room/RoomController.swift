@@ -14,6 +14,7 @@ import Observation
 ///
 /// Outputs for the screens: `shownPhase` (what the room shows: the theme follows it),
 /// `phase` (the rules' day or night), `wallWords` (the felt card under the clock),
+/// `hungPhoto` (the photo a tap on the wall frame shows large, `decodeLargeWallPhoto`),
 /// `fadeDark` (the fade through dark, drawn by `RoomView`), the director's state and the
 /// menu poses, and the debug actions ("Night now", "Morning now", the wall photo, posting a
 /// letter, Nihi, the sample pictures). Main actor.
@@ -23,6 +24,8 @@ final class RoomController {
     private(set) var shownPhase = RoomPhase.day
     private(set) var phase = RoomPhase.day
     private(set) var wallWords: KioskMessage?
+    /// The photo that hangs on the wall now (day and night), with its words: a tap on the frame shows it large.
+    private(set) var hungPhoto: HungWallPhoto?
     private(set) var fadeDark = false
     private(set) var anoState: AnoState
     private(set) var wallUsesRealPhotos: Bool
@@ -310,8 +313,25 @@ final class RoomController {
         let ids = wallIds.value ?? []
         let photos = pipeline?.photos ?? []
         let notes = wallNotes(photos: photos, wallIds: ids, sample: showsSampleMessage ? sampleFamilyMessage : nil)
-        let words = KioskCore.wallWords(hungPhotoId: stage.wallFrame.value.hung, isNight: phase == .night, wallIds: ids, notes: notes)
+        let hungId = stage.wallFrame.value.hung
+        let words = KioskCore.wallWords(hungPhotoId: hungId, isNight: phase == .night, wallIds: ids, notes: notes)
         if words != wallWords { wallWords = words }
+        let hung = KioskCore.hungWallPhoto(hungPhotoId: hungId, wallIds: ids, notes: notes)
+        if hung != hungPhoto { hungPhoto = hung }
+    }
+
+    /// The wall picture `id` whole (never matted or cropped) for the large view on a screen of
+    /// `width` x `height` pixels: the family's photo decoded just large enough for it
+    /// (`decodeForFrame`), or (debug) the sample picture; nil if it cannot be. Decodes off the
+    /// main thread.
+    func decodeLargeWallPhoto(id: String, width: Int, height: Int) async -> CGImage? {
+        if let placeholder = placeholders?.first(where: { $0.id == id })?.image { return placeholder }
+        guard let jpeg = pipeline?.photos?.first(where: { $0.id == id })?.jpeg else { return nil }
+        let decoded = await Task.detached(priority: .userInitiated) {
+            decodeForFrame(jpeg, frameWidth: width, frameHeight: height).map(UncheckedImage.init)
+        }.value
+        if decoded == nil { RoomLog.room.warning("Wall photo \(id) did not decode for the large view") }
+        return decoded?.image
     }
 
     /// Applies an `AutoWriting` step (the director is main-thread only, like this).

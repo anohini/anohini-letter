@@ -14,6 +14,12 @@ import SwiftUI
 /// actions and the debug line (with Guided Access); in release builds one page with her
 /// motions and the settings. A tap outside closes it. Debug builds caption on a tap
 /// anywhere not taken by a button.
+///
+/// While a photo hangs on the wall (`state.hungPhoto`, with `largePhoto` to decode it), a tap
+/// on the wall frame (`WallFrameTapArea`) shows it large over the room
+/// (`LargeWallPhotoLayer`, with the family's words); a tap or 30 s without a touch closes it,
+/// and so does the photo leaving the wall (owner, 2026-11-29). The frame's tap never captions
+/// (debug) nor opens the menu.
 struct KioskRoomScreen<Room: View>: View {
     let state: RoomScreenState
     let actions: KioskActions
@@ -24,11 +30,14 @@ struct KioskRoomScreen<Room: View>: View {
     var fixedDate: Date?
     /// What `room` shows: Ano's room, or the family's photos (the menu's toggle follows it).
     var background: HomeBackground = .room
+    /// Decodes the hung photo whole for the large view; nil: the frame takes no tap.
+    var largePhoto: LargePhotoDecoder?
     @ViewBuilder let room: () -> Room
 
     @State private var menuOpen: Bool
     @State private var menuPage: RoomMenuPage
     @State private var guidedAccess = false
+    @State private var photoViewer = LargePhotoViewer()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
@@ -38,7 +47,9 @@ struct KioskRoomScreen<Room: View>: View {
         infoMaxBottom: @escaping (CGSize) -> CGFloat,
         fixedDate: Date? = nil,
         openMenuPage: RoomMenuPage? = nil,
+        openPhoto: Bool = false,
         background: HomeBackground = .room,
+        largePhoto: LargePhotoDecoder? = nil,
         @ViewBuilder room: @escaping () -> Room
     ) {
         self.state = state
@@ -47,9 +58,13 @@ struct KioskRoomScreen<Room: View>: View {
         self.infoMaxBottom = infoMaxBottom
         self.fixedDate = fixedDate
         self.background = background
+        self.largePhoto = largePhoto
         self.room = room
         _menuOpen = State(initialValue: openMenuPage != nil)
         _menuPage = State(initialValue: openMenuPage ?? .top)
+        // `openPhoto` (UI-only launch): the hung photo starts shown large.
+        let viewer = LargePhotoViewer()
+        _photoViewer = State(initialValue: openPhoto ? viewer.open(hungPhotoId: state.hungPhoto?.id, nowMillis: largePhotoNowMillis()) : viewer)
     }
 
     var body: some View {
@@ -66,12 +81,18 @@ struct KioskRoomScreen<Room: View>: View {
         .environment(\.roomFontScale, RoomFont.scale(for: dynamicTypeSize))
         .kioskChrome()
         .onGuidedAccessChange { guidedAccess = $0 }
+        // The large view follows the wall: it closes once its photo no longer hangs.
+        .onChange(of: state.hungPhoto?.id) { _, hung in photoViewer = photoViewer.following(hungPhotoId: hung) }
+        .task(id: photoViewer.closesAtMillis) { await closePhotoWhenDue() }
     }
 
     private func screenContent(screen: CGSize, insets: EdgeInsets) -> some View {
         ZStack(alignment: .topLeading) {
             room()
                 .frame(width: screen.width, height: screen.height)
+            if largePhoto != nil, let hung = state.hungPhoto {
+                WallFrameTapArea(screen: screen) { openPhoto(hung.id) }
+            }
             RoomInfo(
                 state: state,
                 fixedDate: fixedDate,
@@ -96,10 +117,52 @@ struct KioskRoomScreen<Room: View>: View {
                 safeTop: insets.top,
                 onDismiss: closeMenu
             )
+            largePhotoLayer(screen: screen, insets: insets)
         }
         .frame(width: screen.width, height: screen.height)
         .contentShape(Rectangle())
         .onTapGesture { actions.onDebugCapture?() }
+    }
+
+    /// The hung photo large over everything while the viewer is open on it; it fades in and out.
+    private func largePhotoLayer(screen: CGSize, insets: EdgeInsets) -> some View {
+        ZStack {
+            if let decode = largePhoto, let hung = state.hungPhoto, hung.id == photoViewer.photoId {
+                LargeWallPhotoLayer(
+                    photo: hung,
+                    screen: screen,
+                    insets: insets,
+                    decode: decode,
+                    onTouch: touchPhoto,
+                    onClose: closePhoto
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: photoViewer.photoId)
+    }
+
+    private func openPhoto(_ id: String) {
+        photoViewer = photoViewer.open(hungPhotoId: id, nowMillis: largePhotoNowMillis())
+    }
+
+    private var touchPhoto: TapAction {
+        let viewer = $photoViewer
+        return { viewer.wrappedValue = viewer.wrappedValue.touched(nowMillis: largePhotoNowMillis()) }
+    }
+
+    private var closePhoto: TapAction {
+        let viewer = $photoViewer
+        return { viewer.wrappedValue = viewer.wrappedValue.closed() }
+    }
+
+    /// Closes the large view once 30 s have passed since its last touch (restarted on every touch).
+    private func closePhotoWhenDue() async {
+        guard let closesAt = photoViewer.closesAtMillis else { return }
+        let wait = max(0, closesAt - largePhotoNowMillis())
+        try? await Task.sleep(for: .milliseconds(wait))
+        guard !Task.isCancelled else { return }
+        photoViewer = photoViewer.at(nowMillis: largePhotoNowMillis())
     }
 
     private var menuContent: RoomMenuContent {

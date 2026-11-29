@@ -23,7 +23,8 @@ struct KioskLiveScreen: View {
             actions: actions,
             poses: room.menuPoses,
             infoMaxBottom: roomInfoMaxBottom,
-            background: background
+            background: background,
+            largePhoto: largePhoto
         ) {
             switch background {
             case .room: RoomView(controller: room)
@@ -53,8 +54,16 @@ struct KioskLiveScreen: View {
             night: room.shownPhase == .night,
             latest: model.caption.lastCaption,
             wallWords: room.wallWords,
+            // Only Ano's room has the wall frame to tap.
+            hungPhoto: background == .room ? room.hungPhoto : nil,
             debugStatus: debugStatus
         )
+    }
+
+    /// The hung photo decoded whole for the large view (the room's wall pictures).
+    private var largePhoto: LargePhotoDecoder {
+        let room = room
+        return { id, width, height in await room.decodeLargeWallPhoto(id: id, width: width, height: height) }
     }
 
     private var debugStatus: String? {

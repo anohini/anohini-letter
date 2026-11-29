@@ -23,6 +23,8 @@ private const val MINUTE = 60_000L
 private const val SETTLE = 10 * MINUTE
 private const val RETRY = 10 * MINUTE
 
+private val SOFA_SCENE = LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DailyLettersTest {
 
@@ -65,8 +67,18 @@ class DailyLettersTest {
         }
     }
 
+    private class FakeScenes(var scene: LetterScene? = SOFA_SCENE, var fails: Boolean = false) : SceneAuthor {
+        val calls = mutableListOf<String>()
+        override suspend fun describe(letterText: String): LetterScene? {
+            calls += letterText
+            if (fails) error("every model failed")
+            return scene
+        }
+    }
+
     private val store = MemoryStore()
     private val author = FakeAuthor()
+    private val scenes = FakeScenes()
     private val outbox = FakeOutbox()
     private val phase = MutableStateFlow(RoomPhase.DAY)
     private var start = at(day, 21)
@@ -77,10 +89,12 @@ class DailyLettersTest {
 
     private fun TestScope.letters(
         outbox: LetterOutbox? = this@DailyLettersTest.outbox,
-        config: LetterConfig = releaseConfig
+        config: LetterConfig = releaseConfig,
+        scenes: SceneAuthor? = this@DailyLettersTest.scenes
     ) = DailyLetters(
         store = store,
         author = author,
+        scenes = scenes,
         outbox = outbox,
         schedule = LetterSchedule(config, zone = { zone }),
         clock = { now() },
@@ -394,5 +408,80 @@ class DailyLettersTest {
         phase.value = RoomPhase.DAY
         minutes(1)
         assertEquals(day, store.state().pending?.day)
+    }
+
+    @Test
+    fun `the letter carries the scene written from its finished text, and sends it`() = runTest {
+        val letters = running()
+        letters.keep(entry("a", at(day, 15)))
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        assertEquals(listOf("A letter from 1 notes."), scenes.calls)
+        assertEquals(SOFA_SCENE, store.state().pending?.scene)
+        letters.sendNow()
+        assertEquals(SOFA_SCENE, outbox.sent.single().scene)
+    }
+
+    @Test
+    fun `a letter without a scene is still written`() = runTest {
+        scenes.scene = null
+        val letters = running()
+        letters.keep(entry("a", at(day, 15)))
+        letters.writeNow()
+        val pending = requireNotNull(store.state().pending)
+        assertEquals("A letter from 1 notes.", pending.text)
+        assertNull(pending.scene)
+    }
+
+    @Test
+    fun `a scene that could not be written only costs the picture`() = runTest {
+        scenes.fails = true
+        val letters = running()
+        letters.keep(entry("a", at(day, 15)))
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        val pending = requireNotNull(store.state().pending)
+        assertEquals("A letter from 1 notes.", pending.text)
+        assertNull(pending.scene)
+        assertNull(letters.status.value.error)
+        assertTrue(store.notes().isEmpty())
+        minutes(RETRY / MINUTE + 1)
+        assertEquals("the letter is not written again for the picture", 1, author.calls.size)
+    }
+
+    @Test
+    fun `the quiet day gets no scene`() = runTest {
+        running()
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        assertEquals(QUIET_DAY_LETTER, store.state().pending?.text)
+        assertTrue(scenes.calls.isEmpty())
+        assertNull(store.state().pending?.scene)
+    }
+
+    @Test
+    fun `a model letter that only says it was quiet gets no scene`() = runTest {
+        val quietAuthor = LetterAuthor { LetterDraft(QUIET_DAY_LETTER, CaptionSource.ON_DEVICE) }
+        val letters = DailyLetters(
+            store = store,
+            author = quietAuthor,
+            scenes = scenes,
+            outbox = outbox,
+            schedule = LetterSchedule(releaseConfig, zone = { zone }),
+            clock = { now() },
+            checkIntervalMillis = MINUTE
+        )
+        letters.keep(entry("a", at(day, 15)))
+        letters.writeNow()
+        assertTrue(scenes.calls.isEmpty())
+        assertNull(store.state().pending?.scene)
+    }
+
+    @Test
+    fun `without a scene author letters carry no scene`() = runTest {
+        val letters = running(letters(scenes = null))
+        letters.keep(entry("a", at(day, 15)))
+        letters.writeNow()
+        assertNull(store.state().pending?.scene)
     }
 }

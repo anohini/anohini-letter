@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.kiosk.caption.CaptionEngine
+import com.anohini.letter.kiosk.caption.DroppedCaptionException
 import com.anohini.letter.kiosk.caption.toEntry
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
@@ -18,6 +19,7 @@ import com.anohini.letter.kiosk.night.RoomLightMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.photos.HomePhoto
 import com.anohini.letter.kiosk.photos.PhotoSource
+import com.anohini.letter.kiosk.photos.decodeForFrame
 import com.anohini.letter.kiosk.photos.decodeSampled
 import com.anohini.letter.kiosk.room.AnoClipGraph
 import com.anohini.letter.kiosk.room.AnoDirector
@@ -36,8 +38,10 @@ import com.anohini.letter.kiosk.room.ShownCut
 import com.anohini.letter.kiosk.room.composite.Motion2WallFrame
 import com.anohini.letter.kiosk.room.composite.matForWall
 import com.anohini.letter.kiosk.room.frame.HungPhotoStore
+import com.anohini.letter.kiosk.room.frame.HungWallPhoto
 import com.anohini.letter.kiosk.room.frame.WallFrameClips
 import com.anohini.letter.kiosk.room.frame.WallFrameRunner
+import com.anohini.letter.kiosk.room.frame.hungWallPhotoFor
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
 import com.anohini.letter.kiosk.room.frame.wallNotes
 import com.anohini.letter.kiosk.room.frame.wallWordsFor
@@ -132,7 +136,7 @@ class KioskViewModel(
      * request only ([toggleRealWallPhotos]); the wall starts on the family's photos. Null: only
      * the family's photos.
      */
-    wallPictures: List<Pair<String, Bitmap>>? = null,
+    private val wallPictures: List<Pair<String, Bitmap>>? = null,
     /** Remembers the photo on the wall across restarts. Null: not remembered (every start hangs the first photo). */
     hungPhotoStore: HungPhotoStore? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
@@ -245,6 +249,21 @@ class KioskViewModel(
         wallWordsFor(frame, phase, wallIds, wallNotes(photos.orEmpty(), wallIds, sample))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * The photo that hangs on the wall now, which a tap on the frame shows large, with its
+     * words ([hungWallPhotoFor]: day and night, not while she carries a frame, not once the
+     * family deleted it). Debug builds: the menu's sample stands in as its words, as on the card.
+     */
+    val hungWallPhoto: StateFlow<HungWallPhoto?> = combine(
+        stage.wallFrame,
+        wallPhotoIds,
+        _photos,
+        _state.map { it.familyMessage }.distinctUntilChanged()
+    ) { frame, ids, photos, sample ->
+        val wallIds = ids.orEmpty()
+        hungWallPhotoFor(frame, wallIds, wallNotes(photos.orEmpty(), wallIds, sample))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Nihi, the postal cat, collects the letters Ano posts; null without his clips. Main thread. */
     private val nihiVisits: NihiVisitRunner? = nihiClips?.let { clips ->
         NihiVisitRunner(
@@ -329,6 +348,24 @@ class KioskViewModel(
         pictures?.firstOrNull { it.first == id }?.let { return it.second }
         val photo = _photos.value?.firstOrNull { it.id == id } ?: return null
         return withContext(Dispatchers.Default) { decodeSampled(photo.jpeg, WALL_PHOTO_DECODE_PX, WALL_PHOTO_DECODE_PX) }
+    }
+
+    /**
+     * The wall picture [id] whole (never matted or cropped) for the large view on a screen of
+     * [widthPx] x [heightPx]: the family's photo decoded just large enough for it
+     * ([decodeForFrame]), or (debug) the sample picture; null if it cannot be decoded.
+     */
+    suspend fun decodeLargeWallPhoto(id: String, widthPx: Int, heightPx: Int): Bitmap? {
+        wallPictures?.firstOrNull { it.first == id }?.let { return it.second }
+        val photo = _photos.value?.firstOrNull { it.id == id } ?: return null
+        return try {
+            withContext(Dispatchers.Default) { decodeForFrame(photo.jpeg, widthPx, heightPx) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Wall photo $id could not be decoded for the large view", error)
+            null
+        }
     }
 
     /** The print's shape the effects crop the wall photo to; the overlay hole's until the scenes are loaded. */
@@ -431,7 +468,8 @@ class KioskViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Caption failed ($reason)", e)
+                // A dropped caption is no caption; the engine logs it, in debug builds only.
+                if (e !is DroppedCaptionException) Log.w(TAG, "Caption failed ($reason)", e)
                 _state.update { it.withError(describe(e)) }
                 driveAno { it.onNoteFinished(ano.state.value, sent = false) }
             } finally {

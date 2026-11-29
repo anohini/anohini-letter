@@ -2,6 +2,8 @@ package com.anohini.letter.kiosk.household
 
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.letter.DailyLetter
+import com.anohini.letter.kiosk.letter.LetterScene
+import com.anohini.letter.kiosk.letter.TimeOfDay
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import org.junit.Assert.assertEquals
@@ -27,8 +29,8 @@ class LetterDocumentTest {
     }
 
     @Test
-    fun `map has exactly the six rule-checked fields`() {
-        assertEquals(setOf("text", "day", "writtenAt", "sentAt", "upAt", "source"), letter.toFirestoreMap().keys)
+    fun `map has exactly the seven rule-checked fields`() {
+        assertEquals(setOf("text", "day", "writtenAt", "sentAt", "upAt", "source", "scene"), letter.toFirestoreMap().keys)
     }
 
     @Test
@@ -54,5 +56,33 @@ class LetterDocumentTest {
     fun `a long text is cut to the rule limit`() {
         val map = letter.copy(text = "x".repeat(1500)).toFirestoreMap()
         assertEquals(MAX_LETTER_TEXT_CHARS, (map["text"] as String).length)
+    }
+
+    @Test
+    fun `a letter without a scene has a null scene, still present`() {
+        val map = letter.toFirestoreMap()
+        assertTrue(map.containsKey("scene"))
+        assertNull(map["scene"])
+    }
+
+    @Test
+    fun `the scene is a map of exactly its four fields`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("cup", "cushion"), TimeOfDay.AFTERNOON)
+        assertEquals(
+            mapOf(
+                "place" to "sofa",
+                "activity" to "resting with tea",
+                "objects" to listOf("cup", "cushion"),
+                "timeOfDay" to "afternoon"
+            ),
+            letter.copy(scene = scene).toFirestoreMap()["scene"]
+        )
+    }
+
+    @Test
+    fun `a scene over the rule limits is sent as none`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("a", "b", "c", "d"), TimeOfDay.NIGHT)
+        assertNull(letter.copy(scene = scene).toFirestoreMap()["scene"])
+        assertNull(letter.copy(scene = scene.copy(objects = emptyList(), place = "x".repeat(41))).toFirestoreMap()["scene"])
     }
 }

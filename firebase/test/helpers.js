@@ -128,6 +128,57 @@ export function validLetter(overrides = {}) {
   };
 }
 
+/** Same limits as the rules and SCENE_MAX_FIELD_CHARS / SCENE_MAX_OBJECTS in the kiosk. */
+export const MAX_SCENE_FIELD_CHARS = 40;
+export const MAX_SCENE_OBJECTS = 3;
+
+/** The moment Ano's illustration draws, sent with the letter. */
+export function validScene(overrides = {}) {
+  return {
+    place: 'sofa',
+    activity: 'resting with tea',
+    objects: ['cup', 'cushion'],
+    timeOfDay: 'afternoon',
+    ...overrides,
+  };
+}
+
+/** A second family member of the household. */
+export const FAMILY_2 = 'family-2-uid';
+
+/** Same limit as the rules for the character and the illustrations: a base64 JPEG string. */
+export const MAX_IMAGE_CHARS = 900000;
+
+/** A base64 JPEG-looking string of `size` characters. */
+export function base64Jpeg(size = 1024) {
+  return '/9j/'.concat('A'.repeat(Math.max(0, size - 4)));
+}
+
+export function validCharacter(uid = FAMILY, overrides = {}) {
+  return {
+    image: base64Jpeg(),
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    consent: true,
+    ...overrides,
+  };
+}
+
+/** The illustration's day: the document ID and its `day` field (yyyy-MM-dd), a letter day. */
+export const ILLUSTRATION_DAY = LETTER_DAY;
+
+export function validIllustration(uid = FAMILY, overrides = {}) {
+  return {
+    image: base64Jpeg(),
+    day: ILLUSTRATION_DAY,
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    source: 'IN_CLOUD',
+    model: 'gemini-2.5-flash-image',
+    ...overrides,
+  };
+}
+
 /** Kiosk-style batched household creation (household + its own member doc). */
 export function householdBatch(firestore, { hid = HID, kioskUid = KIOSK, role = 'kiosk' } = {}) {
   const batch = writeBatch(firestore);

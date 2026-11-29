@@ -35,6 +35,7 @@ import com.anohini.letter.kiosk.ui.FaceMenu
 import com.anohini.letter.kiosk.ui.HomeBackground
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
+import com.anohini.letter.kiosk.ui.LargeWallPhoto
 import com.anohini.letter.kiosk.ui.MenuEntry
 
 /**
@@ -186,7 +187,8 @@ private fun KioskHome(
         roomFade = viewModel.roomFade,
         roomVideo = viewModel.roomVideo,
         faceMenu = faceMenu,
-        wallWords = viewModel.wallWords.collectAsState().value
+        wallWords = viewModel.wallWords.collectAsState().value,
+        largePhoto = LargeWallPhoto(hung = viewModel.hungWallPhoto.collectAsState().value, decode = viewModel::decodeLargeWallPhoto)
     )
 }
 

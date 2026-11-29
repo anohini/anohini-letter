@@ -38,7 +38,9 @@ data class DailyLetter(
     val source: CaptionSource,
     val writtenAtMillis: Long,
     /** When the room turned light in the morning (she is up); null until then, or if no morning was seen. */
-    val upAtMillis: Long?
+    val upAtMillis: Long?,
+    /** The moment Ano's illustration draws, written from the finished text; null: no picture. */
+    val scene: LetterScene? = null
 )
 
 /** What the kiosk keeps about the letters, beside the day's notes. */

@@ -28,6 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   from [LetterConfig.nightWriteFrom] on, Ano writes one letter from that day's notes
  *   ([author]; a day without notes gets [QUIET_DAY_LETTER]); if the room never goes dark,
  *   at [LetterConfig.latestWrite]. The notes are then deleted, and only the letter is kept;
+ * - the finished letter carries the scene of Ano's illustration ([scenes], from its text
+ *   only; the quiet day gets none). A scene that cannot be written only costs the picture;
  * - when the room is light again the next morning, the letter goes out ([outbox]) with the
  *   morning's time; still waiting at [LetterConfig.sendDeadline] the next day, it goes out
  *   anyway, without one.
@@ -38,6 +40,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class DailyLetters(
     private val store: LetterStore,
     private val author: LetterAuthor,
+    /** Null: letters carry no scene (no illustration). */
+    private val scenes: SceneAuthor? = null,
     /** Null: letters are written and kept, never sent. */
     private val outbox: LetterOutbox?,
     private val schedule: LetterSchedule = LetterSchedule(),
@@ -210,17 +214,32 @@ class DailyLetters(
             fail("The letter for $day could not be written; trying again later", e)
             return false
         }
-        val letter = DailyLetter(day, draft.text, draft.source, writtenAtMillis = clock(), upAtMillis = null)
+        val scene = if (dayNotes.isEmpty() || draft.text == QUIET_DAY_LETTER) null else sceneOf(day, draft.text)
+        val letter = DailyLetter(day, draft.text, draft.source, writtenAtMillis = clock(), upAtMillis = null, scene = scene)
         val state = store.state()
         state.pending?.takeIf { it.day != day }?.let { log("The unsent letter for ${it.day} is replaced by the one for $day", null) }
         store.saveState(state.copy(writtenDay = day, pending = letter))
         store.removeNotes(notes.filter { !schedule.dayOf(it.capturedAtMillis).isAfter(day) }.map { it.id }.toSet())
         nextWriteAtMillis = 0L
-        log("Letter for $day written (${letter.source}, from ${dayNotes.size} notes, ${letter.text.length} chars)", null)
+        val sceneNote = if (scene == null) "no scene" else "with a scene"
+        log("Letter for $day written (${letter.source}, from ${dayNotes.size} notes, ${letter.text.length} chars, $sceneNote)", null)
         onWritten(letter)
         _status.update { it.copy(error = null) }
         refreshStatus()
         return true
+    }
+
+    /** The finished letter's scene, or null: no scene, or none could be written (logged, never shown as an error). */
+    private suspend fun sceneOf(day: LocalDate, letterText: String): LetterScene? {
+        val writer = scenes ?: return null
+        return try {
+            writer.describe(letterText)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("No scene for the letter for $day; the letter goes without a picture", e)
+            null
+        }
     }
 
     /** One send at a time; a send waiting for the household keeps the others out. */

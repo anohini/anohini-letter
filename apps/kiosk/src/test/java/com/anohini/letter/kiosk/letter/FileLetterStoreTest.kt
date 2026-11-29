@@ -105,4 +105,40 @@ class FileLetterStoreTest {
         File(dir, "letter.txt").writeText("writtenDay=2026-13-40\npendingDay=2026-11-29\npendingText=Hi.\n")
         assertEquals(LetterState(), store().state())
     }
+
+    @Test
+    fun `the waiting letter's scene survives a restart`() {
+        val scene = LetterScene("kitchen table", "having tea", listOf("cup", "teapot", "cat's bowl"), TimeOfDay.MORNING)
+        store().saveState(LetterState(writtenDay = day, pending = letter.copy(scene = scene)))
+        assertEquals(scene, store().state().pending?.scene)
+    }
+
+    @Test
+    fun `a scene without objects survives a restart`() {
+        val scene = LetterScene("veranda", "watching the cat", emptyList(), TimeOfDay.EVENING)
+        store().saveState(LetterState(writtenDay = day, pending = letter.copy(scene = scene)))
+        assertEquals(scene, store().state().pending?.scene)
+    }
+
+    @Test
+    fun `a broken scene reads as none, the letter stays`() {
+        dir.mkdirs()
+        File(dir, "letter.txt").writeText(
+            "pendingDay=2026-11-29\npendingWrittenAt=5\npendingSource=ON_DEVICE\npendingText=Hi.\n" +
+                "pendingScenePlace=sofa\npendingSceneActivity=resting\npendingSceneObjects=cup\npendingSceneTimeOfDay=noon\n"
+        )
+        val pending = requireNotNull(store().state().pending)
+        assertEquals("Hi.", pending.text)
+        assertNull(pending.scene)
+    }
+
+    @Test
+    fun `a scene over the limits reads as none`() {
+        dir.mkdirs()
+        File(dir, "letter.txt").writeText(
+            "pendingDay=2026-11-29\npendingWrittenAt=5\npendingSource=ON_DEVICE\npendingText=Hi.\n" +
+                "pendingScenePlace=sofa\npendingSceneActivity=resting\npendingSceneObjects=a|b|c|d\npendingSceneTimeOfDay=night\n"
+        )
+        assertNull(requireNotNull(store().state().pending).scene)
+    }
 }

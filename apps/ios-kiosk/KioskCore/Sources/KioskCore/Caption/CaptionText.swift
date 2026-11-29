@@ -10,11 +10,13 @@ nonisolated(unsafe) private let whitespaceRun = #/\s+/#
 /// Normalizes raw model output into one timeline sentence (port of Android's `cleanCaption`).
 ///
 /// Trims, collapses all whitespace (including newlines) to single spaces, keeps only the
-/// first sentence, and returns nil when nothing meaningful remains.
+/// first sentence, removes asides about clothing or appearance (`withoutAppearance`), and
+/// returns nil when nothing meaningful remains. Whether the caption may be kept at all is
+/// `isOffLimitsCaption`.
 public func cleanCaption(_ raw: String?) -> String? {
     guard let raw else { return nil }
     let collapsed = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).replacing(whitespaceRun, with: " "))
-    let sentence = collapsed.firstMatch(of: firstSentence).map { String($0.output.1) } ?? collapsed
+    let sentence = withoutAppearance(collapsed.firstMatch(of: firstSentence).map { String($0.output.1) } ?? collapsed)
     return sentence.contains(where: { $0.isLetter || $0.isWholeNumber }) ? sentence : nil
 }
 

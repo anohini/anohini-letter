@@ -23,13 +23,20 @@ final class FakeKiosk {
         state = FakeKiosk.state(for: scenario)
     }
 
+    /// The debug sample photo hangs on the (fake) wall, with the sample words.
+    static let samplePhoto = HungWallPhoto(id: UIOnlySamplePhoto.id, words: sampleFamilyMessage)
+
     private static func state(for scenario: UIOnlyScenario) -> RoomScreenState {
         let debug = "Debug: tap to caption the next frame | last MOTION: NEW (sent) | light 137 (bright)"
         switch scenario {
         case .day, .menuTop, .menuDebug, .photos:
             return RoomScreenState(route: .onDevice, debugStatus: debug)
         case .words:
-            return RoomScreenState(route: .onDevice, wallWords: sampleFamilyMessage, debugStatus: debug)
+            return RoomScreenState(route: .onDevice, wallWords: sampleFamilyMessage, hungPhoto: samplePhoto, debugStatus: debug)
+        case .largePhoto:
+            return RoomScreenState(route: .onDevice, wallWords: sampleFamilyMessage, hungPhoto: samplePhoto, debugStatus: debug)
+        case .nightLargePhoto:
+            return RoomScreenState(night: true, route: .cloud, hungPhoto: samplePhoto, debugStatus: debug)
         case .night, .nightMenu:
             return RoomScreenState(night: true, route: .cloud, debugStatus: debug)
         case .pairing:
@@ -54,6 +61,7 @@ final class FakeKiosk {
             pairingCode: pairingCode ?? state.pairingCode,
             isExtraPairing: isExtraPairing ?? state.isExtraPairing,
             wallWords: wallWords ?? state.wallWords,
+            hungPhoto: state.hungPhoto,
             debugStatus: state.debugStatus
         )
     }
@@ -108,7 +116,9 @@ struct UIOnlyRoomScreen: View {
             poses: kiosk.menuPoses,
             infoMaxBottom: FakeRoomGeometry.infoMaxBottom,
             fixedDate: fixedDate,
-            openMenuPage: openMenuPage
+            openMenuPage: openMenuPage,
+            openPhoto: scenario == .largePhoto || scenario == .nightLargePhoto,
+            largePhoto: UIOnlySamplePhoto.decode
         ) {
             FakeRoom(night: kiosk.state.night)
         }
@@ -159,3 +169,17 @@ private struct UIOnlyPhotoFrame: View {
 }
 
 #Preview("Photo frame") { UIOnlyRoomScreen(scenario: .photos) }
+#Preview("Large photo") { UIOnlyRoomScreen(scenario: .largePhoto) }
+
+/// The debug sample photo (a landscape picture) as the photo on the fake wall, decoded for the large view.
+enum UIOnlySamplePhoto {
+    static let id = "sample"
+
+    @MainActor
+    static func decode(_ photoId: String, _ width: Int, _ height: Int) async -> CGImage? {
+        guard photoId == id, let url = Bundle.main.url(forResource: "sample-room", withExtension: "jpg") else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            (try? Data(contentsOf: url)).flatMap { decodeForFrame($0, frameWidth: width, frameHeight: height) }
+        }.value
+    }
+}
