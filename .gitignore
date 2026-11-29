@@ -25,5 +25,11 @@ apps/ios-kiosk/Local.xcconfig
 apps/ios-kiosk/LetterHome/Resources/Android/
 apps/ios-kiosk/KioskCore/.build/
 apps/ios-kiosk/KioskCore/.swiftpm/
+# iOS family app (apps/ios-family)
+apps/ios-family/DerivedData/
+apps/ios-family/Local.xcconfig
+apps/ios-family/LetterFamily/Resources/Android/
+apps/ios-family/FamilyCore/.build/
+apps/ios-family/FamilyCore/.swiftpm/
 xcuserdata/
 *.xcuserstate

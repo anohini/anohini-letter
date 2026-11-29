@@ -1,0 +1,83 @@
+import Foundation
+
+/// A re-encoded photo, ready to write: JPEG without EXIF, within the size limits.
+public struct EncodedPhoto: Equatable, Sendable {
+    public let jpeg: Data
+    public let width: Int
+    public let height: Int
+
+    public init(jpeg: Data, width: Int, height: Int) {
+        self.jpeg = jpeg
+        self.width = width
+        self.height = height
+    }
+}
+
+/// A photo already sent to a home frame (`households/{id}/photos/{photoId}`), with the few
+/// words sent with it, if any. Equal by identity and words, not by its bytes.
+public struct SentPhoto: Sendable, Identifiable, Hashable {
+    public let id: String
+    public let addedAtMillis: Int64
+    public let jpeg: Data
+    public let note: String?
+
+    public init(id: String, addedAtMillis: Int64, jpeg: Data, note: String? = nil) {
+        self.id = id
+        self.addedAtMillis = addedAtMillis
+        self.jpeg = jpeg
+        self.note = note
+    }
+
+    public static func == (lhs: SentPhoto, rhs: SentPhoto) -> Bool {
+        lhs.id == rhs.id && lhs.addedAtMillis == rhs.addedAtMillis && lhs.note == rhs.note
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(addedAtMillis)
+        hasher.combine(note)
+    }
+}
+
+/// How many recently sent photos the sending screen shows (and the frame's latest one).
+public let recentPhotoLimit = 10
+
+public enum PhotoError: Error, Equatable, Sendable {
+    /// Even at the lowest quality the JPEG is over `maxPhotoBytes`.
+    case tooLarge
+    /// The picked item could not be opened or decoded as an image.
+    case unreadable
+}
+
+/// Turns a picked image's bytes into an `EncodedPhoto`. Throws `PhotoError`.
+public protocol PhotoEncoder: Sendable {
+    func encode(_ data: Data) throws -> EncodedPhoto
+}
+
+/// One picked photo: its bytes, loaded only when it is sent (the system picker hands out
+/// items, not bytes).
+public struct PickedPhoto: Sendable {
+    public let load: @Sendable () async throws -> Data
+
+    public init(load: @escaping @Sendable () async throws -> Data) {
+        self.load = load
+    }
+}
+
+/// Firestore access to a household's photos. Implementations throw only `RemoteFailure`.
+public protocol PhotoRepository: Sendable {
+    /// Writes `photo`, with `note` when the family wrote a few words (`photoNoteFields`).
+    func add(householdId: String, photo: EncodedPhoto, note: PhotoNote?) async throws
+
+    /// Recently sent photos, newest first; fails with a `RemoteFailure` when the listener breaks.
+    func recent(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error>
+
+    func delete(householdId: String, photoId: String) async throws
+}
+
+/// The sender's name, kept on this phone only and filled in the next time photos are sent.
+public protocol SenderNameStore: Sendable {
+    func load() -> String?
+    /// Remembers `name`; nil forgets it.
+    func save(_ name: String?)
+}

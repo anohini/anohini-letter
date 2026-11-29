@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "anohini-stacked.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

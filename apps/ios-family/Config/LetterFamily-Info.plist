@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The felt face, Zen Maru Gothic (SIL OFL 1.1), bundled from shared/designsystem by
+	     scripts/sync-android-assets.sh into LetterFamily/Resources/Android/. The other keys
+	     are generated from the target's INFOPLIST_KEY_* build settings and merged with these. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>zen_maru_gothic_medium.ttf</string>
+		<string>zen_maru_gothic_bold.ttf</string>
+	</array>
+</dict>
+</plist>

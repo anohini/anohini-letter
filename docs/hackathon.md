@@ -1,6 +1,8 @@
 # Google #BuildHybridAI 2026 - Official Facts
 
-Verified from the official Devpost page and Official Rules on 2026-11-14.
+Verified from the official Devpost page and Official Rules on 2026-11-14;
+re-checked on 2026-11-29 (rules page and the organizer's updates of 11-24 and
+11-28; see "Re-check 2026-11-29" at the end).
 Re-check https://firebasehybridaihackathon.devpost.com/ before submitting;
 organizer interpretation is final.
 
@@ -163,3 +165,35 @@ manage media they uploaded themselves. Existing photos are reachable only
 through the Picker API (manual selection). Consequence: the family app's
 photo selection scans the family phone's own media library on-device
 (with permission); it does not read Google Photos albums.
+
+## Re-check 2026-11-29
+
+From the Official Rules and the organizer's updates ("Last build week", 11-24;
+"Your weekend game plan", 11-28):
+
+- Testing: access "by providing a link to a website, functioning demo, or a
+  test build", free and without restriction until the Judging Period ends
+  (Dec 16 PT). "Judges are not required to test the Project and may choose to
+  judge based solely on the text description, images, and video provided in
+  the Submission." A link to a working demo app is optional but preferred.
+- App Check is required; "debug tokens are accepted in submissions".
+- Functionality: the Project must install and run consistently on its
+  platform and work as shown in the video and description.
+- Repository: public on GitHub or GitLab, an open-source license detectable
+  in the repo's About section, setup instructions, all source and assets
+  needed to be functional, Firebase AI Logic imported and actually called.
+  Commits pushed after the deadline are not evaluated.
+- Video: about 3 minutes, public on YouTube, English; show the real app and
+  make Firebase AI Logic and the on-device/cloud handoff easy to see.
+- Disclose pre-existing code; AI coding assistants are allowed. Summary of
+  what was built during the period.
+- Judging: Stage 1 pass/fail on the requirements; Stage 2 four equally
+  weighted criteria scored 1-5: Technological Implementation (use of Firebase
+  AI Logic hybrid inference), Design (complete, coherent product), Potential
+  Impact, Quality of the Idea. Judging may use automated AI-driven analysis.
+- iOS: Apple's on-device model and Gemini in the cloud may be used together
+  (organizer, 11-24). Multi-platform is preferred; Best iOS / Best Android
+  category prizes.
+- Billing-required models (e.g. image generation) need quota or billing; the
+  quota sprints are over, the project is on Blaze.
+

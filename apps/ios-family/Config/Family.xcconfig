@@ -1,0 +1,13 @@
+// Shared build settings for the LetterFamily app target.
+// Signing (DEVELOPMENT_TEAM) lives in the git-ignored Local.xcconfig;
+// copy Local.xcconfig.example to Local.xcconfig and fill in your team ID.
+// Simulator builds work without it.
+
+#include? "../Local.xcconfig"
+
+// Info.plist keys that have no INFOPLIST_KEY_ build setting (the felt face); merged with
+// the generated ones.
+INFOPLIST_FILE = Config/LetterFamily-Info.plist
+
+// The family app's icon (the postal cat holding Ano's letter; anohini-docs images/ano/icon-2/ios-family-1024.png).
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
