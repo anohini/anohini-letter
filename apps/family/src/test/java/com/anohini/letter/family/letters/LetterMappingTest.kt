@@ -63,6 +63,25 @@ class LetterMappingTest {
     }
 
     @Test
+    fun `a letter carries its checked scene, if any`() {
+        val scene = mapOf("place" to "sofa", "activity" to "resting with tea", "objects" to listOf("cup"), "timeOfDay" to "afternoon")
+        assertEquals(
+            LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON),
+            letterOrNull("2026-11-28", valid + ("scene" to scene))?.scene
+        )
+        assertNull(letterOrNull("2026-11-28", valid)?.scene)
+        assertNull(letterOrNull("2026-11-28", valid + ("scene" to null))?.scene)
+        assertNull(letterOrNull("2026-11-28", valid + ("scene" to scene + ("place" to "bathroom")))?.scene)
+    }
+
+    @Test
+    fun `a broken scene never hides the letter`() {
+        val letter = letterOrNull("2026-11-28", valid + ("scene" to "sofa"))
+        assertEquals("She came back from the field around ten.", letter?.text)
+        assertNull(letter?.scene)
+    }
+
+    @Test
     fun `only an explicit on-device letter is shown as on-device`() {
         assertEquals(CaptionSource.IN_CLOUD, letterOrNull("2026-11-28", valid + ("source" to "IN_CLOUD"))?.source)
         assertEquals(CaptionSource.IN_CLOUD, letterOrNull("2026-11-28", valid - "source")?.source)

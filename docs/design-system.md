@@ -180,13 +180,32 @@ One scroll, no headings (`docs/experience.md` section 8):
   quiet ink), the text in Zen Maru Gothic Medium 19/33 sp, the route patch and
   "— Ano". A horizontal pager, newest at the right (swipe right for earlier
   days), with round chevrons under it when there are more letters.
+- **Ano's picture** (`LetterPictureFrame`): on a letter with a picture, between
+  the date and the text: a 4:3 drawing on raised paper (`PaperRaised`) in an
+  ivory felt frame (8 dp border, 14 dp corners, 2 dp lift), the silver
+  "ON CLOUD" patch (64 dp) sewn on its bottom-end corner. While this phone is
+  drawing it, the empty paper holds a small progress ring in the cloud's thread.
+  A tap opens it large over TODAY (`PictureViewer`: the same paper ground, pinch
+  zoom and Back as the frame's photo, the patch in the corner). TalkBack:
+  "Ano's picture of the day", patch "Drawn in the cloud".
+- **Picture character** (`CharacterCard`, in the fold after the digest): an
+  ivory felt card, Warm Gold stitch until a cloud-drawn character is on it, then
+  the cloud's thread. "Picture" pill (face icon) with the silver patch; the
+  consent checkbox (Deep Indigo when ticked) and line, "The photo is used once
+  and not kept." in quiet ink, "Pick a photo" (main pill, enabled once ticked)
+  and "Cancel"; "Drawing..." with the progress ring; the proposal (176 dp on
+  paper in a light felt frame) with "Use" (main), "Try again", "Cancel". Once
+  kept: the character small (72 dp) with "Change" and "Remove".
 - **Moment chips** (`MomentChip`): ivory felt, 18 dp corners, 2 dp lift,
   stitched in the note's route thread: time, note, and the **route dot**
   (`RouteDot`: a 12 dp disc in `routeThreadColor`, ringed in Deep Indigo at
   35%). Up to three today; the rest in the fold.
 - **The frame** (`HomeFrameRow`): a small Deep Indigo felt frame (8 dp border,
   14 dp corners) around the last photo the family sent, its words in quotes,
-  and the main "Send" pill; both open the sending screen.
+  and the main "Send" pill. A tap on the photo shows it large on its own screen
+  (`PhotoViewerScreen`: fitted on the paper ground, pinch to zoom up to 4x; a tap,
+  the round Back button or Back returns to TODAY); the pill, and the frame while
+  it is still empty, open the sending screen.
 - **Round icon buttons** (`LetterIconButton`): 40 dp light felt, padded to the
   48 dp touch target, always with a TalkBack label ("Earlier letter", "Later
   letter", "Back").

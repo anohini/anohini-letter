@@ -10,6 +10,11 @@ object FirestorePaths {
     const val DIGESTS = "digests"
     const val LETTERS = "letters"
     const val PAIRING_CODES = "pairingCodes"
+    /** `households/{id}/character/main`: the person's illustrated character, made once. */
+    const val CHARACTER = "character"
+    const val CHARACTER_MAIN = "main"
+    /** `households/{id}/illustrations/{yyyy-MM-dd}`: Ano's picture of a letter's day. */
+    const val ILLUSTRATIONS = "illustrations"
 
     const val ROLE = "role"
     const val JOINED_AT = "joinedAt"
@@ -59,6 +64,34 @@ object LetterFields {
     /** Her first movement the morning the letter went out. */
     const val UP_AT = "upAt"
     const val SOURCE = "source"
+    /** Optional: null or {place, activity, objects (0-3), timeOfDay}, written on the kiosk from the letter. */
+    const val SCENE = "scene"
+}
+
+/** Field names of `households/{id}/character/main`, written by family members (once, with consent). */
+object CharacterFields {
+    /** Base64 JPEG, at most 900,000 characters. */
+    const val IMAGE = "image"
+    const val CREATED_AT = "createdAt"
+    const val CREATED_BY = "createdBy"
+    /** Always true: the person agreed to have the character made from one photo. */
+    const val CONSENT = "consent"
+}
+
+/** Field names of `households/{id}/illustrations/{yyyy-MM-dd}`, written by family members (first writer wins). */
+object IllustrationFields {
+    /** Base64 JPEG, at most 900,000 characters. */
+    const val IMAGE = "image"
+    /** yyyy-MM-dd, equal to the document ID. */
+    const val DAY = "day"
+    const val CREATED_AT = "createdAt"
+    const val CREATED_BY = "createdBy"
+    const val SOURCE = "source"
+    /** The image model that drew it. */
+    const val MODEL = "model"
+
+    /** The only value the rules accept: the picture is always drawn in the cloud. */
+    const val SOURCE_IN_CLOUD = "IN_CLOUD"
 }
 
 /** Field names of `households/{id}/digests/{weekId}`, written by family members. */

@@ -24,6 +24,8 @@ import com.anohini.letter.family.FamilyUiState
 import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.letters.sampleLetter
 import com.anohini.letter.family.notices.recentNotices
+import com.anohini.letter.family.photos.SentPhoto
+import com.anohini.letter.family.pictures.PictureUiState
 import com.anohini.letter.family.today.morningUpAt
 import com.anohini.letter.family.today.shownLetters
 import com.anohini.letter.family.today.todayNotes
@@ -46,14 +48,18 @@ class TimelineCallbacks(
     val onPhotosPicked: (List<String>) -> Unit,
     val onDeletePhoto: (String) -> Unit,
     val onWriteDigest: () -> Unit,
-    val onRetryDigest: () -> Unit
+    val onRetryDigest: () -> Unit,
+    /** The picture character in the fold. */
+    val pictures: PictureCallbacks = PictureCallbacks.NONE
 )
 
 /**
  * TODAY (docs/experience.md section 8), one scroll on the felt, no headings: a notice (only
  * when there is one), this morning's wake-up time, Ano's letter (swipe for earlier days),
  * up to three of today's moments, the frame with "Send", and one "All notes" fold with the
- * rest of today's notes and the weekly digest. "Send" opens the sending screen.
+ * rest of today's notes, the weekly digest and the picture character ([CharacterCard]).
+ * "Send" opens the sending screen; the photo in the frame opens it large
+ * ([PhotoViewerScreen]). A letter's picture opens large over TODAY ([PictureViewer]).
  */
 @Composable
 fun TodayScreen(
@@ -62,12 +68,21 @@ fun TodayScreen(
     nowMillis: () -> Long = System::currentTimeMillis
 ) {
     var sending by rememberSaveable { mutableStateOf(false) }
-    // Kept here, so TODAY opens where it was left after sending.
+    var viewingPhotoId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Kept here, so TODAY opens where it was left after sending or looking at the photo.
     val listState = rememberLazyListState()
-    if (sending) {
-        SendScreen(state, callbacks, onBack = { sending = false })
-    } else {
-        TodayList(state, callbacks, listState, nowMillis, onOpenSend = { sending = true })
+    val viewing = photoToView(state.sentPhotos, viewingPhotoId)
+    when {
+        sending -> SendScreen(state, callbacks, onBack = { sending = false })
+        viewing != null -> PhotoViewerScreen(viewing, onClose = { viewingPhotoId = null })
+        else -> TodayList(
+            state,
+            callbacks,
+            listState,
+            nowMillis,
+            onOpenSend = { sending = true },
+            onOpenPhoto = { viewingPhotoId = it.id }
+        )
     }
 }
 
@@ -77,7 +92,8 @@ private fun TodayList(
     callbacks: TimelineCallbacks,
     listState: LazyListState,
     nowMillis: () -> Long,
-    onOpenSend: () -> Unit
+    onOpenSend: () -> Unit,
+    onOpenPhoto: (SentPhoto) -> Unit
 ) {
     val zone = remember { ZoneId.systemDefault() }
     // "Today" follows the latest update of anything on the screen.
@@ -105,14 +121,19 @@ private fun TodayList(
                 lettersLoaded = state.lettersLoaded,
                 // Debug builds only (sample is null in release): long-press toggles the sample letter.
                 onToggleSample = sample?.takeIf { state.letters.isEmpty() }?.let { { sampleShown = !sampleShown } },
-                sampleShown = sampleShown
+                sampleShown = sampleShown,
+                pictures = state.pictures
             )
             items(notes.moments, key = { "moment-${it.id}" }) { MomentChip(it, zone) }
-            item(key = "frame") { HomeFrameRow(state.sentPhotos.firstOrNull(), onOpenSend, Modifier.padding(top = BLOCK_GAP)) }
+            item(key = "frame") { HomeFrameRow(state.sentPhotos.firstOrNull(), onOpenSend, onOpenPhoto, Modifier.padding(top = BLOCK_GAP)) }
             item(key = "fold") { NotesFoldToggle(foldOpen, onToggle = { foldOpen = !foldOpen }, Modifier.padding(top = BLOCK_GAP)) }
             if (foldOpen) {
                 items(notes.rest, key = { "note-${it.id}" }) { MomentChip(it, zone) }
                 item(key = "digest") { DigestCard(state.digest, onWrite = callbacks.onWriteDigest, onRetry = callbacks.onRetryDigest) }
+                // Once it is known whether there is a character (never without the picture services).
+                if (state.pictures.characterLoaded) {
+                    item(key = "character") { CharacterCard(state.pictures, callbacks.pictures) }
+                }
             }
         }
     }
@@ -123,11 +144,12 @@ private fun LazyListScope.letterBlock(
     letters: List<DailyLetter>,
     lettersLoaded: Boolean,
     onToggleSample: (() -> Unit)?,
-    sampleShown: Boolean
+    sampleShown: Boolean,
+    pictures: PictureUiState
 ) {
     when {
         letters.isNotEmpty() -> item(key = "letters") {
-            LetterShelf(letters, onLongPress = onToggleSample?.takeIf { sampleShown })
+            LetterShelf(letters, onLongPress = onToggleSample?.takeIf { sampleShown }, pictures = pictures)
         }
         lettersLoaded -> item(key = "first-letter") { FirstLetterPlaceholder(onLongPress = onToggleSample) }
     }

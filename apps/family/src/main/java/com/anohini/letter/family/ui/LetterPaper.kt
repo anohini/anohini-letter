@@ -16,7 +16,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,6 +37,10 @@ import com.anohini.letter.designsystem.FeltPatch
 import com.anohini.letter.designsystem.FeltShape
 import com.anohini.letter.designsystem.routeThreadColor
 import com.anohini.letter.family.letters.DailyLetter
+import com.anohini.letter.family.pictures.Illustration
+import com.anohini.letter.family.pictures.LetterPicture
+import com.anohini.letter.family.pictures.PictureUiState
+import com.anohini.letter.family.pictures.pictureFor
 import com.anohini.letter.family.timeline.toProcessingSource
 import com.anohini.letter.family.today.letterDayLabel
 import com.anohini.letter.family.today.letterNav
@@ -90,12 +98,20 @@ fun MorningTag(upAtLabel: String, modifier: Modifier = Modifier) {
 
 /**
  * Ano's letters, newest first: swipe right (or the left chevron) for earlier days, the
- * newest lies at the right. [onLongPress] is only set for the debug sample letter.
+ * newest lies at the right. [onLongPress] is only set for the debug sample letter. A day
+ * with Ano's picture in [pictures] shows it above the text; a tap opens it large.
  */
 @Composable
-fun LetterShelf(letters: List<DailyLetter>, onLongPress: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun LetterShelf(
+    letters: List<DailyLetter>,
+    onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    pictures: PictureUiState = PictureUiState()
+) {
     val pager = rememberPagerState(pageCount = { letters.size })
     val scope = rememberCoroutineScope()
+    var enlarged by remember { mutableStateOf<Illustration?>(null) }
+    enlarged?.let { PictureViewer(it, onClose = { enlarged = null }) }
     Column(modifier = modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pager,
@@ -106,7 +122,13 @@ fun LetterShelf(letters: List<DailyLetter>, onLongPress: (() -> Unit)?, modifier
             // No keys: page 0 stays the newest, so a letter arriving while TODAY is open is shown at once.
             modifier = Modifier.bleedHorizontally(LETTER_SHADOW_ROOM)
         ) { page ->
-            LetterPaper(letters[page], onLongPress, Modifier.padding(LETTER_SHADOW_ROOM))
+            LetterPaper(
+                letters[page],
+                onLongPress,
+                Modifier.padding(LETTER_SHADOW_ROOM),
+                picture = pictures.pictureFor(letters[page].day),
+                onOpenPicture = { enlarged = it }
+            )
         }
         if (letters.size > 1) {
             val nav = letterNav(pager.currentPage, letters.size)
@@ -132,12 +154,19 @@ private fun ChevronOrSpace(shown: Boolean, chevron: @Composable () -> Unit) {
 }
 
 /**
- * One letter on felt letter paper: its date in the corner, the text in the felt face with
- * a generous line height, the embroidered route patch and Ano's signature. TalkBack reads
- * it as one piece.
+ * One letter on felt letter paper: its date in the corner, Ano's picture of the day if
+ * there is one ([LetterPictureFrame], silver: drawn in the cloud), the text in the felt face
+ * with a generous line height, the embroidered route patch and Ano's signature. TalkBack
+ * reads it as one piece (the picture is its own button).
  */
 @Composable
-private fun LetterPaper(letter: DailyLetter, onLongPress: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun LetterPaper(
+    letter: DailyLetter,
+    onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    picture: LetterPicture? = null,
+    onOpenPicture: (Illustration) -> Unit = {}
+) {
     val source = letter.source.toProcessingSource()
     FeltPatch(
         felt = Felt.IVORY_LIGHT,
@@ -162,6 +191,7 @@ private fun LetterPaper(letter: DailyLetter, onLongPress: (() -> Unit)?, modifie
                 color = LetterInkQuiet,
                 modifier = Modifier.align(Alignment.End)
             )
+            picture?.let { LetterPictureFrame(it, onOpenPicture) }
             Text(
                 text = letter.text,
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = LETTER_TEXT_SIZE, lineHeight = LETTER_LINE_HEIGHT),

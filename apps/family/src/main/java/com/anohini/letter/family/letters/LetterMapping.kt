@@ -11,7 +11,8 @@ import java.util.Date
 /**
  * One letter document as a [DailyLetter], or null when it cannot be shown: no text, or no
  * day (the `day` field, else the document ID, both yyyy-MM-dd). Missing or wrongly typed
- * times are left out; only an explicit "ON_DEVICE" is disclosed as on-device.
+ * times are left out; only an explicit "ON_DEVICE" is disclosed as on-device. A missing,
+ * malformed or off-limits scene only means no picture ([sceneOrNull]); the letter still shows.
  */
 fun letterOrNull(id: String, data: Map<String, Any?>): DailyLetter? {
     val text = (data[LetterFields.TEXT] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -23,7 +24,8 @@ fun letterOrNull(id: String, data: Map<String, Any?>): DailyLetter? {
         source = captionSourceOf(data[LetterFields.SOURCE]),
         writtenAtMillis = millisOrNull(data[LetterFields.WRITTEN_AT]),
         sentAtMillis = millisOrNull(data[LetterFields.SENT_AT]),
-        upAtMillis = millisOrNull(data[LetterFields.UP_AT])
+        upAtMillis = millisOrNull(data[LetterFields.UP_AT]),
+        scene = sceneOrNull(data[LetterFields.SCENE])
     )
 }
 

@@ -33,7 +33,9 @@ class TimelineServices(
     val digest: DigestFlow,
     /** The sender's name for the few words with a photo, kept on this phone. */
     val senderName: SenderNameStore,
-    val photoDeleteTimeoutMillis: Long = PHOTO_DELETE_TIMEOUT_MILLIS
+    val photoDeleteTimeoutMillis: Long = PHOTO_DELETE_TIMEOUT_MILLIS,
+    /** Ano's illustration; null leaves the pictures out (no listener, no cloud call). */
+    val pictures: PictureServices? = null
 )
 
 /**

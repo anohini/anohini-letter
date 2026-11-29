@@ -47,6 +47,15 @@ class FamilyViewModel(
         onFailure = onFailure
     )
 
+    private val pictureActions = PictureActions(
+        services = services.pictures,
+        scope = viewModelScope,
+        current = { _state.value as? FamilyUiState.Timeline },
+        update = ::updateTimeline,
+        retryDelayMillis = feedRetryDelayMillis,
+        onFailure = onFailure
+    )
+
     init {
         start()
     }
@@ -85,6 +94,20 @@ class FamilyViewModel(
     fun onWriteDigest() = actions.writeDigest()
 
     fun onRetryDigest() = actions.retryDigest()
+
+    /** "Picture" in the fold: the consent line comes first. */
+    fun onOpenCharacter() = pictureActions.openMaker()
+
+    fun onCharacterConsentChanged(agreed: Boolean) = pictureActions.changeConsent(agreed)
+
+    /** The one photo for the character (a content URI from the system picker). */
+    fun onCharacterPhotoPicked(uri: String) = pictureActions.pickPhoto(uri)
+
+    fun onUseCharacter() = pictureActions.useCharacter()
+
+    fun onCancelCharacter() = pictureActions.cancelMaker()
+
+    fun onRemoveCharacter() = pictureActions.removeCharacter()
 
     private fun start() {
         _state.value = FamilyUiState.Starting
@@ -125,6 +148,7 @@ class FamilyViewModel(
                 observeWithRetry("Photo", { services.photos.recent(householdId) },
                     onValue = { photos -> updateTimeline(householdId) { it.copy(sentPhotos = photos) } })
             }
+            launch { pictureActions.observe(householdId, _state) }
             actions.loadDigest(householdId)
         }
     }

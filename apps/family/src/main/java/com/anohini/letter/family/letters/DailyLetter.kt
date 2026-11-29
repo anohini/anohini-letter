@@ -20,7 +20,9 @@ data class DailyLetter(
     val writtenAtMillis: Long? = null,
     val sentAtMillis: Long? = null,
     /** Her first movement the morning the letter went out. */
-    val upAtMillis: Long? = null
+    val upAtMillis: Long? = null,
+    /** What Ano's picture of the day may show, already checked ([sceneOrNull]); null for no picture. */
+    val scene: LetterScene? = null
 )
 
 /** Live letters of one household, newest day first. */

@@ -213,6 +213,28 @@ the letter; the picture only warms it.
   marker colouring, round face with dot eyes and pink cheeks, plenty of
   white paper. Original to Anohini; no living artist's style is copied.
 
+As built in the family app (2026-11-29, owner: build it now, with the
+character):
+
+- **Character, once.** "Picture" in the "All notes" fold: a consent line the
+  family ticks ("The person at home agreed to have a picture character made
+  from one photo."; the app knows no name), one photo from the system picker
+  (resized, no EXIF), sent once to the cloud image model with the character
+  template, then Use / Try again / Cancel. Only the used character is stored
+  (`character/main`, with `consent: true`); the photo is never stored. Change
+  and Remove stay in the fold; pictures already drawn stay.
+- **Daily picture.** When the newest letter has a scene, its day has no
+  picture and a character exists, a family phone sends the template, the
+  checked scene fields and the character (nothing else) to Gemini through
+  Firebase AI Logic and stores the result in `illustrations/{day}` (first
+  phone wins; a later one shows that picture). The family app checks the
+  scene again (private, health and mood words; when in doubt, no picture).
+- **No character, no picture.** No stand-in figure is drawn: the first
+  picture of a day can never be replaced, so a day drawn without her would
+  stay that way.
+- **Shown** above the letter's text on paper in a felt frame, with the silver
+  "ON CLOUD" patch; a tap opens it large.
+
 Dropped from the earlier draft: the "I'm fine" button (Teruko does nothing;
 her morning movement already says it) and a separate "is it working"
 indicator (folded into Ano's eye).

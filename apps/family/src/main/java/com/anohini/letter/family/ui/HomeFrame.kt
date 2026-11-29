@@ -31,7 +31,7 @@ import com.anohini.letter.designsystem.FeltShape
 import com.anohini.letter.family.photos.SentPhoto
 
 const val SEND_LABEL = "Send"
-const val FRAME_WITH_PHOTO_LABEL = "Home frame, the last photo you sent"
+const val FRAME_WITH_PHOTO_LABEL = "Home frame, the last photo you sent, tap to see it large"
 const val FRAME_EMPTY_LABEL = "Home frame, no photo yet"
 
 /** The photo in the frame is decoded at least this large on the long edge. */
@@ -50,16 +50,17 @@ private const val NOTE_MAX_LINES = 3
 
 /**
  * The frame: the last photo the family sent, in a small felt frame, its few words, and the
- * "Send" pill. The frame and the pill both open the sending screen.
+ * "Send" pill. A tap on the photo shows it large ([onOpenPhoto], owner 2026-11-29); the pill
+ * (and the frame while it is still empty) opens the sending screen.
  */
 @Composable
-fun HomeFrameRow(latest: SentPhoto?, onOpenSend: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeFrameRow(latest: SentPhoto?, onOpenSend: () -> Unit, onOpenPhoto: (SentPhoto) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(FRAME_GAP),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HomeFrame(latest, onOpenSend)
+        HomeFrame(latest, onClick = latest?.let { photo -> { onOpenPhoto(photo) } } ?: onOpenSend)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             latest?.note?.let { note ->
                 Text(

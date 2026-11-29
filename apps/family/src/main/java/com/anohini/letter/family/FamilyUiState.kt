@@ -5,6 +5,7 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SentPhoto
+import com.anohini.letter.family.pictures.PictureUiState
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.normalizePairingCode
 import com.anohini.letter.family.household.sanitizePairingCodeInput
@@ -48,7 +49,9 @@ sealed interface FamilyUiState {
         /** The few words and the name typed for the next photos. */
         val photoNote: PhotoNoteDraft = PhotoNoteDraft(),
         /** Recently sent photos, newest first. */
-        val sentPhotos: List<SentPhoto> = emptyList()
+        val sentPhotos: List<SentPhoto> = emptyList(),
+        /** Ano's pictures: the character, its maker in the fold, and the daily pictures. */
+        val pictures: PictureUiState = PictureUiState()
     ) : FamilyUiState {
         val isEmpty: Boolean
             get() = !isLoading && captions.isEmpty()

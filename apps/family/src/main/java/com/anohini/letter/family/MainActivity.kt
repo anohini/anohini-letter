@@ -24,10 +24,15 @@ import com.anohini.letter.family.photos.AndroidPhotoEncoder
 import com.anohini.letter.family.photos.FirestorePhotoRepository
 import com.anohini.letter.family.photos.PhotoSender
 import com.anohini.letter.family.photos.PrefsSenderNameStore
+import com.anohini.letter.family.pictures.CharacterFlow
+import com.anohini.letter.family.pictures.DailyPictureFlow
+import com.anohini.letter.family.pictures.FirestorePictureRepository
+import com.anohini.letter.family.pictures.GeminiPicturePainter
 import com.anohini.letter.family.session.PairingFlow
 import com.anohini.letter.family.session.StartupFlow
 import com.anohini.letter.family.timeline.FirestoreCaptionFeed
 import com.anohini.letter.family.ui.PairingScreen
+import com.anohini.letter.family.ui.PictureCallbacks
 import com.anohini.letter.family.ui.StartingScreen
 import com.anohini.letter.family.ui.StartupFailedScreen
 import com.anohini.letter.family.ui.TimelineCallbacks
@@ -42,7 +47,9 @@ private const val TAG = "FamilyMainActivity"
  * TODAY (docs/experience.md section 8): Ano's daily letter as the hero (swipe for earlier
  * days), this morning's wake-up time, up to three of today's notes, the frame with "Send"
  * (words and photos back to the home frame), and one "All notes" fold with the rest of
- * today's notes and the weekly digest (written in the cloud from caption text). A notice
+ * today's notes, the weekly digest (written in the cloud from caption text) and the picture
+ * character (made once from one photo, with consent). A letter with a scene carries Ano's
+ * picture of the day, drawn in the cloud from the scene and the character. A notice
  * from the last 24 hours sits on top. Every letter and note carries its route (gold on the
  * home terminal, silver in the cloud). Everything is cut from the kiosk room's felt
  * (shared/designsystem), with as few words as possible and no headings.
@@ -59,6 +66,9 @@ class MainActivity : ComponentActivity() {
                 val repository = FirestorePairingRepository()
                 val store = PrefsFamilyHouseholdStore(applicationContext)
                 val photos = FirestorePhotoRepository(auth)
+                val encoder = AndroidPhotoEncoder(applicationContext)
+                val pictureRepository = FirestorePictureRepository(auth)
+                val painter = GeminiPicturePainter()
                 FamilyViewModel(
                     startup = StartupFlow(auth, repository, store),
                     pairing = PairingFlow(auth, repository, store),
@@ -67,9 +77,15 @@ class MainActivity : ComponentActivity() {
                         notices = FirestoreNoticeFeed(),
                         letters = FirestoreLetterFeed(),
                         photos = photos,
-                        photoSender = PhotoSender(AndroidPhotoEncoder(applicationContext), photos),
+                        photoSender = PhotoSender(encoder, photos),
                         digest = DigestFlow(FirestoreDigestRepository(auth), GeminiDigestWriter()),
-                        senderName = PrefsSenderNameStore(applicationContext)
+                        senderName = PrefsSenderNameStore(applicationContext),
+                        // Ano's illustration: the character from one photo, then a cloud picture per letter.
+                        pictures = PictureServices(
+                            repository = pictureRepository,
+                            character = CharacterFlow(encoder, painter, pictureRepository),
+                            daily = DailyPictureFlow(pictureRepository, painter)
+                        )
                     ),
                     onFailure = { message, error -> Log.w(TAG, message, error) }
                 )
@@ -109,7 +125,15 @@ private fun FamilyRoute(viewModel: FamilyViewModel) {
                 onPhotosPicked = viewModel::onPhotosPicked,
                 onDeletePhoto = viewModel::onDeletePhoto,
                 onWriteDigest = viewModel::onWriteDigest,
-                onRetryDigest = viewModel::onRetryDigest
+                onRetryDigest = viewModel::onRetryDigest,
+                pictures = PictureCallbacks(
+                    onOpen = viewModel::onOpenCharacter,
+                    onConsentChanged = viewModel::onCharacterConsentChanged,
+                    onPhotoPicked = viewModel::onCharacterPhotoPicked,
+                    onUse = viewModel::onUseCharacter,
+                    onCancel = viewModel::onCancelCharacter,
+                    onRemove = viewModel::onRemoveCharacter
+                )
             )
         )
     }
