@@ -76,8 +76,8 @@ private val MENU_PANEL_ORIGIN = TransformOrigin(1f, 0f)
  * whether a photo hangs or not; nothing there ever covers the frame): the embroidered clock
  * and date at the top-left, the felt menu button at the top-right (flush with the clock);
  * beside the date, ending at the clock digits' right edge, the embroidered route patch of
- * the last note Ano wrote this session ([LastNoteRoutePatch]: gold "On device" or silver
- * "On cloud", none before the first); and under the clock the pairing code when needed,
+ * the last note Ano wrote on this terminal, kept across restarts ([LastNoteRoutePatch]: gold
+ * "On device" or silver "On cloud", none before the first); and under the clock the pairing code when needed,
  * or else the family's few words while their photo hangs on the wall ([RoomWordsCard],
  * [wallWords]; owner, 2026-11-24). No
  * other card: the rest is told by Ano's motions and the family's photo on the wall
@@ -189,7 +189,7 @@ private fun RoomInfo(
             FeltClockBlock(
                 glyphHeight = clockGlyphHeight(screenHeight.value, clockWidth.value).dp,
                 topAlignTo = FELT_MENU_BUTTON_BODY_TOP,
-                route = lastNoteRoute(state.latest),
+                route = lastNoteRoute(state.latest, state.earlierNote),
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(besideButton))

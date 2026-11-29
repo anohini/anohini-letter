@@ -2,6 +2,7 @@ package com.anohini.letter.kiosk
 
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
+import com.anohini.letter.kiosk.caption.WrittenNoteRoute
 import com.anohini.letter.kiosk.household.HouseholdState
 import com.anohini.letter.kiosk.night.RoomLightReading
 import com.anohini.letter.kiosk.night.debugText
@@ -24,6 +25,11 @@ data class KioskUiState(
     val lastSend: String? = null,
     /** The last note sent to the family (time and route only), for "Ano told your family". */
     val lastSent: SentNote? = null,
+    /**
+     * The route of the last note written before this run (remembered on the device), for
+     * the patch under the clock until this run's first note ([latest]) replaces it.
+     */
+    val earlierNote: WrittenNoteRoute? = null,
     /**
      * Debug builds: the menu's sample family message, if shown (the photo frame's card; in
      * Ano's room, the words of the photo on the wall). The family's own words come with

@@ -4,6 +4,7 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.SentNote
+import com.anohini.letter.kiosk.caption.WrittenNoteRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -93,9 +94,27 @@ class RoomCardMessageTest {
 
     @Test
     fun `the patch under the clock is the route of the last note, none before the first`() {
-        assertEquals(NoteRoute.NONE, lastNoteRoute(null))
-        assertEquals(NoteRoute.ON_DEVICE, lastNoteRoute(CaptionEntry("c1", 1L, "Quiet room.", CaptionSource.ON_DEVICE)))
-        assertEquals(NoteRoute.CLOUD, lastNoteRoute(CaptionEntry("c2", 2L, "Quiet room.", CaptionSource.IN_CLOUD)))
+        assertEquals(NoteRoute.NONE, lastNoteRoute(null, earlier = null))
+        assertEquals(NoteRoute.ON_DEVICE, lastNoteRoute(CaptionEntry("c1", 1L, "Quiet room.", CaptionSource.ON_DEVICE), earlier = null))
+        assertEquals(NoteRoute.CLOUD, lastNoteRoute(CaptionEntry("c2", 2L, "Quiet room.", CaptionSource.IN_CLOUD), earlier = null))
+    }
+
+    @Test
+    fun `after a restart the stored route shows until this run's first note replaces it`() {
+        val storedOnDevice = WrittenNoteRoute(CaptionSource.ON_DEVICE, 1L)
+        val storedCloud = WrittenNoteRoute(CaptionSource.IN_CLOUD, 1L)
+        assertEquals(NoteRoute.ON_DEVICE, lastNoteRoute(null, earlier = storedOnDevice))
+        assertEquals(NoteRoute.CLOUD, lastNoteRoute(null, earlier = storedCloud))
+        assertEquals(
+            "this run's note wins",
+            NoteRoute.CLOUD,
+            lastNoteRoute(CaptionEntry("c3", 2L, "Quiet room.", CaptionSource.IN_CLOUD), earlier = storedOnDevice)
+        )
+        assertEquals(
+            "even with an earlier time (the clock was set back)",
+            NoteRoute.ON_DEVICE,
+            lastNoteRoute(CaptionEntry("c4", 0L, "Quiet room.", CaptionSource.ON_DEVICE), earlier = WrittenNoteRoute(CaptionSource.IN_CLOUD, 9L))
+        )
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.util.Log
 import com.anohini.letter.kiosk.caption.CaptionEngineConfig
 import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
 import com.anohini.letter.kiosk.caption.FirebaseTextModel
+import com.anohini.letter.kiosk.caption.PrefsLastNoteRouteStore
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.faces.FaceRegistry
 import com.anohini.letter.kiosk.faces.FaceStore
@@ -114,7 +115,9 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         loadScenes = { stage -> loadRoomScenes(appContext, stage) },
         wallPictures = debugWallPictures(),
         // The photo on the wall survives a restart (only its id is kept on the device).
-        hungPhotoStore = PrefsHungPhotoStore(appContext)
+        hungPhotoStore = PrefsHungPhotoStore(appContext),
+        // The patch under the clock keeps the last note's route across restarts (route and time only).
+        noteRouteStore = PrefsLastNoteRouteStore(appContext)
     )
 }
 

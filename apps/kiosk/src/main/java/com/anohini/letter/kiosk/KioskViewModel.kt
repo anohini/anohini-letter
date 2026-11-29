@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.kiosk.caption.CaptionEngine
 import com.anohini.letter.kiosk.caption.DroppedCaptionException
+import com.anohini.letter.kiosk.caption.LastNoteRouteStore
 import com.anohini.letter.kiosk.caption.toEntry
+import com.anohini.letter.kiosk.caption.writtenRoute
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
@@ -139,11 +141,16 @@ class KioskViewModel(
     private val wallPictures: List<Pair<String, Bitmap>>? = null,
     /** Remembers the photo on the wall across restarts. Null: not remembered (every start hangs the first photo). */
     hungPhotoStore: HungPhotoStore? = null,
+    /**
+     * Remembers the last note's route across restarts, for the patch under the clock. Null:
+     * not remembered (the patch is empty after a start until the first note).
+     */
+    private val noteRouteStore: LastNoteRouteStore? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(KioskUiState())
+    private val _state = MutableStateFlow(KioskUiState(earlierNote = noteRouteStore?.load()))
     val state: StateFlow<KioskUiState> = _state.asStateFlow()
 
     /**
@@ -461,6 +468,8 @@ class KioskViewModel(
             try {
                 val entry = captionAndDiscard(frame, capturedAtMillis)
                 _state.update { it.withCaption(entry) }
+                // The patch under the clock shows this route after a restart, until the next note.
+                noteRouteStore?.save(entry.writtenRoute())
                 // Every note goes into the day's letter, sent to the family or not (kept on the kiosk only).
                 letters?.keep(entry)
                 val sent = decideAndSend(reason, entry)

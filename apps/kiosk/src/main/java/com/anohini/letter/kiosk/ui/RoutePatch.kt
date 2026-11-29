@@ -52,9 +52,9 @@ internal fun RoutePatch(route: NoteRoute, modifier: Modifier = Modifier, dimmed:
 }
 
 /**
- * Beside the room's date: the patch of the side that wrote the last note of this session
- * ([lastNoteRoute]), so it reads as the current mode and is always true; nothing before
- * the first note. It fills the slot its parent sizes ([datePatchPlacement]), which is
+ * Beside the room's date: the patch of the side that wrote the last note on this terminal
+ * ([lastNoteRoute]; an earlier run's last note until this run's first), so it reads as the
+ * current mode and is always true; nothing if no note was ever written. It fills the slot its parent sizes ([datePatchPlacement]), which is
  * laid out whatever it shows, so nothing moves; a change cross-fades ([FadingText]). It
  * dims with the room at night.
  */

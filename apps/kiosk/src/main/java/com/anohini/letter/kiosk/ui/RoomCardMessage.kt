@@ -4,6 +4,7 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.KioskMessage
 import com.anohini.letter.kiosk.SentNote
+import com.anohini.letter.kiosk.caption.WrittenNoteRoute
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -114,11 +115,13 @@ fun greetingFor(time: LocalTime): String =
     }
 
 /**
- * The route patch under the room clock: which side wrote the last note of this session
- * ([latest], newest caption on the kiosk), so it reads as the current mode; none before
- * the first.
+ * The route patch under the room clock: which side wrote the last note on this terminal,
+ * so it reads as the current mode. This run's newest caption ([latest]) wins; before it,
+ * the last note of an earlier run ([earlier], remembered on the device), so a restart does
+ * not empty the patch. None if no note was ever written.
  */
-fun lastNoteRoute(latest: CaptionEntry?): NoteRoute = latest?.source?.toNoteRoute() ?: NoteRoute.NONE
+fun lastNoteRoute(latest: CaptionEntry?, earlier: WrittenNoteRoute?): NoteRoute =
+    (latest?.source ?: earlier?.source)?.toNoteRoute() ?: NoteRoute.NONE
 
 private fun CaptionSource.toNoteRoute(): NoteRoute =
     when (this) {
