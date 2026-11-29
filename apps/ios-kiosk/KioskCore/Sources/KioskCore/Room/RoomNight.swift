@@ -1,0 +1,205 @@
+/// At night she reads by the lamp this long before she switches it off and leaves.
+public let nightReadingMillis: Int64 = 5_000
+
+/// In the morning the empty day room shows this long before she walks in.
+public let morningEmptyMillis: Int64 = 1_500
+
+/// The night waits for a motion that must play to its end (Nihi's visit) at most this long (owner, 2026-11-28).
+public let nightBusyWaitMillis: Int64 = 60_000
+
+/// Mid-motion (walking, carrying the frame, posting), the night's cut waits at most this long
+/// for her to come to rest, so it never jumps out of the middle of a clip (iOS, 2026-11-29).
+public let nightSettleWaitMillis: Int64 = 15_000
+
+/// True when the night may cut without jumping out of a motion: she rests (also on a cut's
+/// first frame) with no plan and nothing asked for that she has not reached.
+public func isAtRestForNight(_ state: AnoState) -> Bool {
+    state.resting && state.plan.isEmpty && !state.isPending
+}
+
+/// What the room shows turns at the latest this long after the night's or the morning's cut,
+/// should the room's video never report its first frame (no video, a failed player).
+public let cutShownTimeoutMillis: Int64 = 1_000
+
+public enum RoomPhase: Sendable {
+    case day
+    case night
+}
+
+/// Which of the director's cuts (`AnoState.cutId`) the room's video shows (port of Android's
+/// `ShownCut`). The player reports a cut once it has drawn its first frame, a moment after
+/// the director made it. `RoomNight` waits for it, so the theme, and the wall above the
+/// video with it, change on the same frame as the picture. Main thread.
+public final class ShownCut {
+    public let id = RoomSignal(0)
+
+    public init() {}
+
+    /// The player has drawn the first frame of the director's cut `cutId`.
+    public func shown(_ cutId: Int) {
+        id.set(cutId)
+    }
+}
+
+/// Night and morning in Ano's room (port of Android's `RoomNight`; docs/ano-behavior.md).
+/// Both are an instant cut, no fade (owner, 2026-11-28):
+/// - night: the room cuts to her reading by the lamp (`nightClip`'s first frame); after
+///   `readingMillis` she switches the lamp off and leaves; the room rests empty and dark.
+/// - morning: the room cuts to the empty day room (`morningClip`'s first frame); after
+///   `emptyMillis` she walks in, sits and stretches. Without that clip, the room cuts
+///   straight to her at the desk, and she stretches.
+///
+/// `phase` turns at once when `night()` or `morning()` is called: the scheduling rules read
+/// it. `shownPhase` is what the room shows: it turns once the cut is on screen (`shownCut`
+/// reaches it on the new clip's first frame), or after `cutShownTimeoutMillis` at the
+/// latest. Her reading by the lamp, and the empty morning room, count from then.
+///
+/// The night does not cut into a motion that must play to its end (Nihi's visit): while
+/// `busy` is true for the director's state, the cut waits (the phase is night at once), but
+/// at most `busyWaitMillis`; then it cuts anyway. After that, while she is not `settled` (in
+/// the middle of a motion; `isAtRestForNight`), the cut waits at most `settleWaitMillis` more.
+/// The default never waits for that (as on Android).
+///
+/// `follow` reacts to changes of the night signal only, so `night()` and `morning()` can
+/// also be called directly (debug) without the signal undoing them. A new sequence cancels
+/// one still running. Main thread.
+public final class RoomNight {
+    public let phase = RoomSignal(RoomPhase.day)
+    public let shownPhase = RoomSignal(RoomPhase.day)
+
+    private let director: AnoDirector
+    private let scheduler: RoomScheduler
+    private let shownCut: RoomSignal<Int>
+    private let readingMillis: Int64
+    private let emptyMillis: Int64
+    private let busy: (AnoState) -> Bool
+    private let busyWaitMillis: Int64
+    private let cutShownTimeout: Int64
+    private let settled: (AnoState) -> Bool
+    private let settleWaitMillis: Int64
+    private var sequence = RoomCancelBag()
+    private var lastSignal: Bool?
+
+    public init(
+        director: AnoDirector,
+        scheduler: RoomScheduler,
+        shownCut: RoomSignal<Int>,
+        readingMillis: Int64 = nightReadingMillis,
+        emptyMillis: Int64 = morningEmptyMillis,
+        busy: @escaping (AnoState) -> Bool = { _ in false },
+        busyWaitMillis: Int64 = nightBusyWaitMillis,
+        cutShownTimeout: Int64 = cutShownTimeoutMillis,
+        settled: @escaping (AnoState) -> Bool = { _ in true },
+        settleWaitMillis: Int64 = nightSettleWaitMillis
+    ) {
+        self.director = director
+        self.scheduler = scheduler
+        self.shownCut = shownCut
+        self.readingMillis = readingMillis
+        self.emptyMillis = emptyMillis
+        self.busy = busy
+        self.busyWaitMillis = busyWaitMillis
+        self.cutShownTimeout = cutShownTimeout
+        self.settled = settled
+        self.settleWaitMillis = settleWaitMillis
+    }
+
+    /// Good night: once she is not busy (or `busyWaitMillis` has passed), cut to her
+    /// reading, then she leaves and the room stays dark.
+    public func night() {
+        phase.set(.night)
+        guard let clip = director.graph.clip(named: nightClip.name) else { return showWithoutCut(.night) }
+        let job = newSequence()
+        job.add(RoomWait.until(
+            { [director, busy] in !busy(director.value) },
+            watching: [director.state],
+            timeoutMillis: busyWaitMillis,
+            scheduler: scheduler
+        ) { [weak self, weak job] _ in
+            guard let self, let job else { return }
+            job.add(RoomWait.until(
+                { [director, settled] in settled(director.value) },
+                watching: [director.state],
+                timeoutMillis: self.settleWaitMillis,
+                scheduler: self.scheduler
+            ) { [weak self, weak job] _ in
+                guard let self, let job else { return }
+                self.cutToNight(clip, in: job)
+            })
+        })
+    }
+
+    /// The night's cut, then (once on screen) her reading by the lamp before she leaves.
+    private func cutToNight(_ clip: AnoClip, in job: RoomCancelBag) {
+        cut(to: clip, showing: .night, in: job) { [weak self, weak job] in
+            guard let self, let job else { return }
+            job.add(self.scheduler.after(self.readingMillis) { [weak self] in
+                guard let self, self.director.value.target == clip.from else { return }
+                self.director.request(clip.to)
+            })
+        }
+    }
+
+    /// Good morning: cut to the empty day room, then she walks in and stretches.
+    public func morning() {
+        phase.set(.day)
+        guard let clip = director.graph.clip(named: morningClip.name) ?? director.graph.hold(of: .idle) else {
+            return showWithoutCut(.day)
+        }
+        let job = newSequence()
+        cut(to: clip, showing: .day, in: job) { [weak self, weak job] in
+            guard let self, let job else { return }
+            job.add(self.scheduler.after(self.emptyMillis) { [weak self] in
+                guard let self, self.director.value.target == clip.from else { return }
+                self.director.request(.stretch)
+            })
+        }
+    }
+
+    /// The night signal (true while the room is dark) changed: true starts the night, false
+    /// after a night brings the morning. Only changes count (a start in a dark room is one).
+    public func nightSignal(_ isNight: Bool) {
+        guard isNight != lastSignal else { return }
+        lastSignal = isNight
+        if isNight {
+            night()
+        } else if phase.value == .night {
+            morning()
+        }
+    }
+
+    /// Stops any sequence under way (the room goes away).
+    public func cancel() {
+        sequence.cancel()
+    }
+
+    // MARK: - Private
+
+    /// The room cuts to `clip` (no fade) and shows `shown` once the cut is on screen.
+    private func cut(to clip: AnoClip, showing shown: RoomPhase, in job: RoomCancelBag, then: @escaping () -> Void) {
+        director.cut(clip)
+        let cutId = director.value.cutId
+        job.add(RoomWait.until(
+            { [shownCut] in shownCut.value >= cutId },
+            watching: [shownCut],
+            timeoutMillis: cutShownTimeout,
+            scheduler: scheduler
+        ) { [weak self] _ in
+            self?.shownPhase.set(shown)
+            then()
+        })
+    }
+
+    /// Without the clip to cut to: no sequence, the room shows `shown` at once.
+    private func showWithoutCut(_ shown: RoomPhase) {
+        sequence.cancel()
+        shownPhase.set(shown)
+    }
+
+    private func newSequence() -> RoomCancelBag {
+        sequence.cancel()
+        let job = RoomCancelBag()
+        sequence = job
+        return job
+    }
+}

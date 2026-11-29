@@ -1,0 +1,41 @@
+import Foundation
+
+/// Debug builds: `-uiOnly [scenario]` shows the felt UI on fake data, without Firebase,
+/// the camera or captions (`xcrun simctl launch booted com.anohini.letter.kiosk -uiOnly night`).
+enum UIOnlyLaunch {
+    /// The scenario asked for, or nil for the real kiosk (always nil in release builds).
+    static var scenario: UIOnlyScenario? {
+        #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let index = arguments.firstIndex(of: "-uiOnly") else { return nil }
+            let value = arguments.dropFirst(index + 1).first ?? ""
+            return UIOnlyScenario(rawValue: value) ?? .day
+        #else
+            return nil
+        #endif
+    }
+}
+
+/// What the UI-only launch starts on; everything stays tappable from there.
+enum UIOnlyScenario: String, CaseIterable {
+    /// The room by day: the clock, the date and the gold patch, no card.
+    case day
+    /// The family's words under the clock while their photo hangs.
+    case words
+    /// Night: the silver clock, the dimmed silver patch, the dark room.
+    case night
+    /// The first pairing: the code without Done.
+    case pairing
+    /// "Show pairing code": the code with the small Done pill.
+    case pairingDone
+    /// The menu's first page.
+    case menuTop
+    /// The menu's debug page.
+    case menuDebug
+    /// The debug page at night.
+    case nightMenu
+    /// "Show pairing code" at night.
+    case nightPairing
+    /// The photo frame layer alone, with the debug sample photo.
+    case photos
+}

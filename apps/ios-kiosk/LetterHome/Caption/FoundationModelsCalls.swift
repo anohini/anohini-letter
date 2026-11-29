@@ -13,9 +13,9 @@ enum FoundationModelsCalls {
     static func caption(_ frame: CGImage, on choice: ModelChoice) async throws -> String {
         switch choice {
         case .appleOnDevice:
-            try await caption(frame, model: SystemLanguageModel.default)
+            try await caption(frame, model: SystemLanguageModel.default, instructions: nil)
         case .geminiThroughFoundationModels:
-            try await caption(frame, model: AIConfig.firebaseAI().geminiLanguageModel(name: cloudCaptionModel))
+            try await caption(frame, model: AIConfig.firebaseAI().geminiLanguageModel(name: cloudCaptionModel), instructions: geminiCaptionInstructions)
         case .geminiDirect:
             throw UnsupportedModelChoiceError(choice: choice)
         }
@@ -24,17 +24,22 @@ enum FoundationModelsCalls {
     static func text(_ prompt: String, on choice: ModelChoice) async throws -> String {
         switch choice {
         case .appleOnDevice:
-            try await text(prompt, model: SystemLanguageModel.default)
+            try await text(prompt, model: SystemLanguageModel.default, instructions: nil)
         case .geminiThroughFoundationModels:
-            try await text(prompt, model: AIConfig.firebaseAI().geminiLanguageModel(name: cloudCaptionModel))
+            try await text(prompt, model: AIConfig.firebaseAI().geminiLanguageModel(name: cloudCaptionModel), instructions: geminiTextInstructions)
         case .geminiDirect:
             throw UnsupportedModelChoiceError(choice: choice)
         }
     }
 
+    /// System instructions for Gemini on this route, where 13.2.0 sends no output limit:
+    /// they keep the answer as short as Android's token budget does (owner, 2026-11-29).
+    private static let geminiCaptionInstructions = "Answer with exactly one short sentence and nothing else."
+    private static let geminiTextInstructions = "Answer with exactly one word and nothing else."
+
     /// The frame goes in as an image attachment, in memory only.
-    private static func caption(_ frame: CGImage, model: some LanguageModel) async throws -> String {
-        let session = LanguageModelSession(model: model)
+    private static func caption(_ frame: CGImage, model: some LanguageModel, instructions: String?) async throws -> String {
+        let session = LanguageModelSession(model: model, instructions: instructions)
         let response = try await session.respond(options: options(.caption)) {
             Attachment(frame)
             captionPrompt
@@ -42,8 +47,8 @@ enum FoundationModelsCalls {
         return response.content
     }
 
-    private static func text(_ prompt: String, model: some LanguageModel) async throws -> String {
-        let session = LanguageModelSession(model: model)
+    private static func text(_ prompt: String, model: some LanguageModel, instructions: String?) async throws -> String {
+        let session = LanguageModelSession(model: model, instructions: instructions)
         return try await session.respond(to: prompt, options: options(.changeCheck)).content
     }
 

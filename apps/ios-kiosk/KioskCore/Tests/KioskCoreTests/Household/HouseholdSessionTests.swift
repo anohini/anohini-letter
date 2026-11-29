@@ -161,4 +161,15 @@ struct HouseholdSessionTests {
         #expect(harness.repository.deletedCodes == ["000001"])
         #expect(harness.time.pendingDelays.isEmpty)
     }
+
+    @Test("household ids: the current one at once, then each change, never a repeat")
+    func householdIds() async {
+        let harness = SessionHarness(store: FakeStore(stored: StoredHousehold(kioskUid: "kiosk-uid", householdId: "household-9")))
+        var early = harness.session.householdIds().makeAsyncIterator()
+        harness.start()
+        #expect(await early.next() == "household-9")
+        var late = harness.session.householdIds().makeAsyncIterator()
+        #expect(await late.next() == "household-9")
+        await harness.stop()
+    }
 }

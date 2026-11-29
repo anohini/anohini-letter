@@ -49,10 +49,20 @@ xcodebuild build -project LetterHome.xcodeproj -scheme LetterHome -configuration
 xcrun devicectl list devices
 xcrun devicectl device install app --device <UDID> DerivedData/Build/Products/Debug-iphoneos/LetterHome.app
 xcrun devicectl device process launch --device <UDID> --console --terminate-existing \
-  com.anohini.letter.kiosk [-captionOnLaunch]
+  com.anohini.letter.kiosk -- -captionOnLaunch
 ```
 
-`-captionOnLaunch` (Debug only) captions one frame as soon as the camera runs.
+`devicectl` needs `--` before the app's own arguments. Debug-only launch arguments:
+
+| Argument | Effect |
+| --- | --- |
+| `-captionOnLaunch` | Captions one frame as soon as the camera runs |
+| `-sceneCheck` | Uses the Vision change check even where Apple's on-device model is available |
+| `-probeOnDevice` | Logs one text-only and one image prompt to Apple's on-device model |
+| `-probeScene` | Logs Vision feature print distances for the frame and altered copies |
+
+The room-light calibration line is logged every 30 s (category `roomlight`), and every
+Vision change check logs its distance, people count and postures (category `caption`).
 
 ## App Check
 

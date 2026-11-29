@@ -22,6 +22,7 @@ __pycache__/
 # iOS kiosk (apps/ios-kiosk)
 apps/ios-kiosk/DerivedData/
 apps/ios-kiosk/Local.xcconfig
+apps/ios-kiosk/LetterHome/Resources/Android/
 apps/ios-kiosk/KioskCore/.build/
 apps/ios-kiosk/KioskCore/.swiftpm/
 xcuserdata/

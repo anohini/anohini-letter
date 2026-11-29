@@ -6,6 +6,8 @@ public enum FirestorePaths {
     public static let members = "members"
     public static let captions = "captions"
     public static let pairingCodes = "pairingCodes"
+    public static let notices = "notices"
+    public static let photos = "photos"
 
     public static let kioskUid = "kioskUid"
     public static let createdAt = "createdAt"

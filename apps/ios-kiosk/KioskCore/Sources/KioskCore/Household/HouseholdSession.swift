@@ -25,7 +25,16 @@ struct ExtraPairingRequest: Equatable {
 @MainActor
 @Observable
 public final class HouseholdSession {
-    public internal(set) var state = HouseholdState()
+    public internal(set) var state = HouseholdState() {
+        didSet {
+            guard let id = state.householdId, id != oldValue.householdId else { return }
+            householdIdListeners.values.forEach { $0.yield(id) }
+        }
+    }
+
+    /// Listeners of `householdIds()`.
+    @ObservationIgnored private var householdIdListeners: [Int: AsyncStream<String>.Continuation] = [:]
+    @ObservationIgnored private var nextListenerId = 0
 
     let auth: any KioskAuth
     let repository: any HouseholdRepository
@@ -66,6 +75,20 @@ public final class HouseholdSession {
         self.newCode = newCode
         self.retryDelaysMillis = retryDelaysMillis
         self.onFailure = onFailure
+    }
+
+    /// The household id once known (at once if it already is), then every change: for work
+    /// that runs per household (the photo listener, the late wake-up notice).
+    public func householdIds() -> AsyncStream<String> {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .bufferingNewest(1))
+        nextListenerId += 1
+        let id = nextListenerId
+        householdIdListeners[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { @MainActor in self?.householdIdListeners.removeValue(forKey: id) }
+        }
+        if let current = state.householdId { continuation.yield(current) }
+        return stream
     }
 
     /// Ignored until the household is ready (there is nothing to pair with yet).

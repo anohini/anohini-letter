@@ -1,13 +1,17 @@
+import Foundation
 import os
 
-/// App logging. Messages go to the unified log; Debug builds also mirror them to stdout,
-/// so `xcrun devicectl device process launch --console` shows them.
+/// App logging. Messages go to the unified log. Debug builds also mirror them to stdout so a
+/// plain console capture shows them, except when the unified log is already echoed to the
+/// console (`OS_ACTIVITY_DT_MODE`, set by Xcode and `devicectl --console`): then every line
+/// would appear twice.
 struct KioskLog: Sendable {
     static let app = KioskLog(category: "app")
     static let appCheck = KioskLog(category: "appcheck")
     static let household = KioskLog(category: "household")
     static let caption = KioskLog(category: "caption")
     static let camera = KioskLog(category: "camera")
+    static let roomLight = KioskLog(category: "roomlight")
 
     private static let subsystem = "com.anohini.letter.kiosk"
 
@@ -36,7 +40,10 @@ struct KioskLog: Sendable {
 
     private func mirror(_ level: String, _ message: String) {
         #if DEBUG
+            guard !Self.unifiedLogOnConsole else { return }
             print("[LetterHome][\(category)][\(level)] \(message)")
         #endif
     }
+
+    private static let unifiedLogOnConsole = ProcessInfo.processInfo.environment["OS_ACTIVITY_DT_MODE"] != nil
 }

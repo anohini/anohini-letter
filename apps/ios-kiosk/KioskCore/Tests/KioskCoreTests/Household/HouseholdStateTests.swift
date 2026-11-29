@@ -102,3 +102,47 @@ struct UserDefaultsHouseholdIdStoreTests {
         }
     }
 }
+
+final class DictionaryStorage: StringStorage {
+    private(set) var values: [String: String] = [:]
+    var refuses = false
+
+    func string(forKey key: String) -> String? { values[key] }
+
+    @discardableResult
+    func set(_ value: String, forKey key: String) -> Bool {
+        guard !refuses else { return false }
+        values[key] = value
+        return true
+    }
+}
+
+@MainActor
+@Suite("KeyValueHouseholdIdStore")
+struct KeyValueHouseholdIdStoreTests {
+    private let household = StoredHousehold(kioskUid: "uid-1", householdId: "h1")
+
+    @Test("a saved household is loaded back from the storage")
+    func roundTrip() {
+        let storage = DictionaryStorage()
+        KeyValueHouseholdIdStore(storage: storage).save(household)
+        #expect(KeyValueHouseholdIdStore(storage: storage).load() == household)
+    }
+
+    @Test("a phase 1 record in the legacy store is moved over once")
+    func migration() {
+        let storage = DictionaryStorage()
+        let legacy = FakeStore(stored: household)
+        #expect(KeyValueHouseholdIdStore(storage: storage, legacy: legacy).load() == household)
+        #expect(storage.values[KeyValueHouseholdIdStore.householdIdKey] == "h1")
+        #expect(KeyValueHouseholdIdStore(storage: storage).load() == household)
+    }
+
+    @Test("nothing anywhere, or half a record, is nothing")
+    func empty() {
+        let storage = DictionaryStorage()
+        #expect(KeyValueHouseholdIdStore(storage: storage, legacy: FakeStore()).load() == nil)
+        storage.set("uid-1", forKey: KeyValueHouseholdIdStore.kioskUidKey)
+        #expect(KeyValueHouseholdIdStore(storage: storage).load() == nil)
+    }
+}

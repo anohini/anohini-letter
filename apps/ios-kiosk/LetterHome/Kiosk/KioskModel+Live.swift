@@ -1,4 +1,6 @@
+import CoreGraphics
 import Darwin
+import Foundation
 import KioskCore
 
 extension KioskModel {
@@ -8,36 +10,70 @@ extension KioskModel {
         let household = HouseholdSession(
             auth: auth,
             repository: FirestoreHouseholdRepository(),
-            store: UserDefaultsHouseholdIdStore(),
+            store: KeyValueHouseholdIdStore(storage: KeychainStorage.household, legacy: UserDefaultsHouseholdIdStore()),
             onFailure: { message, error in
                 KioskLog.household.warning("\(message): \(describeError(error))")
             }
         )
-        // One cooldown for captions and the change check, so both follow the same route.
+        let sendPolicy = makeSendPolicy()
         let cooldown = TierCooldown(clock: monotonicMillis)
+        let motion = MotionActivity()
+        let sceneGate = VisionSceneGate()
+        return KioskModel(dependencies: KioskDependencies(
+            household: household,
+            notes: makeNotePipeline(cooldown: cooldown, sendPolicy: sendPolicy, sceneGate: sceneGate),
+            gate: CaptureGate(throttle: InferenceThrottle(intervalMillis: captionInterval, clock: monotonicMillis), policy: sendPolicy),
+            uploader: FirestoreCaptionUploader(),
+            feed: makeFrameFeed(),
+            tierCooldown: cooldown,
+            motion: motion,
+            photoSource: FirestorePhotoSource(),
+            lateWakeUp: LateWakeUpMonitor(
+                rule: LateWakeUpRule(),
+                motion: { motion.snapshot() },
+                writer: FirestoreNoticeWriter(),
+                onFailure: { KioskLog.household.warning("Late wake-up notice failed: \(describeError($0))") }
+            ),
+            sceneGate: sceneGate,
+            clock: monotonicMillis,
+            currentUid: { auth.currentUid }
+        ))
+    }
+
+    /// Captions and the text check share one tier cooldown, so both follow the same route.
+    /// Without Apple's on-device model the change check is Vision's, before captioning.
+    private static func makeNotePipeline(cooldown: TierCooldown, sendPolicy: SendPolicy, sceneGate: VisionSceneGate) -> NotePipeline<CGImage> {
         let runner = TieredGeneration(cooldown: cooldown) { tier, error in
             KioskLog.caption.warning("Tier \(tier) failed; falling through: \(describeError(error))")
         }
-        let changeCheck = CaptionChangeCheck(model: FirebaseTextModel(runner: runner)) { error in
+        let engine = FirebaseCaptionEngine(runner: runner)
+        let textCheck = CaptionChangeCheck(model: FirebaseTextModel(runner: runner)) { error in
             KioskLog.caption.warning("Change check failed; sending anyway: \(describeError(error))")
         }
-        return KioskModel(
-            household: household,
-            engine: FirebaseCaptionEngine(runner: runner),
-            changeCheck: changeCheck,
-            sendPolicy: makeSendPolicy(),
-            uploader: FirestoreCaptionUploader(),
-            camera: makeFrameSource(),
-            tierCooldown: cooldown,
-            currentUid: { auth.currentUid }
+        let forceScene = debugArgument("-sceneCheck")
+        return NotePipeline(
+            caption: { try await engine.caption(frame: $0) },
+            textCheck: textCheck,
+            sceneGate: sceneGate,
+            mode: { forceScene || !OnDeviceProbe.current().isModelAvailable ? .scene : .text },
+            sendPolicy: sendPolicy,
+            newId: { UUID().uuidString.lowercased() }
         )
     }
 
-    private static func makeFrameSource() -> any FrameSource {
+    private static func makeFrameFeed() -> any FrameFeed {
         #if DEBUG && targetEnvironment(simulator)
             SampleFrameSource()
         #else
             FrontCamera()
+        #endif
+    }
+
+    private static var captionInterval: Int64 {
+        #if DEBUG
+            debugCaptionIntervalMillis
+        #else
+            defaultCaptionIntervalMillis
         #endif
     }
 
