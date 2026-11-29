@@ -1,58 +1,399 @@
 # Anohini Letter
 
-**Home care in words, not video.**
+**Words, not video.** Home monitoring that sends families sentences instead of camera feeds.
 
-Anohini Letter is a home monitoring system that sends families *sentences*, not camera feeds.
-A docked home terminal watches for motion, describes the scene with on-device AI,
-and discards the image. The family reads the day at home as a timeline of captions -
-letters from home. In return, the family app selects photos on-device and sends them
-to the home terminal's photo frame - letters back.
+An older parent who lives alone will not accept a camera that watches her. Anohini Letter
+puts **Ano**, an AI that lives in a small home terminal, between her and her family. The
+camera is Ano's eyes. When something moves, Ano writes one gentle sentence about what seems
+to be happening and the image is discarded. At night Ano writes a short letter about the day
+on the device. When the room wakes up in the morning, the family receives that letter, with
+one small thing worth talking about. The family reads it, calls, and sends photos back. Ano
+hangs those photos on the wall of her room on the home screen.
 
-Built for Google #BuildHybridAI 2026 with Firebase AI Logic hybrid inference.
+- Demo video: [VIDEO URL]
+- Devpost: [DEVPOST URL]
 
-## Apps
+Built for Google #BuildHybridAI 2026 with **Firebase AI Logic hybrid inference**, on Android and iOS.
 
-| App | Role |
+## What it does
+
+Four apps share one Firebase project, one Firestore schema and one set of security rules, so
+either family app pairs with either kiosk.
+
+| App | Platform | Path | Role |
+| --- | --- | --- | --- |
+| LetterHome (kiosk) | Android | [`apps/kiosk`](apps/kiosk) | The home terminal: Ano's room (a video), the camera pipeline, on-device captions, the daily letter, face naming |
+| LetterHome for iOS (kiosk) | iOS | [`apps/ios-kiosk`](apps/ios-kiosk) | The same terminal on iPhone: Apple's on-device model through Foundation Models, with Gemini in the cloud |
+| Letter (family) | Android | [`apps/family`](apps/family) | Several homes at a glance, Ano's letters and pictures, Call, sending photos, the weekly digest |
+| Letter for iOS (family) | iOS | [`apps/ios-family`](apps/ios-family) | The same family app on iPhone |
+
+There is also [`apps/verify`](apps/verify), a minimal Android app that proved on-device
+captioning on the Pixel 10 Pro, offline too ([`docs/verification.md`](docs/verification.md)).
+It is not part of the product.
+
+### A day with Ano
+
+1. **Day.** Motion detection on the camera's brightness (no AI) wakes the pipeline. At most
+   once every 5 minutes a frame is captioned, for example "Someone seems to be watering the
+   plants by the window." Then the frame is dropped. Every caption is kept as a note on the
+   kiosk. A caption is sent to the family only when it says something new: an AI NEW/SAME
+   check against the last caption sent, at least 10 minutes after it, plus an hourly
+   heartbeat.
+2. **Night.** Night in Ano's room follows the room's light, not the clock. Once the room has
+   been dark for 10 minutes after 19:00 (or at 23:30 if it never goes dark), Ano writes one
+   letter of 3 to 5 sentences from the day's notes, on the device. The notes are then
+   deleted. The same model also describes one calm moment of the letter as a small JSON
+   scene for Ano's illustration.
+3. **Morning.** When the room turns light again (from 04:00 the next day), the kiosk sends
+   the letter along with the time she got up. If the room is still dark at 09:00, the letter
+   goes out anyway. If no movement has been seen since 04:00 by 09:00, the kiosk also writes
+   a **late wake-up notice**. That notice is a fixed rule, not an AI judgment
+   ([`LateWakeUpRule.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/notice/LateWakeUpRule.kt)).
+4. **Family.** Each home gets a felt card. It shows today's letter with its route badge,
+   **Ano's picture-diary illustration** of the letter (drawn in the cloud from words and the
+   person's consented character, never from the camera), the wake-up time, and "Call Mom".
+   Opening a card shows the day's notable moments, the photo on her frame now, and the
+   weekly digest. A notice appears as a red strip with a call button.
+5. **Back home.** The family sends a photo with up to 80 characters of words. Ano carries it
+   in and hangs it on the wall frame in her room, with the words on a felt card. Every 5 to
+   10 minutes she swaps it for the next photo.
+
+On the kiosk, Ano's state is shown by her motion, not by text. She writes while a note is
+being written, posts the morning letter into her mailbox, and Nihi the postal cat comes to
+collect it. The kiosk never shows Ano's notes about the person. It shows only words meant
+for her: family words, a greeting, and "Ano told your family."
+
+**Registered faces (Android kiosk, optional).** With the person's OK, up to 4 household
+members can be registered on the kiosk ("People" in the menu). Each one is a name plus one
+camera shot, cropped to a 256 px face by ML Kit face detection on the device. The on-device
+model then names them in captions ("Mom seems to be ..."). The face crops never leave the
+kiosk. Face naming is off on iOS.
+
+## Hybrid inference with Firebase AI Logic
+
+The routing rule is simple. Anything that sees a camera image runs on the home terminal
+whenever the terminal can do it. The cloud handles only two kinds of work: what on-device
+models cannot do (drawing pictures, reading a week of long context), and the captions of
+terminals that have no on-device model. Every result records which side produced it, and
+the family sees that route.
+
+### Every AI call
+
+| # | Call | Runs on | Model and route | Fallback | What leaves the device | Code |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Caption a camera frame (Android kiosk) | Kiosk | Gemini Nano through Firebase AI Logic's on-device API: `OnDeviceConfig(mode = ONLY_ON_DEVICE, modelOption = PREVIEW)`, then the same with `STABLE` | Cloud `gemini-2.5-flash` (`ONLY_IN_CLOUD`). A failing on-device tier is skipped for 30 minutes | On device: only the one-sentence caption (text, to Firestore). Cloud fallback: the downscaled frame and the prompt, for that one call | [`HybridModel.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/HybridModel.kt), [`FirebaseCaptionEngine.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FirebaseCaptionEngine.kt) |
+| 2 | Match registered faces (Android kiosk) | Kiosk only | The same on-device model gets a collage: the frame on top, a strip of labelled face tiles below. It is asked only which of these people are in the top photo. The caption is then written from the plain frame, with the matched names given as text | None. If matching fails, the caption has no names | Nothing. The cloud tier always gets the plain frame and the standard prompt, never faces or names | [`FaceCollage.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FaceCollage.kt), [`FaceMatch.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FaceMatch.kt) |
+| 3 | NEW/SAME change check (Android kiosk) | Kiosk | Same tiers as captions, text only: the last caption sent vs the new one | Cloud tier. If the check fails, the caption is sent anyway (fail-open) | Cloud tier only: the two caption texts, with every registered name replaced by "someone". Two captions that differ only in which registered person they name count as NEW without asking any model | [`FirebaseTextModel.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FirebaseTextModel.kt), [`ChangeCheck.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/pipeline/ChangeCheck.kt) |
+| 4 | Daily letter (both kiosks) | Kiosk | Android: same tiers. iOS: Apple's on-device model where available. Text only, the day's notes in | Cloud `gemini-2.5-flash` | Only the finished letter, never the notes. Cloud fallback: the notes, with every registered name replaced by "someone" | [`FirebaseLetterAuthor.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/FirebaseLetterAuthor.kt), [`ModelAuthors.swift`](apps/ios-kiosk/KioskCore/Sources/KioskCore/Letter/ModelAuthors.swift) |
+| 5 | Scene for Ano's picture (both kiosks) | Kiosk | Same route as the letter. The finished letter goes in. Out comes strict JSON: `place`, `activity`, `objects` (0-3), `timeOfDay`. Plain code then checks it against the letter and the privacy rules | Cloud `gemini-2.5-flash`. An invalid answer means no scene, never a retry in the cloud | The scene (four short fields) goes with the letter | [`FirebaseSceneAuthor.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/FirebaseSceneAuthor.kt), [`SceneText.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/SceneText.kt) |
+| 6 | The person's character (family apps) | Cloud | `gemini-2.5-flash-image` through Firebase AI Logic (`ONLY_IN_CLOUD` on Android), image in, image out | None (on-device models produce text only) | Done once, after the family ticks a consent line: one photo the family picks, resized, without EXIF. The photo is not stored. Only the drawing the family confirms is stored | [`CharacterFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/CharacterFlow.kt), [`GeminiPicturePainter.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/GeminiPicturePainter.kt), [`GeminiPicturePainter.swift`](apps/ios-family/LetterFamily/Pictures/GeminiPicturePainter.swift) |
+| 7 | Ano's daily picture (family apps) | Cloud | `gemini-2.5-flash-image`: a fixed style template, the checked scene, and the character drawing | None. That day has no picture | The template, the scene fields and the character. No letter text, no notes, no camera image | [`DailyPictureFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/DailyPictureFlow.kt), [`PicturePrompt.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/PicturePrompt.kt) |
+| 8 | Weekly digest (family apps) | Cloud | `gemini-2.5-flash` (`ONLY_IN_CLOUD` on Android), on request. A week of notes is long context | None | The week's captions that were already sent to the family (text) | [`GeminiDigestWriter.kt`](apps/family/src/main/java/com/anohini/letter/family/digest/GeminiDigestWriter.kt), [`GeminiDigestWriter.swift`](apps/ios-family/LetterFamily/Digest/GeminiDigestWriter.swift) |
+| 9 | Caption a camera frame (iOS kiosk) | Kiosk | On iOS 27+, when Apple Intelligence is available and the model accepts images: Apple's on-device model through the Foundation Models framework (`LanguageModelSession`, frame as an image attachment) | Gemini `gemini-2.5-flash` through Firebase AI Logic's `GeminiLanguageModel`, behind the same Foundation Models session API. On iOS 18-26: Firebase AI Logic `GenerativeModel`. A failing on-device model is skipped for 30 minutes | As on Android | [`CaptionRoute.swift`](apps/ios-kiosk/KioskCore/Sources/KioskCore/Caption/CaptionRoute.swift), [`FoundationModelsCalls.swift`](apps/ios-kiosk/LetterHome/Caption/FoundationModelsCalls.swift), [`GeminiDirectCalls.swift`](apps/ios-kiosk/LetterHome/Caption/GeminiDirectCalls.swift) |
+| 10 | Change check (iOS kiosk) | Kiosk | With Apple's on-device model: the text NEW/SAME check (on-device first, then Gemini). Without it: Apple Vision on the phone, before any caption. Vision compares this frame with the frame of the last sent caption: feature-print distance, people count and posture | Cloud tier for the text check only. Vision never needs one | With Vision, a frame goes to the cloud only when the scene has changed. Only the last feature print and counts are kept, in memory | [`VisionSceneGate.swift`](apps/ios-kiosk/LetterHome/Caption/VisionSceneGate.swift), [`FirebaseTextModel.swift`](apps/ios-kiosk/LetterHome/Caption/FirebaseTextModel.swift) |
+| 11 | Verification (`apps/verify`) | Android | `PREVIEW` or `STABLE` with `ONLY_ON_DEVICE`. Shows `inferenceSource` and latency | None | Nothing | [`MainActivity.kt`](apps/verify/src/main/java/com/anohini/letter/verify/MainActivity.kt) |
+
+How the Android tiers work: [`HybridModels`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/HybridModel.kt)
+builds three Firebase AI Logic `GenerativeModel`s: on-device PREVIEW, on-device STABLE, and
+cloud. It tries them in order and the first success wins. The tiers are explicit instead of
+one `PREFER_ON_DEVICE` model because the PREVIEW model sometimes failed on the Pixel while
+STABLE still worked, so STABLE gets a turn before the cloud
+([`docs/decisions.md`](docs/decisions.md)).
+
+All kiosk calls share one 30-minute cooldown
+([`TierCooldown.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/pipeline/TierCooldown.kt)),
+so captions, the change check and the letter always take the same route. Gemini Nano runs
+only while the app is in front. A failure caused by the app being in the background does not
+count toward the cooldown, and the cooldown is cleared when the kiosk comes back to the
+front. A `privacyFirst` flag in `CaptionEngineConfig` removes the cloud tier completely; it
+is off in this build. On-device APIs are an experimental public preview
+(`@OptIn(PublicPreviewAPI::class)`). The pinned versions are `firebase-ai` 18.2.0,
+`firebase-ai-ondevice` 16.0.0-beta08 and firebase-ios-sdk 13.2.0 (`FirebaseAILogic`).
+
+### The route badge
+
+Every caption and letter is stored with `source` = `ON_DEVICE` or `IN_CLOUD`:
+
+- **Android:** the value comes from the Firebase AI Logic response's `inferenceSource`.
+  Anything that is not a confirmed on-device result is shown as cloud
+  ([`CaptionSourceMapping.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/CaptionSourceMapping.kt)).
+- **iOS:** the value comes from the model that answered.
+
+The family apps show the route on every letter and note as an embroidered patch: gold
+**ON DEVICE** or silver **ON CLOUD**. Each home card is stitched in the letter's colour. Ano's
+pictures and the digest always carry the silver patch. The kiosk shows the route of Ano's
+last note under the clock, so the person at home can see it too.
+
+### App Check
+
+App Check is required for Firebase AI Logic and is installed before any Firebase call in all
+four apps:
+
+- **Debug builds:** the debug provider. Each install's token must be registered in the
+  console.
+- **Release builds, Android:** Play Integrity
+  ([kiosk](apps/kiosk/src/release/java/com/anohini/letter/kiosk/AppCheckSetup.kt),
+  [family](apps/family/src/release/java/com/anohini/letter/family/AppCheckSetup.kt)).
+- **Release builds, iOS:** App Attest, with DeviceCheck where App Attest is unsupported
+  ([`FirebaseSetup.swift`](apps/ios-kiosk/LetterHome/Firebase/FirebaseSetup.swift)).
+
+### Images
+
+- Camera frames exist only in memory for one call. They are never written to disk, never
+  stored in Firebase, and never shown to the family.
+- On the on-device route, a frame never leaves the terminal.
+- On the cloud route (terminals without on-device AI), the downscaled frame goes to Gemini
+  for that single caption and is then dropped.
+
+### Why this split
+
+- **Privacy:** the image is the sensitive part, so it stays in the room whenever the
+  hardware allows. The on-device route was verified on a Pixel 10 Pro in airplane mode
+  ([`docs/verification.md`](docs/verification.md)).
+- **Offline and cost:** captioning every few minutes, all day, needs no network and no
+  per-call cloud cost on capable hardware.
+- **Reach:** a terminal without on-device AI still works through the cloud, and the badge
+  says so.
+- **Cloud where it is needed:** on-device models produce text only, which rules out
+  pictures. They are also limited to about 4,000 tokens per request, which rules out a
+  week of notes.
+- **Form factor:** Gemini Nano runs only for the foreground app. A docked terminal that is
+  always in front fits that constraint.
+
+## Privacy design
+
+From the promises in [`docs/experience.md`](docs/experience.md), as built:
+
+- **No image is kept and the route is always shown.** Gold means on the device, silver means
+  the cloud.
+- **Notes stay on the terminal.** All of the day's notes live only on the kiosk, excluded
+  from backups. Only notable moments and the finished letter are uploaded, and the notes are
+  deleted once the letter is written.
+- **Private scenes are left out.** Captions describe only what seems to be happening and
+  where. They never mention clothing, appearance, bathing, dressing, the toilet, the bedroom
+  or the camera. A filter
+  ([`CaptionPrivacy.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/CaptionPrivacy.kt))
+  drops any caption that still names one, and no other tier is asked about that frame.
+- **No worrying words.** Ano never makes medical, safety, mood or facial-expression
+  judgments. She describes softly ("seems to").
+- **Faces stay home.** Registered faces stay on the kiosk, are used only by the on-device
+  model, and are never sent to the cloud or the family.
+- **Pictures come from words.** Ano's pictures are drawn from words. The likeness comes from
+  a character made once with consent, never from the camera.
+- **Households are closed.** Anonymous Auth plus a 6-digit pairing code (valid 10 minutes).
+  Firestore rules let only household members read, and only the household's kiosk write
+  captions and letters ([`firebase/firestore.rules`](firebase/firestore.rules), tested in
+  [`firebase/test`](firebase/test)).
+- **Family data stays on the phone.** Family photos are resized to 1280 px and re-encoded as
+  JPEG without EXIF before upload. Home names and phone numbers stay on the family phone,
+  never in Firestore.
+- **No obligations.** There are no read receipts and no reminders to send or call.
+
+## Repository layout
+
+| Path | What |
 | --- | --- |
-| `apps/kiosk` | Home terminal. Photo frame when idle (never a black screen), Lock Task kiosk form, motion-triggered captioning (on-device first, cloud fallback), captions to Firestore. |
-| `apps/family` | Family app. Caption timeline, anomaly notices, weekly digest, and on-device photo auto-selection (first scan: last month; then incremental) with upload to the home frame. |
+| [`apps/kiosk`](apps/kiosk) | Android home terminal (`com.anohini.letter.kiosk`, "LetterHome"): Kotlin, Jetpack Compose, CameraX, Media3 |
+| [`apps/family`](apps/family) | Android family app (`com.anohini.letter.family`, "Letter") |
+| [`apps/ios-kiosk`](apps/ios-kiosk) | iOS home terminal: SwiftUI app `LetterHome` + pure-logic package `KioskCore` ([README](apps/ios-kiosk/README.md)) |
+| [`apps/ios-family`](apps/ios-family) | iOS family app: SwiftUI app `LetterFamily` + pure-logic package `FamilyCore` ([README](apps/ios-family/README.md)) |
+| [`apps/verify`](apps/verify) | Minimal on-device verification app (`com.anohini.letter.verify`) |
+| [`shared/designsystem`](shared/designsystem) | Brand tokens, felt components and route patches for the Android apps (also the source of the iOS family app's felt assets) |
+| [`shared/core`](shared/core) | Domain models shared by the Android apps |
+| [`firebase`](firebase) | Firestore security rules and their emulator tests |
+| [`branding`](branding) | Anohini symbol and wordmark (from the team's `anohini-docs` repo) |
+| [`docs`](docs) | Product spec, experience design, decision log, hackathon facts, Firebase setup, design system, iOS port plan |
 
-## Shared modules
+## Build and run
 
-| Module | Contents |
+### Prerequisites
+
+- **Android:** Android Studio with its bundled JDK 21, and Android SDK 35. Gradle 8.11.1 is
+  committed as the wrapper.
+- **iOS:** Xcode 27.2 (Swift 6.4). The deployment target is iOS 18.0.
+- **Firebase project:**
+  - AI Logic enabled with the Gemini Developer API.
+  - Firestore.
+  - Authentication with the Anonymous provider.
+  - App Check.
+  - Image generation (`gemini-2.5-flash-image`) needs billing (Blaze).
+- **Firebase apps to register:**
+  - Android: `com.anohini.letter.kiosk`, `com.anohini.letter.family`, `com.anohini.letter.verify`.
+  - iOS: `com.anohini.letter.kiosk`, `com.anohini.letter.family`.
+- **Node.js and npm** for the Firestore rules (deploy and tests).
+
+Step by step: [`docs/firebase-setup.md`](docs/firebase-setup.md).
+
+### Local files (git-ignored, never committed)
+
+| File | Where |
 | --- | --- |
-| `shared/designsystem` | Anohini brand tokens (from anohini-docs BRAND.md) on Material 3, plus shared components: letter cards, caption rows, processing-source badges. Two type scales: family and kiosk (large). |
-| `shared/core` | Domain models: captions, anomaly notices, weekly digests, frame photos. |
+| `google-services.json` | One file from the console, copied into `apps/kiosk/`, `apps/family/` and `apps/verify/` |
+| `GoogleService-Info.plist` | `apps/ios-kiosk/` (kiosk app) and `apps/ios-family/` (family app) |
+| `Local.xcconfig` | `cp Local.xcconfig.example Local.xcconfig` in each iOS app folder, then set `DEVELOPMENT_TEAM`. Needed for device builds only |
+| `local.properties` | `sdk.dir=...`. Android Studio writes it |
 
-## Documentation
+### Deploy the Firestore rules
 
-- [Product specification](docs/product-spec.md)
-- [Hackathon facts and rules](docs/hackathon.md)
-- [Decision log](docs/decisions.md)
-- [Minimal verification (current gate)](docs/verification.md)
-- [Schedule](docs/schedule.md)
-- [Firebase setup](docs/firebase-setup.md)
-- [Design system](docs/design-system.md)
+```
+cd firebase
+npm install
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules --project <your-project-id>
+```
 
-Brand assets in `branding/` are copied from `anohini-docs/images/logo/assets/`
-(logo "The Space Between Sun and Moon").
+### Android
 
-## Hybrid inference design
+```
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+ANDROID_SERIAL=<kiosk device> ./gradlew :apps:kiosk:installDebug
+ANDROID_SERIAL=<family phone>  ./gradlew :apps:family:installDebug
+adb -s <kiosk device> shell am start -n com.anohini.letter.kiosk/.MainActivity
+```
 
-- Frame to caption: `PREFER_ON_DEVICE` by default. Capable devices caption locally;
-  budget devices fall back to the cloud automatically. A privacy-first mode uses
-  `ONLY_ON_DEVICE`. Either way the image is discarded after captioning.
-- The processing route (`inferenceSource`) is shown to the family on every caption.
-- Cloud handles what needs length and context: timeline reasoning, anomaly
-  detection, weekly digests, and Q&A over caption history.
-- Photo selection runs on the family phone: thousands of photos are filtered
-  on-device and only the selected few are uploaded.
+### iOS
 
-## Status
+The iOS apps reuse Android's media (Ano's clips, felt art, fonts). Copy it into the
+git-ignored resource folders first:
 
-Hackathon build in progress. Submission deadline: Dec 1, 2026, 07:00 JST.
-Demo device: Pixel 10 Pro.
+```
+apps/ios-kiosk/scripts/sync-android-assets.sh
+apps/ios-family/scripts/sync-android-assets.sh
+```
+
+Then build for a device. The iOS family app works the same way: `LetterFamily.xcodeproj`,
+scheme `LetterFamily`.
+
+```
+cd apps/ios-kiosk
+xcodebuild build -project LetterHome.xcodeproj -scheme LetterHome -configuration Debug \
+  -destination 'generic/platform=iOS' -derivedDataPath DerivedData -allowProvisioningUpdates
+xcrun devicectl device install app --device <UDID> DerivedData/Build/Products/Debug-iphoneos/LetterHome.app
+xcrun devicectl device process launch --device <UDID> --console --terminate-existing com.anohini.letter.kiosk
+```
+
+Simulator builds and debug launch arguments are in each app's README
+([kiosk](apps/ios-kiosk/README.md), [family](apps/ios-family/README.md)). In the simulator,
+the debug kiosk uses a bundled sample frame instead of the camera.
+
+### Register App Check debug tokens
+
+Debug builds fail cloud AI calls until their token is registered. Add each token in the
+console under App Check > Apps > Manage debug tokens, for that app:
+
+- **Android:** run the app once, then read the token with
+  `adb logcat -s DebugAppCheckProvider`. A reinstall or cleared app data creates a new
+  token.
+- **iOS:** the app logs `AppCheckDebugToken: <token>` once per launch. The token is kept in
+  the keychain.
+
+### Pair a family phone with a kiosk
+
+1. Start the kiosk and allow the camera. It signs in anonymously, creates a household, and
+   shows a 6-digit code under the clock ("Pair a family phone").
+2. In the family app, enter the code, choose who lives there (Mom, Dad, ...), optionally
+   add a phone number for Call, and tap "Pair with Mom's home". The app then offers to make
+   the picture character, which you can also do later.
+3. To pair more phones, use the kiosk menu (top right) > "Show pairing code". One family
+   phone can pair with several homes ("+").
+
+### Hardware notes
+
+- **On-device Gemini Nano** needs a supported Android device, used while the app is in
+  front. The Pixel 10 Pro was used. Emulators have no Gemini Nano.
+- **The iOS on-device route** needs iOS 27 with Apple Intelligence available, and a model
+  that accepts images.
+- **Everywhere else**, the cloud route is used automatically and the badge shows it. The
+  iOS kiosk was tested on an iPhone 12 Pro (iOS 18, no Apple Intelligence), where captions
+  take the cloud route and the change check runs on Apple Vision.
+
+## Testing
+
+```
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+./gradlew :apps:kiosk:testDebugUnitTest :apps:family:testDebugUnitTest :shared:designsystem:testDebugUnitTest
+(cd apps/ios-kiosk/KioskCore && swift test)
+(cd apps/ios-family/FamilyCore && swift test --disable-xctest)
+export PATH="$JAVA_HOME/bin:$PATH"   # the Firestore emulator needs Java 21
+(cd firebase && npm install && npm run test:rules)
+```
+
+The JVM and Swift tests cover the pure logic: prompts, caption cleanup and privacy filters,
+tiers and cooldown, the send policy, letter scheduling and scene checks, room light, Ano's
+clip graph, pairing. The rules tests run against the Firestore emulator under a `demo-`
+project ID, so they never touch a real project. On-device inference itself can only be
+checked on real hardware.
+
+## Trying it (for judges)
+
+Install the debug builds as above, with the kiosk on a supported phone on a stand and the
+family app on a second phone (an emulator works for the family app). Debug builds differ
+from release builds:
+
+- Android: no screen pinning.
+- Shorter intervals: captions every 1 minute instead of 5, sends at least 1 minute apart
+  instead of 10, a heartbeat every 5 minutes instead of 60, and a 1-minute dark settle
+  before the letter instead of 10.
+- No 19:00 or next-morning rule for the letter.
+- A tap on Ano's room captions immediately.
+
+The kiosk menu (top right) has a **Debug** page:
+
+| Entry | What it does |
+| --- | --- |
+| Caption now | Captions the current frame right away. The route patch under the clock shows where it was written. A note that passes the send policy reaches the family app with its badge |
+| Night now / Morning now | Switches Ano's room to night or morning, as if the lights went off or on. In debug builds the letter follows: about a minute after Night now Ano writes it, and Morning now sends it |
+| Write the letter now / Send the letter now | Writes the letter from today's notes so far, or sends the waiting letter as if it were morning |
+| Clock: 7:05 / Clock: now | Android only. Shows the room clock at 7:05, which is also the morning time reported with the letter, for filming a morning. Nothing else changes |
+| Hang or swap the photo now, Post a letter (no note sent), Nihi comes now | Ano's room motions on demand |
+| Import sample faces | Android only. Imports face photos pushed to the kiosk's external files `faces/` folder |
+
+A short path through the whole loop:
+
+1. Pair the phones.
+2. Tap "Caption now" a few times as people move.
+3. In the family app, make the character (open the home, then "...", then the character).
+4. On the kiosk, tap "Write the letter now", then "Send the letter now". The letter
+   arrives with its route badge. When the letter has a scene and a character exists, the
+   family phone draws Ano's picture in the cloud.
+5. Send a photo with a few words from the family app. Ano hangs it on her wall.
+
+## Built during the hackathon
+
+- **Code and docs.** Everything in this repository was built during the submission period
+  (Nov 11 - Nov 30, 2026 PT): all four apps, the verification app, the shared modules, the
+  Firestore rules and tests, and the documentation. The first commit is dated 2026-11-16
+  (JST).
+- **Pre-existing brand.** The Anohini brand predates the period: the name, palette, logo
+  "The Space Between Sun and Moon" and the symbol and wordmark in `branding/`. It comes from
+  the team's separate `anohini-docs` repository. Anohini Letter builds on the earlier
+  Anohini series concepts, which were documents, not code.
+- **Ano's art and clips.** Ano and Nihi, the room keyframes and the app icon art were made
+  during the period (kept in `anohini-docs`) with AI image-generation models. Ano's room
+  video clips were generated from those keyframes with Kling, then imported with
+  [`apps/kiosk/scripts/import-ano-clips.sh`](apps/kiosk/scripts/import-ano-clips.sh).
+- **AI coding assistants.** AI coding assistants (Claude Code, Codex) were used to write
+  the code, under the owner's direction. Product decisions are recorded in
+  [`docs/decisions.md`](docs/decisions.md).
 
 ## License
 
-Apache License 2.0 (open-source license required for the hackathon submission).
+Copyright 2026 Anohini. Licensed under the [Apache License, Version 2.0](LICENSE).
+
+Third-party: the Zen Maru Gothic font (SIL Open Font License 1.1) is bundled in
+`shared/designsystem` and `apps/kiosk`. Its licence is in
+[`shared/designsystem/src/main/assets/licenses`](shared/designsystem/src/main/assets/licenses/zen-maru-gothic-OFL.txt)
+and [`apps/kiosk/src/main/assets/licenses`](apps/kiosk/src/main/assets/licenses/zen-maru-gothic-OFL.txt).
+The iOS apps bundle the same font through their sync scripts. SDKs such as Firebase, ML Kit
+and AndroidX are fetched by Gradle and Swift Package Manager under their own licences.
+
+## Further reading
+
+- [Product specification](docs/product-spec.md)
+- [Experience design: Ano, the people, the promises](docs/experience.md)
+- [Decision log](docs/decisions.md)
+- [Hackathon facts and rules](docs/hackathon.md)
+- [On-device verification](docs/verification.md)
+- [Firebase setup](docs/firebase-setup.md)
+- [Design system](docs/design-system.md)
+- [iOS kiosk port plan](docs/ios-port-plan.md)
