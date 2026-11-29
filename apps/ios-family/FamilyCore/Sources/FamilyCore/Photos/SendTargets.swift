@@ -16,6 +16,13 @@ public struct SendTargets: Equatable, Sendable {
         SendTargets(homes: list.homes, chosen: list.count == 1 ? Set(list.homes.map(\.householdId)) : [])
     }
 
+    /// The Send screen opened from a home's photos: that home chosen (if it is still on the
+    /// phone), else as `start(_:)`.
+    public static func start(_ list: HomeList, choosing householdId: String?) -> SendTargets {
+        guard let householdId, list.contains(householdId) else { return start(list) }
+        return SendTargets(homes: list.homes, chosen: [householdId])
+    }
+
     /// A tile tapped: chosen or no longer chosen.
     public func toggling(_ householdId: String) -> SendTargets {
         guard homes.contains(where: { $0.householdId == householdId }) else { return self }

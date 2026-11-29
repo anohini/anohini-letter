@@ -17,6 +17,7 @@ struct FamilyServices: Sendable {
     var startup: StartupFlow { StartupFlow(auth: auth, repository: pairing, store: store) }
     var pairingFlow: PairingFlow { PairingFlow(auth: auth, repository: pairing) }
     var photoSender: PhotoSender { PhotoSender(repository: photos) }
+    var photoRemover: PhotoRemover { PhotoRemover(repository: photos) }
 
     static func live() -> FamilyServices {
         let auth = FirebaseFamilyAuth()

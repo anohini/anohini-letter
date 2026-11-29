@@ -24,8 +24,9 @@ struct PhotoViewerScreen: View {
 
 let removeFromFrameLabel = "Take it off the frame"
 
-/// The photo on a home's frame, large (from its detail), with a way to take it off the
-/// frame again (asks first; the photo is deleted from the home's photos).
+/// A photo sent to a home, large (from its detail or its photos): its words, who sent it and
+/// when, and a way to take it off the frame again (asks first; the photo is deleted from the
+/// home's photos).
 struct FramePhotoViewer: View {
     let model: FamilyModel
     let home: Home
@@ -40,6 +41,7 @@ struct FramePhotoViewer: View {
             PhotoViewerScreen(photo: photo, onClose: onClose)
                 .accessibilityHidden(asking)
             VStack(spacing: 10) {
+                PhotoCaption(photo: photo)
                 if let message {
                     Text(message).letterFont(FeltType.tag).foregroundStyle(Palette.ink)
                 }
@@ -70,6 +72,37 @@ struct FramePhotoViewer: View {
             } else {
                 message = result
             }
+        }
+    }
+}
+
+/// Under a photo shown large: its words in quotes and "Haruto · Nov 27", on raised paper;
+/// nothing when the photo has neither.
+private struct PhotoCaption: View {
+    let photo: SentPhoto
+
+    var body: some View {
+        let byline = photoByline(photo, nowMillis: currentTimeMillis(), timeZone: .current)
+        if photo.note != nil || byline != nil {
+            VStack(spacing: 4) {
+                if let note = photo.note {
+                    Text("\u{201C}\(note)\u{201D}")
+                        .letterFont(FeltType.frameWords)
+                        .foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let byline {
+                    Text(byline)
+                        .letterFont(FeltType.quiet)
+                        .foregroundStyle(Palette.inkQuiet)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.paperRaised.opacity(0.92)))
+            .padding(.horizontal, 24)
+            .accessibilityElement(children: .combine)
         }
     }
 }

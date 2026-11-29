@@ -11,11 +11,11 @@
     /// - `-demoWaiting`: early: Mom not up yet, Dad up with his picture.
     /// - `-demoPairing`: the first run's pairing screen, filled in as in the mockup.
     /// - `-demoScreen <name>` opens a screen over them: `detail` (the first home's day),
-    ///   `sheet` (its settings), `call` (Call without a number: the second home's settings at
+    ///   `photos` (every photo sent to the first home), `sheet` (its settings), `call` (Call without a number: the second home's settings at
     ///   the number field), `send` (a photo and words ready for every home), `character`
     ///   (a home just paired, consent ticked), `add` (pairing another home).
     /// Nothing is written anywhere: "Send" only pretends, pairing does nothing, numbers stay
-    /// in memory.
+    /// in memory, photos taken off disappear from memory only.
     enum DemoHomes: String, CaseIterable {
         case two = "-demoHomes"
         case one = "-demoOneHome"
@@ -121,6 +121,7 @@
             let first = homes.first?.householdId
             switch screen {
             case "detail": return Screens().openingDetail(first)
+            case "photos": return Screens().openingDetail(first).openingPhotos(first)
             case "sheet": return Screens().openingDetail(first).openingSettings(first.map { SettingsRequest(householdId: $0) })
             case "call": return Screens().openingSettings(homes.dropFirst().first.map { SettingsRequest(householdId: $0.householdId, focusPhone: true) })
             case "send": return Screens().sending(true)
@@ -171,15 +172,11 @@
                 CaptionEntry(id: "m4", capturedAtMillis: at(today, 8, 31), text: "Sitting at the table with a cup", source: .onDevice),
                 CaptionEntry(id: "m5", capturedAtMillis: at(today, 9, 12), text: "Watering the plants on the veranda", source: .onDevice)
             ]
-            let photo = SentPhoto(
-                id: "demo-photo", addedAtMillis: at(yesterday, 18, 0),
-                jpeg: sketchJPEG(DemoSketches.harutoPhoto, pixelWidth: 640), note: "We won on Sunday!", from: "Haruto"
-            )
             return HomeFeedState()
                 .withLetters(letters)
                 .withCaptions(captions.filter { $0.capturedAtMillis <= now })
                 .withNotices([])
-                .withPhotos([photo])
+                .withPhotos(DemoPhotos.mom(today: today, zone: zone))
         }
 
         private func dadState() -> HomeFeedState {
@@ -187,6 +184,7 @@
             return HomeFeedState()
                 .withLetters([dadLetter(sentAt: upAt + 60_000, upAt: upAt)])
                 .withCaptions([])
+                .withPhotos(DemoPhotos.dad(today: today, zone: zone))
         }
 
         /// Early: yesterday's letter came yesterday; today's comes when she is up.
@@ -199,6 +197,7 @@
                     source: .onDevice, sentAtMillis: at(yesterday, 6, 26), upAtMillis: at(yesterday, 6, 25)
                 )])
                 .withCaptions([])
+                .withPhotos([])
         }
 
         /// The kiosk sent his letter at its deadline without a morning seen, with a notice.
@@ -207,6 +206,7 @@
                 .withLetters([dadLetter(sentAt: at(today, 9, 0), upAt: nil)])
                 .withCaptions([])
                 .withNotices([AnomalyNotice(id: "late", detectedAtMillis: at(today, 9, 0), kind: .lateWakeUp, message: "No movement yet this morning.")])
+                .withPhotos(DemoPhotos.dad(today: today, zone: zone))
         }
 
         private func dadLetter(sentAt: Int64, upAt: Int64?) -> DailyLetter {
@@ -226,6 +226,7 @@
                     source: .onDevice, sentAtMillis: at(yesterday, 6, 10), upAtMillis: at(yesterday, 6, 10)
                 )])
                 .withCaptions([])
+                .withPhotos([])
         }
     }
 

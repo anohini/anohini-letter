@@ -29,6 +29,8 @@ enum FeltType {
     static let tiny = LetterTextStyle(size: 12, lineHeight: 16)
     /// Today's moments.
     static let moment = LetterTextStyle(size: 15, lineHeight: 21)
+    /// The small gold "On the frame" tag on a photo square.
+    static let frameTag = LetterTextStyle(size: 10, lineHeight: 14, weight: .bold)
     /// The frame now: the words and who sent them.
     static let frameWords = LetterTextStyle(size: 15, lineHeight: 22.5, weight: .bold)
     /// The weekly digest's text.

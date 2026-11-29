@@ -6,7 +6,8 @@ let backLabel = "Back"
 /// A home's day (tap its card on Home), one scroll on the felt: back, the home's name patch,
 /// the sun tag and "..." (its settings); a notice if there is one; Ano's letter on paper
 /// with earlier days behind it; "Call Mom"; today's newest moments ("N more notes" for the
-/// rest); the photo on her frame now (a tap shows it large); and the weekly digest.
+/// rest); the photo on her frame now (a tap shows it large; "12 >" every photo sent to her);
+/// and the weekly digest.
 struct DetailScreen: View {
     let model: FamilyModel
     let home: Home
@@ -26,6 +27,7 @@ struct DetailScreen: View {
         // The name patch takes the thread of today's letter, as on the home's card.
         let thread = todaysLetter(letters, nowMillis: now, timeZone: zone)?.source ?? .onDevice
         let notes = todayNotes(state.captions, nowMillis: now, timeZone: zone)
+        let listing = PhotoListing(state.photos)
         ZStack {
             FeltFill(felt: .ivory).ignoresSafeArea()
             ScrollView {
@@ -50,8 +52,12 @@ struct DetailScreen: View {
                     if !notes.moments.isEmpty || state.errorMessage != nil {
                         TodayMoments(notes: notes, errorMessage: state.errorMessage)
                     }
-                    if let photo = state.latestPhoto {
-                        FrameNow(photo: photo, homeLabel: home.label) { viewingPhoto = photo }
+                    if let photo = listing.framePhoto {
+                        FrameNow(
+                            photo: photo, count: listing.count, homeLabel: home.label,
+                            onOpen: { viewingPhoto = photo },
+                            onOpenAll: { model.openPhotos(home.householdId) }
+                        )
                     }
                     if let digest = model.digest(for: home) {
                         DigestCard(source: digest)

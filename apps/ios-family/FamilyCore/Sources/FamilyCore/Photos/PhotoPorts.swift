@@ -44,9 +44,6 @@ public struct SentPhoto: Sendable, Identifiable, Hashable {
     }
 }
 
-/// How many recently sent photos the sending screen shows (and the frame's latest one).
-public let recentPhotoLimit = 10
-
 public enum PhotoError: Error, Equatable, Sendable {
     /// Even at the lowest quality the JPEG is over `maxPhotoBytes`.
     case tooLarge
@@ -74,10 +71,14 @@ public protocol PhotoRepository: Sendable {
     /// Writes `photo`, with `note` when the family wrote a few words (`photoNoteFields`).
     func add(householdId: String, photo: EncodedPhoto, note: PhotoNote?) async throws
 
-    /// Recently sent photos, newest first; fails with a `RemoteFailure` when the listener breaks.
-    func recent(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error>
+    /// Every photo sent to the home's frame, newest first (the newest is the one on the frame);
+    /// fails with a `RemoteFailure` when the listener breaks.
+    func photos(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error>
 
     func delete(householdId: String, photoId: String) async throws
+
+    /// Deletes `photoIds` in one batched write, all or none (at most `photoBatchLimit`).
+    func delete(householdId: String, photoIds: [String]) async throws
 }
 
 /// The sender's name, kept on this phone only and filled in the next time photos are sent.

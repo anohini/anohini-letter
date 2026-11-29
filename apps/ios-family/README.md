@@ -61,7 +61,7 @@ pretends; pairing does nothing; nothing is written anywhere):
 | `-demoStates` | Every card state: Dad's notice on top with his letter's first lines, Mom's picture, Grandma not up yet |
 | `-demoWaiting` | Early: Mom not up yet, Dad's picture |
 | `-demoPairing` | The first run's pairing screen, filled in |
-| `-demoScreen <name>` | With one of the above, opens `detail` (the first home's day), `sheet` (its settings), `call` (Call without a number: the second home's settings at the number field), `send` (a photo and words ready), `character` (a home just paired), or `add` (pairing another home) |
+| `-demoScreen <name>` | With one of the above, opens `detail` (the first home's day), `photos` (every photo sent to the first home; taking photos off only drops them from memory), `sheet` (its settings), `call` (Call without a number: the second home's settings at the number field), `send` (a photo and words ready), `character` (a home just paired), or `add` (pairing another home) |
 
 On a detail without any letter yet, a long-press on the envelope shows a sample letter
 (debug builds only, never written anywhere), as on Android.
@@ -84,7 +84,7 @@ A card opens the home's day: back, the name patch, the sun tag and "..." (settin
 letter on paper with its postmark, Ano's picture (tap: large), "Ano" and the route patch;
 earlier days with "< Nov 27" (or a swipe) and page dots; "Call Mom"; today's three newest
 moments with "N more notes" for the rest; the photo on her frame now (tap: large, with
-"Take it off the frame"); and the weekly digest.
+"Take it off the frame") and "12 >", every photo sent to her; and the weekly digest.
 
 Each home's settings (a felt sheet from "..."): the name patch and Rename, the picture
 character (its row opens the character screen: make, change or remove it, with consent),
@@ -117,6 +117,25 @@ after it is picked (1280 px, JPEG, no metadata) and held in memory only until it
 cleared, or the screen is left; it is never written to disk. After the send, Home shows a
 short confirmation ("Sent to Mom.", "Sent to 2 home frames."); a home that was missed keeps
 the photo here, with only that home chosen, to try again.
+
+## Photos sent to a home
+
+"12 >" beside the photo on her frame now opens every photo sent to that home
+(`households/{id}/photos`, all of them, newest first, live; the newest is the one on the
+frame, as on the kiosk and the detail): back, the name patch, the count and "Choose"; the
+photos three to a row in thin indigo felt frames (decoded small off the main thread, kept in
+a bounded cache by home and photo), the newest with a gold "On the frame" tag. A tap shows a
+photo large (its words, who sent it and when, "Take it off the frame"); a long-press, or
+"Choose", starts choosing: check circles, "3 chosen" with "Choose all" / "Choose none", and
+the red felt "Take 3 photos off Mom's frame" with "They are deleted for everyone in the
+family." It asks first, then deletes them in batched writes (at most 500 per batch; any
+family member may delete a photo). Afterwards choosing ends; photos that could not be taken
+off stay chosen with "2 of 3 taken off. Try again for the rest.", and a write left to the
+offline queue says they will be taken off when the connection is back. Without photos: "No
+photos on Mom's frame yet." and "Send", which opens Send with that home chosen.
+
+The photo listener reads every photo of the home (each carries its JPEG bytes, up to 700 KB;
+there is no Cloud Storage on the Spark plan), from the moment a detail opens.
 
 ## App Check
 

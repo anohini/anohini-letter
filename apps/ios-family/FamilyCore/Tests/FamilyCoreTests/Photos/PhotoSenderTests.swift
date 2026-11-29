@@ -13,11 +13,16 @@ struct FakeEncoder: PhotoEncoder {
     }
 }
 
-/// Records writes; a home in `failing` refuses, a home in `hanging` never answers.
+/// Records writes; a home in `failing` refuses, a home in `hanging` never answers. A batch of
+/// deletes with a photo in `refusedPhotos` is refused, with one in `hangingPhotos` never answers.
 final class FakePhotoRepository: PhotoRepository, @unchecked Sendable {
     var failing: Set<String> = []
     var hanging: Set<String> = []
+    var refusedPhotos: Set<String> = []
+    var hangingPhotos: Set<String> = []
     let writes = Locked<[String]>([])
+    /// "h1:a,b" per batch of deletes written.
+    let deletedBatches = Locked<[String]>([])
 
     func add(householdId: String, photo: EncodedPhoto, note: PhotoNote?) async throws {
         if failing.contains(householdId) { throw RemoteFailure(.denied) }
@@ -25,11 +30,17 @@ final class FakePhotoRepository: PhotoRepository, @unchecked Sendable {
         writes.update { $0.append("\(householdId):\(note?.text ?? "-")") }
     }
 
-    func recent(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error> {
+    func photos(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error> {
         AsyncThrowingStream { $0.finish() }
     }
 
     func delete(householdId: String, photoId: String) async throws {}
+
+    func delete(householdId: String, photoIds: [String]) async throws {
+        if !refusedPhotos.isDisjoint(with: photoIds) { throw RemoteFailure(.denied) }
+        if !hangingPhotos.isDisjoint(with: photoIds) { try await Task.sleep(nanoseconds: 10_000_000_000) }
+        deletedBatches.update { $0.append("\(householdId):\(photoIds.joined(separator: ","))") }
+    }
 }
 
 func picked(_ content: String) -> PickedPhoto {
@@ -142,6 +153,15 @@ struct SendTargetTests {
         #expect(both.toggling("h1").chosenIds == ["h2"])
         #expect(targets.toggling("unknown") == targets)
         #expect(SendTargets.start(HomeList([mom])).toggling("h1").chosenIds.isEmpty)
+    }
+
+    @Test("from a home's photos, that home is chosen already")
+    func startChoosing() {
+        let two = HomeList([mom, dad])
+        #expect(SendTargets.start(two, choosing: "h2").chosenIds == ["h2"])
+        #expect(SendTargets.start(two, choosing: "gone").chosenIds.isEmpty)
+        #expect(SendTargets.start(two, choosing: nil) == SendTargets.start(two))
+        #expect(SendTargets.start(HomeList([mom]), choosing: nil).chosenIds == ["h1"])
     }
 
     @Test("a home removed meanwhile is dropped")

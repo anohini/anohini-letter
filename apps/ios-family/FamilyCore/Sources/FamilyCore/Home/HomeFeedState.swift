@@ -14,8 +14,10 @@ public struct HomeFeedState: Equatable, Sendable {
     public let lettersLoaded: Bool
     /// Newest first, as kept live; the screens show those from the last 24 hours.
     public let notices: [AnomalyNotice]
-    /// Recently sent photos, newest first.
+    /// Every photo sent to the home's frame, newest first.
     public let photos: [SentPhoto]
+    /// False until the photos were read once (the screen of all photos waits for them).
+    public let photosLoaded: Bool
 
     public init(
         captions: [CaptionEntry] = [],
@@ -24,7 +26,8 @@ public struct HomeFeedState: Equatable, Sendable {
         letters: [DailyLetter] = [],
         lettersLoaded: Bool = false,
         notices: [AnomalyNotice] = [],
-        photos: [SentPhoto] = []
+        photos: [SentPhoto] = [],
+        photosLoaded: Bool = false
     ) {
         self.captions = captions
         self.captionsLoaded = captionsLoaded
@@ -33,6 +36,7 @@ public struct HomeFeedState: Equatable, Sendable {
         self.lettersLoaded = lettersLoaded
         self.notices = notices
         self.photos = photos
+        self.photosLoaded = photosLoaded
     }
 
     public func withCaptions(_ captions: [CaptionEntry]) -> HomeFeedState {
@@ -58,11 +62,11 @@ public struct HomeFeedState: Equatable, Sendable {
     }
 
     public func withPhotos(_ photos: [SentPhoto]) -> HomeFeedState {
-        copy(photos: photos)
+        copy(photos: photos, photosLoaded: true)
     }
 
-    /// The last photo the family sent, shown in the frame.
-    public var latestPhoto: SentPhoto? { photos.first }
+    /// The photo on the frame now: the newest the family sent (`PhotoListing.framePhoto`).
+    public var latestPhoto: SentPhoto? { PhotoListing(photos).framePhoto }
 
     private func copy(
         captions: [CaptionEntry]? = nil,
@@ -71,7 +75,8 @@ public struct HomeFeedState: Equatable, Sendable {
         letters: [DailyLetter]? = nil,
         lettersLoaded: Bool? = nil,
         notices: [AnomalyNotice]? = nil,
-        photos: [SentPhoto]? = nil
+        photos: [SentPhoto]? = nil,
+        photosLoaded: Bool? = nil
     ) -> HomeFeedState {
         HomeFeedState(
             captions: captions ?? self.captions,
@@ -80,7 +85,8 @@ public struct HomeFeedState: Equatable, Sendable {
             letters: letters ?? self.letters,
             lettersLoaded: lettersLoaded ?? self.lettersLoaded,
             notices: notices ?? self.notices,
-            photos: photos ?? self.photos
+            photos: photos ?? self.photos,
+            photosLoaded: photosLoaded ?? self.photosLoaded
         )
     }
 }

@@ -36,7 +36,7 @@ struct HomeScreen: View {
                 // Room for the Send button over the last card.
                 .padding(.bottom, 104)
             }
-            SendButton(action: model.openSend)
+            SendButton { model.openSend() }
                 .padding(.trailing, 18)
                 .padding(.bottom, 30)
                 .ignoresSafeArea(edges: .bottom)

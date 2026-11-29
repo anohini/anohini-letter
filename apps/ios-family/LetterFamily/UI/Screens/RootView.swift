@@ -2,7 +2,7 @@ import FamilyCore
 import SwiftUI
 
 /// The one screen the family app shows at a time: starting, a failed start, or Home with
-/// what is open over it (a home's detail, Send, pairing, the character screen; a home's
+/// what is open over it (a home's detail and its photos, Send, pairing, the character screen; a home's
 /// settings as a sheet). Sets the felt face's scale from the user's text size.
 struct RootView: View {
     let model: FamilyModel
@@ -25,8 +25,8 @@ struct RootView: View {
     }
 }
 
-/// Home at the bottom; a detail slides in from the side, Send, pairing and the character
-/// screen rise from the bottom. Only the top one is heard by VoiceOver.
+/// Home at the bottom; a detail (and a home's photos over it) slides in from the side, Send,
+/// pairing and the character screen rise from the bottom. Only the top one is heard by VoiceOver.
 private struct ReadyScreens: View {
     let model: FamilyModel
 
@@ -35,6 +35,7 @@ private struct ReadyScreens: View {
     var body: some View {
         let screens = model.screens
         let detail = screens.detail.flatMap(model.homes.home)
+        let photos = screens.photos.flatMap(model.homes.home)
         let character = screens.character.flatMap(model.homes.home)
         let characterPictures = character.flatMap(model.pictures(for:))
         let covered = model.showsPairing || screens.isSending || characterPictures != nil
@@ -45,8 +46,15 @@ private struct ReadyScreens: View {
                 DetailScreen(model: model, home: detail)
                     .id(detail.householdId)
                     .transition(.move(edge: .trailing))
-                    .accessibilityHidden(covered)
+                    .accessibilityHidden(covered || photos != nil)
                     .zIndex(1)
+            }
+            if let photos {
+                PhotosScreen(model: model, home: photos)
+                    .id(photos.householdId)
+                    .transition(.move(edge: .trailing))
+                    .accessibilityHidden(covered)
+                    .zIndex(1.5)
             }
             if screens.isSending {
                 SendScreen(model: model)

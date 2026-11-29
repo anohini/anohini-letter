@@ -156,7 +156,16 @@ final class FamilyModel {
     }
 
     func closeDetail() {
-        screens = screens.openingDetail(nil)
+        screens = screens.openingDetail(nil).openingPhotos(nil)
+    }
+
+    /// Every photo sent to the home (from the "12 >" beside the photo on her frame now).
+    func openPhotos(_ householdId: String) {
+        screens = screens.openingPhotos(householdId)
+    }
+
+    func closePhotos() {
+        screens = screens.openingPhotos(nil)
     }
 
     func openSettings(_ householdId: String, focusPhone: Bool = false) {
@@ -167,8 +176,9 @@ final class FamilyModel {
         screens = screens.openingSettings(nil)
     }
 
-    func openSend() {
-        screens = screens.sending(true)
+    /// Send; from a home's photos with that home chosen already.
+    func openSend(choosing householdId: String? = nil) {
+        screens = screens.sending(true, choosing: householdId)
     }
 
     /// Back to Home; after a send, its short confirmation shows there a while.
@@ -328,6 +338,19 @@ extension FamilyModel {
     private func demoSend(to householdIds: [String]) async -> PhotoSendResult {
         try? await Task.sleep(nanoseconds: 800_000_000)
         return PhotoSendResult(sent: householdIds)
+    }
+
+    /// Takes the chosen photos off a home's frame in batched writes (the debug demo only drops
+    /// them from its feed in memory).
+    func removePhotos(householdId: String, photoIds: [String]) async -> PhotoRemoveResult {
+        guard let services else {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            feeds[householdId]?.dropDemoPhotos(Set(photoIds))
+            return PhotoRemoveResult(removed: photoIds)
+        }
+        let result = await services.photoRemover.remove(photoIds, from: householdId)
+        FamilyLog.photos.info("Photos taken off: \(result.removed.count) removed, \(result.pending.count) pending, \(result.failed.count) failed")
+        return result
     }
 
     /// Takes a photo back from a home frame; the sentence to show (nil in the debug demo).

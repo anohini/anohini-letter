@@ -12,7 +12,7 @@ let senderNamePlaceholder = "Your name"
 /// photo (choose one; it shows in a Deep Indigo felt frame with a cross and "Change"), a few
 /// words for the frame (with a photo only, 80 characters) and the sender's name, the line
 /// saying whose frame it goes up on, and the gold "Send to Mom" button, on once a photo and
-/// a home are chosen. The chosen photo is resized right after picking and held in memory
+/// a home are chosen (opened from a home's photos, that home is chosen). The chosen photo is resized right after picking and held in memory
 /// only, until it is sent, cleared or this screen is left. After a send Home shows a short
 /// confirmation; a home that was missed keeps the photo here, with only that home chosen.
 struct SendScreen: View {
@@ -22,7 +22,7 @@ struct SendScreen: View {
 
     init(model: FamilyModel) {
         self.model = model
-        _form = State(initialValue: model.demoSendForm ?? SendForm(targets: .start(model.homes)))
+        _form = State(initialValue: model.demoSendForm ?? SendForm(targets: .start(model.homes, choosing: model.screens.sendChoosing)))
     }
 
     var body: some View {

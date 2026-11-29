@@ -23,16 +23,29 @@ struct FirestorePhotoRepository: PhotoRepository {
         }
     }
 
-    func recent(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error> {
+    /// Every photo of the home (the photos screen lists them all; the newest is on the frame).
+    func photos(householdId: String) -> AsyncThrowingStream<[SentPhoto], any Error> {
         let query = householdCollection(householdId, FirestorePaths.photos)
             .order(by: PhotoFields.addedAt, descending: true)
-            .limit(to: recentPhotoLimit)
         return snapshotStream(query, map: Self.sentPhoto)
     }
 
     func delete(householdId: String, photoId: String) async throws {
         try await firebaseCall {
             try await householdCollection(householdId, FirestorePaths.photos).document(photoId).delete()
+        }
+    }
+
+    /// One batched write (all or none); the rules let any family member delete a photo.
+    func delete(householdId: String, photoIds: [String]) async throws {
+        guard !photoIds.isEmpty else { return }
+        let collection = householdCollection(householdId, FirestorePaths.photos)
+        let batch = Firestore.firestore().batch()
+        for photoId in photoIds {
+            batch.deleteDocument(collection.document(photoId))
+        }
+        try await firebaseCall {
+            try await batch.commit()
         }
     }
 

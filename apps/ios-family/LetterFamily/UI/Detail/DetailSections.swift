@@ -73,11 +73,13 @@ private struct MomentRow: View {
 }
 
 /// On the frame now: the last photo the family sent in a small Deep Indigo felt frame (a tap
-/// shows it large), its words in quotes and who sent it.
+/// shows it large), its words in quotes and who sent it, and "12 >" (every photo sent to her).
 struct FrameNow: View {
     let photo: SentPhoto
+    let count: Int
     let homeLabel: String
     let onOpen: () -> Void
+    let onOpenAll: () -> Void
 
     @Environment(\.displayScale) private var displayScale
 
@@ -105,8 +107,35 @@ struct FrameNow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            // Close to the words, its touch area reaching into the edge's padding.
+            AllPhotosLink(count: count, homeLabel: homeLabel, action: onOpenAll)
+                .padding(.leading, -10)
+                .padding(.trailing, -6)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.paperRaised.opacity(0.7)))
+    }
+}
+
+/// "12 >": how many photos were sent to her; opens them all.
+private struct AllPhotosLink: View {
+    let count: Int
+    let homeLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 2) {
+                Text("\(count)").letterFont(FeltType.smallButton)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .bold))
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 2)
+            .frame(minWidth: 40, minHeight: letterTouchSize, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(allPhotosSpoken(count: count, label: homeLabel))
     }
 }

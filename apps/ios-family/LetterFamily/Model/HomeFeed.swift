@@ -38,12 +38,18 @@ final class HomeFeed {
         ]
     }
 
-    /// The photos sent to this home's frame (the frame on TODAY, the sending screen).
+    /// Every photo sent to this home's frame (the frame on its detail, the photos screen).
     func startPhotos() {
         guard let services, photosTask == nil else { return }
         let id = householdId
-        photosTask = observe("Photo", { services.photos.recent(householdId: id) },
+        photosTask = observe("Photo", { services.photos.photos(householdId: id) },
                              onValue: { feed, photos in feed.state = feed.state.withPhotos(photos) })
+    }
+
+    /// The debug demo only (no listener): photos taken off disappear, in memory.
+    func dropDemoPhotos(_ photoIds: Set<String>) {
+        guard services == nil else { return }
+        state = state.withPhotos(state.photos.filter { !photoIds.contains($0.id) })
     }
 
     func stop() {
