@@ -9,11 +9,8 @@ import Foundation
 /// At most this many of today's notes stand out as moments; the rest wait in the fold.
 public let maxMoments = 3
 
-/// Until the first letter arrives, one soft line stands where the letter will be.
-public let firstLetterText = "Ano's first letter comes tomorrow morning."
-
-/// Ano signs every letter.
-public let letterSignature = "\u{2014} Ano"
+/// Ano signs every letter, beside its route patch.
+public let letterSignature = "Ano"
 
 /// Today's notes: the newest few stand out (`moments`), the rest are folded (`rest`). Both newest first.
 public struct TodayNotes: Equatable, Sendable {

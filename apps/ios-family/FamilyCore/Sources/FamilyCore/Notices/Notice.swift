@@ -46,10 +46,3 @@ public func recentNotices(
         .filter { $0.detectedAtMillis >= nowMillis - windowMillis }
         .sorted { $0.detectedAtMillis > $1.detectedAtMillis }
 }
-
-/// "Today, 09:00" / "Yesterday, 09:05".
-public func noticeTimeLabel(detectedAtMillis: Int64, nowMillis: Int64, timeZone: TimeZone) -> String {
-    let day = LocalDay(millis: detectedAtMillis, timeZone: timeZone)
-    let today = LocalDay(millis: nowMillis, timeZone: timeZone)
-    return "\(dayLabel(day, today: today)), \(timeLabel(detectedAtMillis, timeZone: timeZone))"
-}

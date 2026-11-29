@@ -7,8 +7,12 @@ enum Felt: Hashable {
     case ivory
     /// The same felt lifted towards raised paper: pills, the letter paper, tags.
     case ivoryLight
-    /// Deep Indigo felt: the main action, the frame around the photo.
+    /// Deep Indigo felt: name patches, the frame around a photo, the code boxes.
     case indigo
+    /// Warm Gold dyed into the ivory felt: the sun tag and the main buttons.
+    case gold
+    /// The Notice red dyed into the ivory felt: a notice strip only.
+    case notice
 }
 
 /// Felt cut to a rounded rectangle.
@@ -63,8 +67,21 @@ extension View {
     }
 }
 
-/// The felt itself: the texture tiled (or the felt's plain colour without it), lifted for pills.
-private struct FeltFill: View {
+/// The felt itself: the texture tiled (or the felt's plain colour without it), lifted for
+/// pills; gold and notice felt are their colour multiplied by the ivory felt's grain.
+struct FeltFill: View {
+    let felt: Felt
+
+    var body: some View {
+        switch felt {
+        case .gold: DyedFelt(color: Palette.warmGold)
+        case .notice: DyedFelt(color: Palette.notice)
+        case .ivory, .ivoryLight, .indigo: PlainFelt(felt: felt)
+        }
+    }
+}
+
+private struct PlainFelt: View {
     let felt: Felt
 
     var body: some View {
@@ -78,6 +95,21 @@ private struct FeltFill: View {
                 Palette.lightFeltTint
             }
         }
+    }
+}
+
+/// A colour with the ivory felt's grain multiplied over it.
+private struct DyedFelt: View {
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            color
+            if let tile = FeltTexture.tile(.ivory) {
+                Image(uiImage: tile).resizable(resizingMode: .tile).blendMode(.multiply)
+            }
+        }
+        .compositingGroup()
     }
 }
 

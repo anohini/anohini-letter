@@ -36,13 +36,23 @@ struct LocalDayTests {
 
 @Suite("Labels")
 struct LabelTests {
-    @Test("note times are HH:mm, wake-up times have no leading zero")
+    @Test("wake-up times have no leading zero")
     func times() {
-        #expect(timeLabel(tokyoMillis("2026-11-28", 6, 5), timeZone: tokyo) == "06:05")
-        #expect(timeLabel(tokyoMillis("2026-11-28", 18, 40), timeZone: tokyo) == "18:40")
         #expect(wakeUpLabel(tokyoMillis("2026-11-28", 6, 40), timeZone: tokyo) == "6:40")
         #expect(wakeUpLabel(tokyoMillis("2026-11-28", 10, 3), timeZone: tokyo) == "10:03")
         #expect(wakeUpLabel(tokyoMillis("2026-11-28", 0, 0), timeZone: tokyo) == "0:00")
+    }
+
+    @Test("the clock on notes and the sun tag has no leading zero")
+    func clock() {
+        #expect(clockLabel(tokyoMillis("2026-11-29", 9, 12), timeZone: tokyo) == "9:12")
+        #expect(clockLabel(tokyoMillis("2026-11-29", 21, 5), timeZone: tokyo) == "21:05")
+    }
+
+    @Test("Home's date: short weekday, month and day")
+    func headerDate() {
+        #expect(headerDateLabel(LocalDay("2026-11-29")!) == "Sun, Nov 29")
+        #expect(headerDateLabel(LocalDay("2026-12-02")!) == "Wed, Dec 2")
     }
 
     @Test("letter dates are English month and day")

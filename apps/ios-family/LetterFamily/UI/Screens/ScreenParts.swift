@@ -1,13 +1,6 @@
 import FamilyCore
 import SwiftUI
 
-/// Between the felt pieces: room for each piece's soft shadow.
-let pieceSpacing: CGFloat = 14
-/// Extra room above the frame and the fold: the layout, not headings, separates the blocks.
-let blockGap: CGFloat = 14
-let screenPaddingHorizontal: CGFloat = 20
-let screenPaddingVertical: CGFloat = 24
-
 /// The Warm Ivory ground behind everything, day and night (the family app has no night
 /// theme); the felt pieces sit on it. Content stays clear of the bars and the keyboard.
 struct PaperBackground<Content: View>: View {
@@ -81,17 +74,6 @@ struct StartupFailedScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(24)
-        }
-    }
-}
-
-/// A calm one-line notice on felt (the note listener broke).
-struct CalmNotice: View {
-    let message: String
-
-    var body: some View {
-        LetterFeltCard {
-            Text(message).letterFont(LetterType.bodyMedium).foregroundStyle(Palette.ink)
         }
     }
 }

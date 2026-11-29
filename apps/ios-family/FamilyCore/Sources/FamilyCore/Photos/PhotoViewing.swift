@@ -12,12 +12,6 @@ public struct FittedSize: Equatable, Sendable {
     }
 }
 
-/// The photo the viewer shows: the one tapped (`photoId`) while the family still has it; nil: TODAY.
-public func photoToView(_ photos: [SentPhoto], photoId: String?) -> SentPhoto? {
-    guard let photoId else { return nil }
-    return photos.first { $0.id == photoId }
-}
-
 /// A photo of `photoWidth` x `photoHeight` px fitted whole into a viewer of `viewWidth` x
 /// `viewHeight`; the viewer's size without one.
 public func fittedSize(photoWidth: Int, photoHeight: Int, viewWidth: Double, viewHeight: Double) -> FittedSize {

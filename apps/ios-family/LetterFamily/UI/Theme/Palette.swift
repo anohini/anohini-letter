@@ -18,6 +18,8 @@ enum Palette {
     static let warmIvory = Color(AnohiniColors.warmIvory)
     static let paperRaised = Color(AnohiniColors.paperRaised)
     static let notice = Color(AnohiniColors.notice)
+    /// Ink Muted: icons, dashed edges and dots (quiet words use `inkQuiet`, which meets AA).
+    static let inkMuted = Color(AnohiniColors.inkMuted)
 
     /// Words on the ivory felt and the ivory ground.
     static let ink = Color(FamilyInk.ink)

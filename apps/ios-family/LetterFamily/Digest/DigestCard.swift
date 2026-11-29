@@ -4,77 +4,75 @@ import SwiftUI
 let digestWritingText = "Writing..."
 let digestTryAgainLabel = "Try again"
 
-private let digestGap: CGFloat = 12
-
-/// The weekly digest, in the "All notes" fold: written in the cloud from caption text, so it
-/// always carries the silver "On cloud" patch and is stitched in silver thread. Once written,
-/// its week stands in the corner like a letter's date; no heading. Android: `DigestCard.kt`.
+/// The weekly digest at the foot of a home's detail, on paper: its week ("Nov 23 - 29")
+/// beside a small calendar, the text, and the silver "ON CLOUD" patch (it is written in the
+/// cloud from the week's caption text). Before there is one: the offer to write it, with
+/// the same patch. Android: `DigestCard.kt`.
 struct DigestCard: View {
-    let model: DigestModel
+    let source: any DigestSource
 
     var body: some View {
-        let card = model.card
-        let stitch: Color = if case .ready = card { Palette.thread(.inCloud) } else { Palette.warmGold }
-        LetterFeltCard(stitchColor: stitch, spacing: digestGap) {
-            switch card {
+        VStack(alignment: .leading, spacing: 10) {
+            switch source.card {
             case .loading:
-                ProgressRing()
-            case .ready(let digest):
-                WrittenDigest(digest: digest)
-            case .canWrite(let message):
+                ProgressView().tint(Palette.thread(.inCloud))
+                    .frame(maxWidth: .infinity)
+            case let .ready(digest):
+                WeekLine(text: digestWeekLabel(weekStartMillis: digest.weekStartMillis, timeZone: .current))
+                Text(digest.summaryText)
+                    .letterFont(FeltType.digest)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                CloudLine()
+            case let .canWrite(message):
                 if let message { BodyLine(text: message) }
-                ActionWithCloudPatch {
-                    LetterPillButton(label: writeDigestLabel, action: model.write)
+                HStack {
+                    LetterPillButton(label: writeDigestLabel, action: source.write)
+                    Spacer(minLength: 10)
+                    RouteBadge(source: .inCloud, height: 20)
                 }
             case .writing:
-                ActionWithCloudPatch {
-                    HStack(spacing: digestGap) {
-                        ProgressRing()
-                        QuietText(text: digestWritingText)
-                    }
+                HStack(spacing: 10) {
+                    ProgressView().tint(Palette.thread(.inCloud))
+                    Text(digestWritingText).letterFont(FeltType.quiet).foregroundStyle(Palette.inkQuiet)
+                    Spacer(minLength: 10)
+                    RouteBadge(source: .inCloud, height: 20)
                 }
-            case .loadFailed(let message):
+            case let .loadFailed(message):
                 BodyLine(text: message)
-                LetterPillButton(label: digestTryAgainLabel, action: model.retry)
+                LetterPillButton(label: digestTryAgainLabel, action: source.retry)
             }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.paperRaised)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .shade(Shade(y: 2, blur: 5, alpha: 0.2))
     }
 }
 
-private struct WrittenDigest: View {
-    let digest: WeeklyDigest
+/// The digest's week beside a small calendar.
+private struct WeekLine: View {
+    let text: String
 
     var body: some View {
-        HStack(alignment: .center) {
-            RoutePatch(source: .inCloud)
-            Spacer(minLength: digestGap)
-            Text(digestWeekLabel(weekStartMillis: digest.weekStartMillis, timeZone: .current))
-                .letterFont(LetterType.labelMedium)
-                .foregroundStyle(Palette.inkQuiet)
+        HStack(spacing: 8) {
+            Image(systemName: "calendar")
+                .font(.system(size: 13, weight: .semibold))
+            Text(text).letterFont(FeltType.label)
         }
-        Text(digest.summaryText)
-            .letterFont(LetterType.bodyLarge)
-            .foregroundStyle(Palette.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(Palette.inkQuiet)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// The action (or its progress) with the silver patch beside it: this is written in the cloud.
-private struct ActionWithCloudPatch<Content: View>: View {
-    @ViewBuilder let content: Content
-
+/// The silver patch at the digest's end.
+private struct CloudLine: View {
     var body: some View {
-        HStack(alignment: .center) {
-            content
-            Spacer(minLength: digestGap)
-            RoutePatch(source: .inCloud)
+        HStack {
+            Spacer()
+            RouteBadge(source: .inCloud, height: 20)
         }
-    }
-}
-
-private struct ProgressRing: View {
-    var body: some View {
-        ProgressView().tint(Palette.thread(.inCloud))
     }
 }
 
@@ -82,6 +80,6 @@ private struct BodyLine: View {
     let text: String
 
     var body: some View {
-        Text(text).letterFont(LetterType.bodyMedium).foregroundStyle(Palette.ink)
+        Text(text).letterFont(FeltType.moment).foregroundStyle(Palette.ink)
     }
 }

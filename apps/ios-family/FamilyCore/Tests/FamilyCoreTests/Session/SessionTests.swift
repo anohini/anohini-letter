@@ -123,6 +123,41 @@ struct PairingFormTests {
         #expect(PairingForm().withLabel("Grandma\nand Grandpa Tanaka").labelInput == "Grandma and Grandpa ")
     }
 
+    @Test("the phone number typed with the name: kept through submitting and a failure")
+    func phone() {
+        let form = PairingForm().withCode("123456").withLabel("Mom").withPhone("tel: 0268-00-0000")
+        #expect(form.phoneInput == " 0268-00-0000")
+        #expect(form.phoneToKeep == "0268-00-0000")
+        let failed = form.submitting().failed(.network)
+        #expect(failed.phoneInput == form.phoneInput)
+        #expect(failed.withCode("1").phoneInput == form.phoneInput)
+        #expect(failed.withLabel("Dad").phoneInput == form.phoneInput)
+        #expect(PairingForm().withPhone("   ").phoneToKeep == nil)
+        #expect(PairingForm().withPhone("---").phoneToKeep == nil)
+        #expect(PairingForm().withPhone(String(repeating: "1", count: 40)).phoneInput.count == phoneNumberMaxChars)
+    }
+
+    @Test("paired: the number typed with the name is kept for the new home; blank keeps none")
+    func phoneKeptAtPairing() {
+        let storage = MemoryStorage()
+        let store = KeyValuePhoneNumberStore(storage: storage)
+        keepPairedNumber(PairingForm().withPhone("0268-00-0000"), householdId: "h1", store: store)
+        #expect(store.load(householdId: "h1") == "0268-00-0000")
+        keepPairedNumber(PairingForm().withPhone(""), householdId: "h2", store: store)
+        #expect(store.load(householdId: "h2") == nil)
+        #expect(storage.values.get().keys.sorted() == ["phone.h1"])
+        // Pairing a home again without a number keeps the one it had.
+        keepPairedNumber(PairingForm(), householdId: "h1", store: store)
+        #expect(store.load(householdId: "h1") == "0268-00-0000")
+    }
+
+    @Test("the number field's words on the pairing screen")
+    func phoneWords() {
+        #expect(pairingPhoneLabel("Mom") == "Mom's phone number")
+        #expect(pairingPhoneLabel("  ") == "Phone number")
+        #expect(pairingPhonePlaceholder == "Phone number for Call")
+    }
+
     @Test("failure copy is calm and short")
     func copy() {
         #expect(pairingMessage(.network) == "Check your connection and try again.")

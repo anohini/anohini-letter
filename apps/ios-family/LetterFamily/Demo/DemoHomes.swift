@@ -3,93 +3,253 @@
     import UIKit
 
     /// Debug builds only: the screens with made-up homes, without Firebase (for looking at
-    /// the layout on a simulator). Launch arguments: `-demoHomes` (two homes: the overview),
-    /// `-demoOneHome` (one home's TODAY), `-demoPairing` (the first pairing screen). Nothing
-    /// is written anywhere: "Send" only pretends (a moment's wait, then "Sent to ..."),
-    /// pairing does nothing, and the tab chosen is not kept.
+    /// the layout on a simulator). Launch arguments:
+    /// - `-demoHomes`: Mom and Dad, both with today's letter and Ano's picture.
+    /// - `-demoOneHome`: Mom alone.
+    /// - `-demoStates`: every card state: Mom with a picture, Dad with a notice and his
+    ///   letter's first lines, Grandma not up yet.
+    /// - `-demoWaiting`: early: Mom not up yet, Dad up with his picture.
+    /// - `-demoPairing`: the first run's pairing screen, filled in as in the mockup.
+    /// - `-demoScreen <name>` opens a screen over them: `detail` (the first home's day),
+    ///   `sheet` (its settings), `call` (Call without a number: the second home's settings at
+    ///   the number field), `send` (a photo and words ready for every home), `character`
+    ///   (a home just paired, consent ticked), `add` (pairing another home).
+    /// Nothing is written anywhere: "Send" only pretends, pairing does nothing, numbers stay
+    /// in memory.
     enum DemoHomes: String, CaseIterable {
         case two = "-demoHomes"
         case one = "-demoOneHome"
+        case states = "-demoStates"
+        case waiting = "-demoWaiting"
         case pairing = "-demoPairing"
 
         static var requested: DemoHomes? {
             ProcessInfo.processInfo.arguments.lazy.compactMap(DemoHomes.init(rawValue:)).first
         }
 
-        @MainActor
-        func model() -> FamilyModel {
-            let model = FamilyModel(services: nil, hooks: .none)
-            let now = currentTimeMillis()
-            let zone = TimeZone.current
-            let mom = Home(householdId: "demo-mom", label: "Mom")
-            let dad = Home(householdId: "demo-dad", label: "Dad's parents")
-            let homes: [Home] = switch self {
-            case .two: [mom, dad]
-            case .one: [mom]
-            case .pairing: []
-            }
-            let feeds = [
-                mom.householdId: HomeFeed(householdId: mom.householdId, services: nil, initial: Self.momState(now: now, zone: zone)),
-                dad.householdId: HomeFeed(householdId: dad.householdId, services: nil, initial: Self.dadState(now: now, zone: zone))
-            ].filter { id, _ in homes.contains { $0.householdId == id } }
-            model.showDemo(homes: HomeList(homes), feeds: feeds)
-            return model
+        private static var screen: String? {
+            UserDefaults.standard.string(forKey: "demoScreen")
         }
 
-        private static func at(_ day: LocalDay, _ hour: Int, _ minute: Int, _ zone: TimeZone) -> Int64 {
+        @MainActor
+        func model() -> FamilyModel {
+            let now = currentTimeMillis()
+            let world = DemoWorld(now: now, zone: .current, mode: self, screen: Self.screen)
+            let extras = world.extras
+            let model = FamilyModel(
+                services: nil,
+                hooks: FamilyHooks(extras: extras, lifecycle: extras),
+                phones: KeyValuePhoneNumberStore(storage: MemoryStringStorage(["phone.demo-mom": "0268-00-0000"]))
+            )
+            model.demoSendForm = world.sendForm
+            model.showDemo(homes: HomeList(world.homes), feeds: world.feeds(), screens: world.screens(), pairingForm: world.pairingForm)
+            if world.screen == "send" { model.showDemoWords("We won on Sunday!") }
+            return model
+        }
+    }
+
+    /// The made-up homes of one demo mode.
+    @MainActor
+    private struct DemoWorld {
+        let now: Int64
+        let zone: TimeZone
+        let mode: DemoHomes
+        let screen: String?
+
+        let mom = Home(householdId: "demo-mom", label: "Mom")
+        let dad = Home(householdId: "demo-dad", label: "Dad")
+        let grandma = Home(householdId: "demo-grandma", label: "Grandma")
+
+        private var today: LocalDay { LocalDay(millis: now, timeZone: zone) }
+        private var yesterday: LocalDay { today.adding(days: -1) }
+
+        private func at(_ day: LocalDay, _ hour: Int, _ minute: Int) -> Int64 {
             day.millis(hour: hour, minute: minute, timeZone: zone)
         }
 
-        private static func momState(now: Int64, zone: TimeZone) -> HomeFeedState {
-            let today = LocalDay(millis: now, timeZone: zone)
-            let yesterday = today.adding(days: -1)
-            let earlier = today.adding(days: -2)
+        var homes: [Home] {
+            switch mode {
+            case .two: [mom, dad]
+            case .one: [mom]
+            case .states: [mom, dad, grandma]
+            case .waiting: [mom, dad]
+            case .pairing: []
+            }
+        }
+
+        /// A home just paired has no character yet.
+        private var freshCharacter: Bool { screen == "character" }
+
+        var extras: DemoExtras {
+            let pictureOfMom = Illustration(day: yesterday, jpeg: sketchJPEG(DemoSketches.momWatering, pixelWidth: 900), model: "demo")
+            let pictureOfDad = Illustration(day: yesterday, jpeg: sketchJPEG(DemoSketches.dadReading, pixelWidth: 900), model: "demo")
+            let momCharacter = freshCharacter ? nil : sketchJPEG(DemoSketches.momCharacter, pixelWidth: 512)
+            let digest = WeeklyDigest(
+                weekStartMillis: currentWeek(nowMillis: now, timeZone: zone).startMillis,
+                summaryText: "A quiet week with a rhythm: the field on most mornings, tea by the window in the afternoon. Thursday was tea with friends. The cat came by three times.",
+                captionCount: 32
+            )
+            return DemoExtras(
+                pictures: [
+                    mom.householdId: DemoPictureModel(
+                        character: momCharacter,
+                        illustrations: freshCharacter ? [] : [pictureOfMom],
+                        maker: freshCharacter ? .asking(agreed: true) : .idle()
+                    ),
+                    dad.householdId: DemoPictureModel(character: nil, illustrations: mode == .two || mode == .waiting ? [pictureOfDad] : []),
+                    grandma.householdId: DemoPictureModel(character: nil, illustrations: [])
+                ],
+                digests: [
+                    mom.householdId: DemoDigestModel(card: .ready(digest)),
+                    dad.householdId: DemoDigestModel(card: .canWrite())
+                ]
+            )
+        }
+
+        func feeds() -> [String: HomeFeed] {
+            let states = [
+                mom.householdId: mode == .waiting ? notUpYet() : momState(),
+                dad.householdId: mode == .states ? dadWithNotice() : dadState(),
+                grandma.householdId: grandmaState()
+            ]
+            return Dictionary(uniqueKeysWithValues: homes.map { home in
+                (home.householdId, HomeFeed(householdId: home.householdId, services: nil, initial: states[home.householdId] ?? HomeFeedState()))
+            })
+        }
+
+        func screens() -> Screens {
+            let first = homes.first?.householdId
+            switch screen {
+            case "detail": return Screens().openingDetail(first)
+            case "sheet": return Screens().openingDetail(first).openingSettings(first.map { SettingsRequest(householdId: $0) })
+            case "call": return Screens().openingSettings(homes.dropFirst().first.map { SettingsRequest(householdId: $0.householdId, focusPhone: true) })
+            case "send": return Screens().sending(true)
+            case "character": return Screens().openingCharacter(first)
+            case "add": return Screens().addingHome(true)
+            default: return Screens()
+            }
+        }
+
+        var pairingForm: PairingForm {
+            guard mode == .pairing || screen == "add" else { return PairingForm() }
+            return PairingForm().withCode("482913").withLabel("Mom").withPhone("0268-00-0000")
+        }
+
+        /// Send with Haruto's photo chosen for every home.
+        var sendForm: SendForm? {
+            guard screen == "send" else { return nil }
+            let jpeg = sketchJPEG(DemoSketches.harutoPhoto, pixelWidth: 888)
+            let start = homes.reduce(SendForm(targets: .start(HomeList(homes)))) { form, home in
+                homes.count > 1 ? form.toggling(home.householdId) : form
+            }
+            let picking = start.picking()
+            return picking.prepared(.ready(EncodedPhoto(jpeg: jpeg, width: 888, height: 666)), pick: picking.pick, id: "demo-send")
+        }
+
+        private func momState() -> HomeFeedState {
             let letters = [
-                sampleLetter(nowMillis: now, timeZone: zone),
                 DailyLetter(
-                    id: earlier.description, day: earlier,
+                    id: yesterday.description, day: yesterday,
+                    text: "Teruko came back from the field around ten and had tea by the window. In the afternoon she looked at the photo Haruto sent for a while. The cat came to the veranda again.",
+                    source: .onDevice, sentAtMillis: at(today, 6, 41), upAtMillis: at(today, 6, 40)
+                ),
+                DailyLetter(
+                    id: today.adding(days: -2).description, day: today.adding(days: -2),
                     text: "Teruko spent the morning in the field and had a long call in the afternoon. The cat slept on the veranda.",
-                    source: .inCloud, upAtMillis: at(yesterday, 6, 25, zone)
+                    source: .inCloud, sentAtMillis: at(yesterday, 6, 26), upAtMillis: at(yesterday, 6, 25)
+                ),
+                DailyLetter(
+                    id: today.adding(days: -3).description, day: today.adding(days: -3),
+                    text: "A friend came by with persimmons, and they sat on the veranda until the sun went down.",
+                    source: .onDevice, sentAtMillis: at(today.adding(days: -2), 6, 50), upAtMillis: at(today.adding(days: -2), 6, 50)
                 )
             ]
             let captions = [
-                CaptionEntry(id: "m1", capturedAtMillis: at(today, 7, 10, zone), text: "Teruko seems to be having breakfast at the table.", source: .onDevice),
-                CaptionEntry(id: "m2", capturedAtMillis: at(today, 9, 40, zone), text: "She seems to be watering the plants by the window.", source: .onDevice),
-                CaptionEntry(id: "m3", capturedAtMillis: at(today, 10, 55, zone), text: "Teruko came back with a basket of vegetables.", source: .inCloud),
-                CaptionEntry(id: "m4", capturedAtMillis: at(today, 12, 20, zone), text: "She seems to be resting on the sofa with tea.", source: .onDevice)
+                CaptionEntry(id: "m1", capturedAtMillis: at(today, 6, 48), text: "Opening the curtains in the living room", source: .onDevice),
+                CaptionEntry(id: "m2", capturedAtMillis: at(today, 6, 55), text: "Making tea in the kitchen", source: .inCloud),
+                CaptionEntry(id: "m3", capturedAtMillis: at(today, 7, 5), text: "Having breakfast at the table", source: .onDevice),
+                CaptionEntry(id: "m4", capturedAtMillis: at(today, 8, 31), text: "Sitting at the table with a cup", source: .onDevice),
+                CaptionEntry(id: "m5", capturedAtMillis: at(today, 9, 12), text: "Watering the plants on the veranda", source: .onDevice)
             ]
+            let photo = SentPhoto(
+                id: "demo-photo", addedAtMillis: at(yesterday, 18, 0),
+                jpeg: sketchJPEG(DemoSketches.harutoPhoto, pixelWidth: 640), note: "We won on Sunday!", from: "Haruto"
+            )
             return HomeFeedState()
                 .withLetters(letters)
                 .withCaptions(captions.filter { $0.capturedAtMillis <= now })
                 .withNotices([])
-                .withPhotos([SentPhoto(id: "demo-photo", addedAtMillis: now, jpeg: demoPhoto(), note: "We won on Sunday!")])
+                .withPhotos([photo])
         }
 
-        private static func dadState(now: Int64, zone: TimeZone) -> HomeFeedState {
-            let today = LocalDay(millis: now, timeZone: zone)
-            let earlier = today.adding(days: -2)
-            let letter = DailyLetter(
-                id: earlier.description, day: earlier,
-                text: "Kazuo read the newspaper by the window for most of the morning, then went out with Yoshiko after lunch. They came back with flowers for the table.",
-                source: .onDevice
-            )
+        private func dadState() -> HomeFeedState {
+            let upAt = mode == .waiting ? at(today, 5, 50) : at(today, 7, 15)
             return HomeFeedState()
-                .withLetters([letter])
+                .withLetters([dadLetter(sentAt: upAt + 60_000, upAt: upAt)])
                 .withCaptions([])
-                .withNotices([AnomalyNotice(id: "late", detectedAtMillis: at(today, 9, 0, zone), kind: .lateWakeUp, message: "No movement seen yet this morning.")])
         }
 
-        /// A made-up photo: warm stripes, as a JPEG.
-        private static func demoPhoto() -> Data {
-            let size = CGSize(width: 640, height: 480)
-            let image = UIGraphicsImageRenderer(size: size).image { context in
-                let colors: [UIColor] = [.systemOrange, .systemYellow, .systemTeal, .systemGreen]
-                for (index, color) in colors.enumerated() {
-                    color.setFill()
-                    context.fill(CGRect(x: 0, y: CGFloat(index) * size.height / 4, width: size.width, height: size.height / 4))
-                }
-            }
-            return image.jpegData(compressionQuality: 0.8) ?? Data()
+        /// Early: yesterday's letter came yesterday; today's comes when she is up.
+        private func notUpYet() -> HomeFeedState {
+            let day = today.adding(days: -2)
+            return HomeFeedState()
+                .withLetters([DailyLetter(
+                    id: day.description, day: day,
+                    text: "Teruko spent the morning in the field and had a long call in the afternoon. The cat slept on the veranda.",
+                    source: .onDevice, sentAtMillis: at(yesterday, 6, 26), upAtMillis: at(yesterday, 6, 25)
+                )])
+                .withCaptions([])
+        }
+
+        /// The kiosk sent his letter at its deadline without a morning seen, with a notice.
+        private func dadWithNotice() -> HomeFeedState {
+            HomeFeedState()
+                .withLetters([dadLetter(sentAt: at(today, 9, 0), upAt: nil)])
+                .withCaptions([])
+                .withNotices([AnomalyNotice(id: "late", detectedAtMillis: at(today, 9, 0), kind: .lateWakeUp, message: "No movement yet this morning.")])
+        }
+
+        private func dadLetter(sentAt: Int64, upAt: Int64?) -> DailyLetter {
+            DailyLetter(
+                id: yesterday.description, day: yesterday,
+                text: "He read the newspaper at the low table all morning and went out for a walk after lunch. A neighbour came by with persimmons in the evening, and they talked on the step for a while.",
+                source: .inCloud, sentAtMillis: sentAt, upAtMillis: upAt
+            )
+        }
+
+        /// Her letter came yesterday; today's comes when she is up.
+        private func grandmaState() -> HomeFeedState {
+            let day = today.adding(days: -2)
+            return HomeFeedState()
+                .withLetters([DailyLetter(
+                    id: day.description, day: day, text: "She baked bread in the morning and read by the window.",
+                    source: .onDevice, sentAtMillis: at(yesterday, 6, 10), upAtMillis: at(yesterday, 6, 10)
+                )])
+                .withCaptions([])
+        }
+    }
+
+    /// Numbers in memory only (the demo writes nothing).
+    private final class MemoryStringStorage: StringStorage, @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [String: String]
+
+        init(_ values: [String: String]) {
+            self.values = values
+        }
+
+        func string(forKey key: String) -> String? {
+            lock.withLock { values[key] }
+        }
+
+        @discardableResult
+        func set(_ value: String, forKey key: String) -> Bool {
+            lock.withLock { values[key] = value }
+            return true
+        }
+
+        func removeValue(forKey key: String) {
+            lock.withLock { values[key] = nil }
         }
     }
 #endif

@@ -49,12 +49,12 @@ public extension DigestOutcome {
 
 private let daysAfterMonday = 6
 
-/// The digest's week, Monday to Sunday, in the card's corner: "Nov 16\u{2013}22", "Nov 30 \u{2013} Dec 6".
+/// The digest's week, Monday to Sunday, at the card's top: "Nov 23 \u{2013} 29", "Nov 30 \u{2013} Dec 6".
 public func digestWeekLabel(weekStartMillis: Int64, timeZone: TimeZone) -> String {
     let monday = LocalDay(millis: weekStartMillis, timeZone: timeZone)
     let sunday = monday.adding(days: daysAfterMonday)
     let start = letterDayLabel(monday)
     return sunday.month == monday.month
-        ? "\(start)\u{2013}\(sunday.day)"
+        ? "\(start) \u{2013} \(sunday.day)"
         : "\(start) \u{2013} \(letterDayLabel(sunday))"
 }

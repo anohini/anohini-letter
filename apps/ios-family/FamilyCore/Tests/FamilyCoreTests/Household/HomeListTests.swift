@@ -120,31 +120,3 @@ struct HomeStoreTests {
         #expect(refusing.string(forKey: "householdId") == "h1")
     }
 }
-
-@Suite("Home selection")
-struct HomeSelectionTests {
-    private let mom = Home(householdId: "h1", label: "Mom")
-    private let dad = Home(householdId: "h2", label: "Dad")
-
-    @Test("no homes: pairing")
-    func none() {
-        #expect(homesView(homes: HomeList(), tab: nil) == nil)
-    }
-
-    @Test("one home shows its TODAY")
-    func one() {
-        #expect(homesView(homes: HomeList([mom]), tab: nil) == .today(mom))
-        #expect(homesView(homes: HomeList([mom]), tab: .all) == .today(mom))
-        #expect(homesView(homes: HomeList([mom]), tab: .home("gone")) == .today(mom))
-    }
-
-    @Test("two homes: All is the overview, a home's tab its TODAY")
-    func several() {
-        let homes = HomeList([mom, dad])
-        #expect(homesView(homes: homes, tab: nil) == .overview)
-        #expect(homesView(homes: homes, tab: .all) == .overview)
-        #expect(homesView(homes: homes, tab: .home("h2")) == .today(dad))
-        #expect(homesView(homes: homes, tab: .home("removed")) == .overview)
-        #expect(homesView(homes: homes, tab: .add) == .overview)
-    }
-}

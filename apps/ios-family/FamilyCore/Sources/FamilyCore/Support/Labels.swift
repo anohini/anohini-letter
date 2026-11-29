@@ -11,22 +11,27 @@ private let longMonths = [
     "July", "August", "September", "October", "November", "December"
 ]
 private let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+private let shortWeekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 private func hourAndMinute(_ millis: Int64, _ timeZone: TimeZone) -> (hour: Int, minute: Int) {
     let parts = LocalDay.calendar(timeZone).dateComponents([.hour, .minute], from: Date(millis: millis))
     return (parts.hour ?? 0, parts.minute ?? 0)
 }
 
-/// 24-hour "HH:mm" in `timeZone` (a note's time).
-public func timeLabel(_ millis: Int64, timeZone: TimeZone) -> String {
-    let time = hourAndMinute(millis, timeZone)
-    return String(format: "%02d:%02d", time.hour, time.minute)
-}
-
-/// "6:40": the wake-up time, 24-hour, without a leading zero.
-public func wakeUpLabel(_ millis: Int64, timeZone: TimeZone) -> String {
+/// "9:12": 24-hour, without a leading zero (a moment on a detail, a notice).
+public func clockLabel(_ millis: Int64, timeZone: TimeZone) -> String {
     let time = hourAndMinute(millis, timeZone)
     return String(format: "%d:%02d", time.hour, time.minute)
+}
+
+/// "6:40": the wake-up time on the sun tag.
+public func wakeUpLabel(_ millis: Int64, timeZone: TimeZone) -> String {
+    clockLabel(millis, timeZone: timeZone)
+}
+
+/// "Sun, Nov 29": today, at the top of Home.
+public func headerDateLabel(_ day: LocalDay) -> String {
+    "\(shortWeekdays[day.weekdayIndex]), \(letterDayLabel(day))"
 }
 
 /// "Nov 28": the date in the letter's corner.

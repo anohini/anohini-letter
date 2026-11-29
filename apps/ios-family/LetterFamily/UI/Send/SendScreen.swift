@@ -2,76 +2,57 @@ import FamilyCore
 import PhotosUI
 import SwiftUI
 
-let photoIntroText = "Sent resized, without location data."
-let photoNoteLabel = "A few words"
-let senderNameLabel = "Your name"
+let closeLabel = "Close"
 let sendingLabel = "Sending..."
+let wordsPlaceholder = "A few words for the frame"
+let senderNamePlaceholder = "Your name"
 
-/// The second screen behind "Send" (Android `SendScreen` + `PhotoSection`), in steps (owner,
-/// 2026-11-29: "separate choosing the picture from sending it"), on one felt card: the photo
-/// (`PhotoChoice`), a few optional words and the sender's name, from the overview the home
-/// chips (none chosen at first), then "Send", the only thing that sends: its progress shows
-/// on the pill, then a short confirmation, and the form starts over. The chosen photo is
-/// resized right after picking and held in memory only, until it is sent, cleared or this
-/// screen is left. Below, the photos sent lately to the chosen home (long-press to remove).
-/// The round Back button returns.
+/// Send (the gold button on Home), full screen on the felt: the homes as felt tiles in two
+/// columns (tap to choose; one home is chosen already, with two or more none is), then the
+/// photo (choose one; it shows in a Deep Indigo felt frame with a cross and "Change"), a few
+/// words for the frame (with a photo only, 80 characters) and the sender's name, the line
+/// saying whose frame it goes up on, and the gold "Send to Mom" button, on once a photo and
+/// a home are chosen. The chosen photo is resized right after picking and held in memory
+/// only, until it is sent, cleared or this screen is left. After a send Home shows a short
+/// confirmation; a home that was missed keeps the photo here, with only that home chosen.
 struct SendScreen: View {
     let model: FamilyModel
-    let onBack: () -> Void
 
     @State private var form: SendForm
-    @State private var removing: (householdId: String, photoId: String)?
 
-    init(model: FamilyModel, initialTargets: SendTargets, onBack: @escaping () -> Void) {
+    init(model: FamilyModel) {
         self.model = model
-        self.onBack = onBack
-        _form = State(initialValue: SendForm(targets: initialTargets))
+        _form = State(initialValue: model.demoSendForm ?? SendForm(targets: .start(model.homes)))
     }
 
     var body: some View {
         let current = form.within(model.homes)
         ZStack {
-            PaperBackground {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        LetterIconButton(systemImage: "arrow.left", label: backLabel, action: onBack)
-                            .padding(.leading, -4)
-                        LetterFeltCard(spacing: 14) { steps(current) }
+            FeltFill(felt: .ivory).ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    PlainIconButton(systemImage: "xmark", label: closeLabel, color: Palette.inkMuted, action: { model.closeSend() })
+                        .padding(.leading, -8)
+                    HomeTiles(model: model, targets: current.targets) { form = form.toggling($0) }
+                        .disabled(current.isSending)
+                    PhotoSlot(form: current, onPicked: pick, onClear: { form = form.clearingPhoto() })
+                        .padding(.top, 6)
+                    if current.photo != nil {
+                        WordsFields(model: model)
+                            .padding(.top, 14)
+                            .disabled(current.isSending)
                     }
-                    .padding(.horizontal, screenPaddingHorizontal)
-                    .padding(.vertical, 12)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .padding(.horizontal, 20)
+                .padding(.top, 4)
+                .padding(.bottom, 16)
             }
-            .accessibilityHidden(removing != nil)
-            if let removing {
-                RemovePhotoDialog(onRemove: {
-                    self.removing = nil
-                    remove(removing)
-                }, onDismiss: { self.removing = nil })
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
-        .onAppear { current.targets.homes.forEach { model.feed(for: $0.householdId)?.startPhotos() } }
-    }
-
-    @ViewBuilder
-    private func steps(_ current: SendForm) -> some View {
-        PhotoChoice(form: current, onPicked: pick, onClear: { form = form.clearingPhoto() })
-        PhotoNoteFields(model: model)
-            .disabled(current.isSending)
-        if current.targets.showsChips {
-            HomeChips(targets: current.targets) { form = form.toggling($0) }
-                .disabled(current.isSending)
-        }
-        SendPill(form: current) { send(current) }
-        if let message = current.message {
-            Text(message).letterFont(LetterType.bodyMedium).foregroundStyle(Palette.ink)
-        }
-        QuietText(text: photoIntroText)
-        if let photosHome = current.targets.photosHomeId.flatMap(model.feed(for:)), !photosHome.state.photos.isEmpty {
-            SentPhotoStrip(photos: photosHome.state.photos) { photoId in
-                removing = (photosHome.householdId, photoId)
-            }
+        .safeAreaInset(edge: .bottom) {
+            SendFoot(form: current) { send(current) }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
         }
     }
 
@@ -95,105 +76,86 @@ struct SendScreen: View {
         form = current.sending()
         Task {
             let result = await model.sendPhoto(chosen.photo, to: current.targets)
-            form = form.sent(result)
-        }
-    }
-
-    private func remove(_ photo: (householdId: String, photoId: String)) {
-        Task {
-            if let message = await model.deletePhoto(householdId: photo.householdId, photoId: photo.photoId) {
-                form = form.withMessage(message)
+            let after = form.sent(result)
+            if result.failed.isEmpty {
+                model.closeSend(confirmation: after.message)
+            } else {
+                form = after
             }
         }
     }
 }
 
-/// "Send": on only with a photo and a home chosen; while sending, a spinner and "Sending..."
-/// on the pill itself.
-private struct SendPill: View {
+/// Above the button whose frame it goes up on (or why it could not go), then the gold button.
+private struct SendFoot: View {
     let form: SendForm
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            if form.isSending {
-                HStack(spacing: 10) {
-                    ProgressView()
-                        .tint(Palette.warmIvory)
-                        .accessibilityHidden(true)
-                    Text(sendingLabel)
-                        .letterFont(LetterType.labelLarge)
-                        .foregroundStyle(Palette.warmIvory)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: letterTouchTarget)
-            } else {
-                IconPillLabel(systemImage: "paperplane.fill", label: sendLabel, emphasized: true, fullWidth: true)
+        VStack(spacing: 12) {
+            if let message = form.message {
+                Text(message)
+                    .letterFont(FeltType.quiet)
+                    .foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+            } else if let line = frameLine(form.targets) {
+                Text(line)
+                    .letterFont(FeltType.quiet)
+                    .foregroundStyle(Palette.inkQuiet)
+                    .multilineTextAlignment(.center)
             }
+            GoldButton(
+                label: form.isSending ? sendingLabel : sendButtonLabel(form.targets),
+                systemImage: "paperplane",
+                busy: form.isSending,
+                action: action
+            )
+            .disabled(!form.canSend && !form.isSending)
+            .allowsHitTesting(!form.isSending)
         }
-        .buttonStyle(iconPillStyle(emphasized: true))
-        .disabled(!form.canSend && !form.isSending)
-        .allowsHitTesting(!form.isSending)
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// The home chips on the overview's send: each home's name on felt, the chosen ones in Deep
-/// Indigo with a check. None is chosen at first.
-private struct HomeChips: View {
-    let targets: SendTargets
-    let onToggle: (String) -> Void
-
-    var body: some View {
-        FlowLayout(spacing: 10) {
-            ForEach(targets.homes) { home in
-                let chosen = targets.chosen.contains(home.householdId)
-                Button { onToggle(home.householdId) } label: {
-                    IconPillLabel(systemImage: chosen ? "checkmark" : "house", label: home.label, emphasized: chosen)
-                }
-                .buttonStyle(iconPillStyle(emphasized: chosen))
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-/// The optional words sent with the photo (one line, with an "n/80" counter) and the
-/// sender's name (remembered on this phone).
-private struct PhotoNoteFields: View {
+/// A few words for the frame (two lines, 80 characters, the counter under it) and, beside the
+/// counter, the sender's name (remembered on this phone).
+private struct WordsFields: View {
     let model: FamilyModel
+
+    @FocusState private var wordsFocused: Bool
 
     var body: some View {
         let draft = model.photoNote
-        VStack(alignment: .leading, spacing: 8) {
-            FeltTextField(
-                label: photoNoteLabel,
-                text: Binding(get: { draft.message }, set: model.photoMessageChanged),
-                supporting: photoNoteCounter(draft.message),
-                submitLabel: .next
-            )
-            FeltTextField(
-                label: senderNameLabel,
-                text: Binding(get: { draft.name }, set: model.photoNameChanged),
-                capitalization: .words,
-                contentType: .givenName
-            )
-        }
-    }
-}
-
-private struct RemovePhotoDialog: View {
-    let onRemove: () -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
-        FeltDialog(
-            title: "Remove this photo?",
-            actions: [FeltDialogAction(label: "Keep", action: onDismiss), FeltDialogAction(label: removeLabel, main: true, action: onRemove)],
-            onDismiss: onDismiss
-        ) {
-            DialogBody(text: "It will no longer appear on the home frame.")
+        VStack(alignment: .leading, spacing: 6) {
+            TextField(wordsPlaceholder, text: Binding(get: { draft.message }, set: model.photoMessageChanged), axis: .vertical)
+                .lineLimit(2, reservesSpace: true)
+                .letterFont(FeltType.words)
+                .foregroundStyle(Palette.ink)
+                .tint(Palette.ink)
+                .focused($wordsFocused)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .paperField(radius: 14, focused: wordsFocused)
+                .accessibilityLabel(wordsPlaceholder)
+            HStack(spacing: 8) {
+                Text("From")
+                    .letterFont(FeltType.tiny)
+                    .foregroundStyle(Palette.inkQuiet)
+                    .accessibilityHidden(true)
+                TextField(senderNamePlaceholder, text: Binding(get: { draft.name }, set: model.photoNameChanged))
+                    .letterFont(FeltType.quiet)
+                    .foregroundStyle(Palette.ink)
+                    .tint(Palette.ink)
+                    .textContentType(.givenName)
+                    .textInputAutocapitalization(.words)
+                    .frame(maxWidth: 160)
+                    .accessibilityLabel(senderNamePlaceholder)
+                Spacer()
+                Text(photoNoteCounter(draft.message))
+                    .letterFont(FeltType.tiny)
+                    .foregroundStyle(Palette.inkQuiet)
+                    .accessibilityLabel("\(draft.message.utf16.count) of \(photoNoteMaxChars) characters")
+            }
         }
     }
 }

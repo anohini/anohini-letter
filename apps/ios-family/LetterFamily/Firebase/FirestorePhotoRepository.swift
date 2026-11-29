@@ -44,7 +44,8 @@ struct FirestorePhotoRepository: PhotoRepository {
             id: document.documentID,
             addedAtMillis: millisOrNil(data[PhotoFields.addedAt]) ?? 0,
             jpeg: jpeg,
-            note: trimmedOrNil(data[PhotoFields.note] as? String)
+            note: trimmedOrNil(data[PhotoFields.note] as? String),
+            from: trimmedOrNil(data[PhotoFields.from] as? String)
         )
     }
 }

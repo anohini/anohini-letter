@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// Letter, the family app (Android `apps/family`): pairs with one or more home terminals
-/// with their 6-digit codes (anonymous sign-in), then shows felt tabs ("All" with several
-/// homes, one per home, "+") on the tab chosen last: Ano's daily letter, this morning's
-/// wake-up time, a few of today's notes, the frame with "Send" (a photo and a few words back
-/// to the home frame), and the "All notes" fold; each home's sheet holds its settings. Every letter and note carries its route (gold on the home terminal,
-/// silver in the cloud). Everything is cut from the kiosk room's felt, with as few words as
-/// possible and no headings.
+/// with their 6-digit codes (anonymous sign-in), then opens on Home: today's date and one
+/// felt card per home with today's letter (Ano's picture, its first lines, or when it
+/// comes), a notice on top. A card opens the home's day: the letter on paper with earlier
+/// days, "Call", today's moments, the photo on her frame and the weekly digest; "Send" sends
+/// a photo and a few words to the home frames. Every letter and note carries its route (gold
+/// on the home terminal, silver in the cloud). Cut from the kiosk room's felt, few words.
 @main
 struct LetterFamilyApp: App {
     @State private var model: FamilyModel

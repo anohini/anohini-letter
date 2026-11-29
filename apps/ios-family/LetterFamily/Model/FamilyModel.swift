@@ -2,10 +2,11 @@ import FamilyCore
 import Foundation
 import Observation
 
-/// Startup -> pairing -> the homes, behind felt tabs: "All" (the overview, with two or more
-/// homes), one tab per home (its TODAY) and "+" (Android `FamilyViewModel`, for several
-/// homes). Holds the homes on this phone, the tab chosen last and one live `HomeFeed` per
-/// home; every change replaces an immutable value.
+/// Startup -> pairing -> Home (owner, 2026-11-29: every home at a glance): one card per home,
+/// a tap opens its detail, "..." its settings, "Send" the sending screen, "+" pairing (then
+/// the character screen). Holds the homes on this phone, one live `HomeFeed` per home, each
+/// home's phone number (kept on this phone only) and what is open over Home; every change
+/// replaces an immutable value.
 @MainActor
 @Observable
 final class FamilyModel {
@@ -21,47 +22,42 @@ final class FamilyModel {
     private(set) var homes = HomeList()
     /// One live feed per home.
     private(set) var feeds: [String: HomeFeed] = [:]
-    /// The tab chosen last (kept across launches); what it shows is `shownTab`.
-    private(set) var tabChoice = HomeTabChoice()
-    /// "Add a home" is open over the homes (the first pairing needs no flag: no homes yet).
-    private(set) var isAddingHome = false
+    /// What is open over Home.
+    private(set) var screens = Screens()
+    /// Each home's number for "Call", by household ID (on this phone only).
+    private(set) var phoneNumbers: [String: String] = [:]
     private(set) var pairingForm = PairingForm()
     /// The few words and the name typed for the next photo.
     private(set) var photoNote = PhotoNoteDraft()
+    /// A short line on Home after a send ("Sent to Mom."), for a few seconds.
+    private(set) var toast: String?
 
     /// Nil in the debug demo: no Firebase at all.
     @ObservationIgnored let services: FamilyServices?
     @ObservationIgnored let hooks: FamilyHooks
+    @ObservationIgnored let phones: any PhoneNumberStore
     @ObservationIgnored private(set) var uid: String?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    /// Debug demo only: the sending screen opens with this form (a photo already chosen).
+    @ObservationIgnored var demoSendForm: SendForm?
 
-    init(services: FamilyServices?, hooks: FamilyHooks) {
+    init(services: FamilyServices?, hooks: FamilyHooks, phones: any PhoneNumberStore) {
         self.services = services
         self.hooks = hooks
+        self.phones = phones
     }
 
     static func live() -> FamilyModel {
         let services = FamilyServices.live()
-        return FamilyModel(services: services, hooks: .live(services: services))
-    }
-
-    /// What the homes show; nil when there are none (pairing).
-    var homesView: HomesView? {
-        FamilyCore.homesView(homes: homes, tab: tabChoice.last)
-    }
-
-    /// The tab row: "All" with two or more homes, one tab per home, then "+".
-    var tabs: [HomeTab] {
-        homeTabs(homes)
-    }
-
-    /// The tab whose screen shows; nil without homes.
-    var shownTab: HomeTab? {
-        tabChoice.shown(in: homes)
+        return FamilyModel(
+            services: services, hooks: .live(services: services),
+            phones: KeyValuePhoneNumberStore(storage: KeychainStorage.phones)
+        )
     }
 
     /// The pairing screen: before the first home, and while adding one.
     var showsPairing: Bool {
-        phase == .ready && (homes.isEmpty || isAddingHome)
+        phase == .ready && (homes.isEmpty || screens.isAddingHome)
     }
 
     func start() {
@@ -72,7 +68,6 @@ final class FamilyModel {
                 let result = try await services.startup.resolve()
                 uid = result.uid
                 photoNote = PhotoNoteDraft().withName(services.senderName.load() ?? "")
-                tabChoice = HomeTabChoice(last: services.lastTab.load())
                 setHomes(result.homes, save: false)
                 phase = .ready
             } catch {
@@ -97,34 +92,20 @@ final class FamilyModel {
         feeds[home.householdId].map { HomeContext(home: home, feed: $0) }
     }
 
-    /// The recent notices of every home, newest first, labelled when there are several homes.
-    func notices(nowMillis: Int64) -> [HomeNotice] {
-        noticesAcrossHomes(homes: homes, noticesByHome: feeds.mapValues(\.state.notices), nowMillis: nowMillis)
+    func pictures(for home: Home) -> (any PictureSource)? {
+        context(for: home).flatMap(hooks.extras.pictures(for:))
     }
 
-    /// One overview card per home.
+    func digest(for home: Home) -> (any DigestSource)? {
+        context(for: home).flatMap(hooks.extras.digest(for:))
+    }
+
+    /// One card per home, a home with a notice first.
     func cards(nowMillis: Int64, timeZone: TimeZone) -> [HomeCard] {
-        homeCards(homes: homes, states: feeds.mapValues(\.state), nowMillis: nowMillis, timeZone: timeZone)
-    }
-
-    /// A tab tapped: "All" or a home is shown (and kept for the next launch); "+" adds a home.
-    func selectTab(_ tab: HomeTab) {
-        if tab == .add {
-            beginAddingHome()
-        } else {
-            remember(tabChoice.selecting(tab, in: homes))
-        }
-    }
-
-    /// A card on the overview: that home's tab.
-    func openHome(_ householdId: String) {
-        selectTab(.home(householdId))
-    }
-
-    private func remember(_ choice: HomeTabChoice) {
-        guard choice != tabChoice else { return }
-        tabChoice = choice
-        services?.lastTab.save(choice.last)
+        let pictured = Dictionary(uniqueKeysWithValues: homes.homes.map { home in
+            (home.householdId, pictures(for: home)?.state.picturedDays ?? [])
+        })
+        return homeCards(homes: homes, states: feeds.mapValues(\.state), picturedDays: pictured, nowMillis: nowMillis, timeZone: timeZone)
     }
 
     /// A blank label keeps the old one.
@@ -132,20 +113,25 @@ final class FamilyModel {
         setHomes(homes.renaming(householdId, to: label))
     }
 
-    /// Forgets the home on this phone (its membership stays in Firestore; pairing again
-    /// needs a new code). The last home gone: pairing.
+    /// Forgets the home on this phone, with its number (its membership stays in Firestore;
+    /// pairing again needs a new code). The last home gone: pairing.
     func removeHome(_ householdId: String) {
-        remember(tabChoice.removed(householdId))
+        screens = screens.forgetting(householdId)
+        phones.save(householdId: householdId, number: nil)
         setHomes(homes.removing(householdId))
     }
 
-    /// The homes change: saved, feeds started for new ones and stopped for removed ones, F2 told.
+    /// The homes change: saved, feeds started for new ones and stopped for removed ones, the
+    /// numbers read, the extras told.
     func setHomes(_ list: HomeList, save: Bool = true) {
         homes = list
         if save, let services, let uid, !services.store.save(uid: uid, homes: list) {
             FamilyLog.household.warning("Could not keep the homes on this phone")
         }
         syncFeeds()
+        phoneNumbers = Dictionary(uniqueKeysWithValues: list.homes.compactMap { home in
+            phones.load(householdId: home.householdId).map { (home.householdId, $0) }
+        })
         hooks.lifecycle.homesChanged(list.homes.compactMap(context(for:)))
     }
 
@@ -163,27 +149,104 @@ final class FamilyModel {
         feeds = next
     }
 
+    // MARK: What is open over Home
+
+    func openDetail(_ householdId: String) {
+        screens = screens.openingDetail(householdId)
+    }
+
+    func closeDetail() {
+        screens = screens.openingDetail(nil)
+    }
+
+    func openSettings(_ householdId: String, focusPhone: Bool = false) {
+        screens = screens.openingSettings(SettingsRequest(householdId: householdId, focusPhone: focusPhone))
+    }
+
+    func closeSettings() {
+        screens = screens.openingSettings(nil)
+    }
+
+    func openSend() {
+        screens = screens.sending(true)
+    }
+
+    /// Back to Home; after a send, its short confirmation shows there a while.
+    func closeSend(confirmation: String? = nil) {
+        screens = screens.sending(false)
+        if let confirmation { showToast(confirmation) }
+    }
+
+    func openCharacter(_ householdId: String) {
+        screens = screens.openingCharacter(householdId)
+    }
+
+    func closeCharacter() {
+        screens = screens.openingCharacter(nil)
+    }
+
+    private func showToast(_ text: String) {
+        toastTask?.cancel()
+        toast = text
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.toast = nil
+        }
+    }
+
+    // MARK: Call
+
+    /// The number typed in a home's settings, kept on this phone at once.
+    func phoneChanged(_ householdId: String, _ raw: String) {
+        let number = phoneNumberInput(raw)
+        phones.save(householdId: householdId, number: number)
+        phoneNumbers = phoneNumbers.merging([householdId: number]) { _, new in new }.filter { !$0.value.isEmpty }
+    }
+
+    /// "Call Mom": the phone's call prompt with her number, or her settings at the number field.
+    func call(_ householdId: String) {
+        switch callAction(storedNumber: phoneNumbers[householdId]) {
+        case let .dial(link):
+            Dialer.open(link)
+        case .askForNumber:
+            openSettings(householdId, focusPhone: true)
+        }
+    }
+
+    // MARK: Debug demo
+
     /// The debug demo: fixed homes and feeds, no Firebase.
-    func showDemo(homes list: HomeList, feeds demoFeeds: [String: HomeFeed]) {
+    func showDemo(homes list: HomeList, feeds demoFeeds: [String: HomeFeed], screens open: Screens, pairingForm form: PairingForm) {
         homes = list
+        pairingForm = form
         feeds = demoFeeds
+        phoneNumbers = Dictionary(uniqueKeysWithValues: list.homes.compactMap { home in
+            phones.load(householdId: home.householdId).map { (home.householdId, $0) }
+        })
+        hooks.lifecycle.homesChanged(list.homes.compactMap(context(for:)))
         photoNote = PhotoNoteDraft(name: "Haruto")
+        screens = open
         phase = .ready
+    }
+
+    func showDemoWords(_ words: String) {
+        photoNote = photoNote.withMessage(words)
     }
 }
 
 // MARK: Pairing
 
 extension FamilyModel {
-    /// "Add a home": the pairing screen over the homes, with a way back.
+    /// "+": the pairing screen over Home, with a way back.
     func beginAddingHome() {
         pairingForm = PairingForm()
-        isAddingHome = true
+        screens = screens.addingHome(true)
     }
 
     func cancelAddingHome() {
         guard !pairingForm.isWorking else { return }
-        isAddingHome = false
+        screens = screens.addingHome(false)
         pairingForm = PairingForm()
     }
 
@@ -195,6 +258,13 @@ extension FamilyModel {
         pairingForm = pairingForm.withLabel(raw)
     }
 
+    /// The home's number typed with its name (optional; kept on this phone once paired).
+    func pairingPhoneChanged(_ raw: String) {
+        pairingForm = pairingForm.withPhone(raw)
+    }
+
+    /// Paired: the new home joins Home with the number typed for it (on this phone only) and
+    /// its character screen opens (Later skips it).
     func pair() {
         guard let services, pairingForm.canSubmit else { return }
         let form = pairingForm
@@ -203,11 +273,13 @@ extension FamilyModel {
             switch await services.pairingFlow.pair(rawCode: form.codeInput) {
             case let .paired(householdId):
                 if uid == nil { uid = try? await services.auth.currentOrAnonymousUid() }
-                setHomes(homes.adding(householdId: householdId, label: form.labelInput))
-                isAddingHome = false
+                keepPairedNumber(form, householdId: householdId, store: phones)
+                let list = homes.adding(householdId: householdId, label: form.labelInput)
+                setHomes(list)
+                // Next, her picture character (when the app offers pictures).
+                let offersPictures = list.home(householdId).flatMap(pictures(for:)) != nil
+                screens = screens.addingHome(false).openingCharacter(offersPictures ? householdId : nil)
                 pairingForm = PairingForm()
-                // The new home opens on its tab.
-                remember(tabChoice.paired(householdId))
             case let .failed(reason):
                 pairingForm = pairingForm.failed(reason)
             }

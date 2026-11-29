@@ -14,28 +14,33 @@ public struct EncodedPhoto: Equatable, Sendable {
 }
 
 /// A photo already sent to a home frame (`households/{id}/photos/{photoId}`), with the few
-/// words sent with it, if any. Equal by identity and words, not by its bytes.
+/// words sent with it and the sender's name, if any. Equal by identity and words, not by
+/// its bytes.
 public struct SentPhoto: Sendable, Identifiable, Hashable {
     public let id: String
     public let addedAtMillis: Int64
     public let jpeg: Data
     public let note: String?
+    /// The name the sender typed (`from`), only with words.
+    public let from: String?
 
-    public init(id: String, addedAtMillis: Int64, jpeg: Data, note: String? = nil) {
+    public init(id: String, addedAtMillis: Int64, jpeg: Data, note: String? = nil, from: String? = nil) {
         self.id = id
         self.addedAtMillis = addedAtMillis
         self.jpeg = jpeg
         self.note = note
+        self.from = from
     }
 
     public static func == (lhs: SentPhoto, rhs: SentPhoto) -> Bool {
-        lhs.id == rhs.id && lhs.addedAtMillis == rhs.addedAtMillis && lhs.note == rhs.note
+        lhs.id == rhs.id && lhs.addedAtMillis == rhs.addedAtMillis && lhs.note == rhs.note && lhs.from == rhs.from
     }
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
         hasher.combine(addedAtMillis)
         hasher.combine(note)
+        hasher.combine(from)
     }
 }
 

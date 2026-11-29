@@ -11,11 +11,11 @@ struct DigestServices: Sendable {
     }
 }
 
-/// The "This week" digest card for one household, in the "All notes" fold: read once when
-/// the home opens, written in the cloud on request. Android: `TimelineActions.kt` (digest).
+/// The weekly digest for one household, at the foot of its detail: read once when the home
+/// appears, written in the cloud on request. Android: `TimelineActions.kt` (digest).
 @MainActor
 @Observable
-final class DigestModel {
+final class DigestModel: DigestSource {
     let householdId: String
     private(set) var card: DigestCardState = .loading
 

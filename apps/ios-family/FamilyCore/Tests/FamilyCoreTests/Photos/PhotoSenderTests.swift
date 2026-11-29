@@ -96,7 +96,7 @@ struct PhotoNoteTests {
         let draft = PhotoNoteDraft().withMessage(String(repeating: "a", count: 90) + "\n").withName("Haruto\nTanaka the third of his name")
         #expect(draft.message.count == 80)
         #expect(draft.name == "Haruto Tanaka the th")
-        #expect(photoNoteCounter("We won") == "6/80")
+        #expect(photoNoteCounter("We won") == "6 / 80")
     }
 
     @Test("a note only with words; a name only with a note")
@@ -119,33 +119,34 @@ struct PhotoNoteTests {
 struct SendTargetTests {
     private let mom = Home(householdId: "h1", label: "Mom")
     private let dad = Home(householdId: "h2", label: "Dad")
+    private let grandma = Home(householdId: "h3", label: "Grandma")
 
-    @Test("from a home's TODAY: that home, fixed")
-    func single() {
-        let targets = SendTargets.single(mom)
-        #expect(targets.chosenIds == ["h1"])
-        #expect(targets.canSend)
-        #expect(!targets.showsChips)
-        #expect(targets.toggling("h1") == targets)
-        #expect(targets.photosHomeId == "h1")
+    @Test("one home is chosen already; with two or more none is")
+    func start() {
+        let one = SendTargets.start(HomeList([mom]))
+        #expect(one.chosenIds == ["h1"])
+        #expect(one.canSend)
+        let two = SendTargets.start(HomeList([mom, dad]))
+        #expect(two.homes == [mom, dad])
+        #expect(two.chosenIds.isEmpty)
+        #expect(!two.canSend)
+        #expect(SendTargets.start(HomeList()).chosenIds.isEmpty)
     }
 
-    @Test("from the overview: none chosen at first; chips toggle, in the family's order")
-    func choosing() {
-        let targets = SendTargets.choosing(from: HomeList([mom, dad]))
-        #expect(!targets.canSend)
-        #expect(targets.photosHomeId == nil)
+    @Test("a tile toggles, in the family's order; the one home can be let go too")
+    func toggling() {
+        let targets = SendTargets.start(HomeList([mom, dad]))
         let both = targets.toggling("h2").toggling("h1")
         #expect(both.chosenIds == ["h1", "h2"])
-        #expect(both.photosHomeId == nil)
+        #expect(both.chosenHomes == [mom, dad])
         #expect(both.toggling("h1").chosenIds == ["h2"])
-        #expect(both.toggling("h1").photosHomeId == "h2")
         #expect(targets.toggling("unknown") == targets)
+        #expect(SendTargets.start(HomeList([mom])).toggling("h1").chosenIds.isEmpty)
     }
 
     @Test("a home removed meanwhile is dropped")
     func removed() {
-        let both = SendTargets.choosing(from: HomeList([mom, dad])).toggling("h1").toggling("h2")
+        let both = SendTargets.start(HomeList([mom, dad])).toggling("h1").toggling("h2")
         let after = both.within(HomeList([dad]))
         #expect(after.homes == [dad])
         #expect(after.chosenIds == ["h2"])
@@ -153,10 +154,26 @@ struct SendTargetTests {
 
     @Test("after a send that missed a home, only that one stays chosen")
     func keepingChosen() {
-        let both = SendTargets.choosing(from: HomeList([mom, dad])).toggling("h1").toggling("h2")
+        let both = SendTargets.start(HomeList([mom, dad])).toggling("h1").toggling("h2")
         #expect(both.keepingChosen(["h2"]).chosenIds == ["h2"])
         #expect(both.keepingChosen(["h2"]).homes == [mom, dad])
-        #expect(SendTargets.single(mom).keepingChosen(["h1"]) == SendTargets.single(mom))
+    }
+
+    @Test("the gold button names who it goes to")
+    func buttonLabel() {
+        let three = SendTargets.start(HomeList([mom, dad, grandma]))
+        #expect(sendButtonLabel(three) == "Send")
+        #expect(sendButtonLabel(three.toggling("h1")) == "Send to Mom")
+        #expect(sendButtonLabel(three.toggling("h2").toggling("h1")) == "Send to Mom and Dad")
+        #expect(sendButtonLabel(three.toggling("h1").toggling("h2").toggling("h3")) == "Send to 3 homes")
+    }
+
+    @Test("the line above it: whose frame it goes up on")
+    func frameLines() {
+        let two = SendTargets.start(HomeList([mom, dad]))
+        #expect(frameLine(two) == nil)
+        #expect(frameLine(two.toggling("h1")) == "It goes up on Mom's frame today.")
+        #expect(frameLine(two.toggling("h1").toggling("h2")) == "It goes up on their frames today.")
     }
 }
 
@@ -177,13 +194,5 @@ struct PhotoViewingTests {
         #expect(zoomed.offsetY == 0)
         #expect(zoomed.transformed(zoom: 10, panX: 0, panY: 0, fitted: fitted, viewWidth: 400, viewHeight: 800).scale == photoMaxZoom)
         #expect(zoomed.transformed(zoom: 0.1, panX: 0, panY: 0, fitted: fitted, viewWidth: 400, viewHeight: 800) == PhotoZoom())
-    }
-
-    @Test("shows the tapped photo while the family still has it")
-    func chosen() {
-        let photos = [SentPhoto(id: "p1", addedAtMillis: 1, jpeg: Data())]
-        #expect(photoToView(photos, photoId: "p1")?.id == "p1")
-        #expect(photoToView(photos, photoId: "p2") == nil)
-        #expect(photoToView(photos, photoId: nil) == nil)
     }
 }

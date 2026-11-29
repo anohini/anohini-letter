@@ -55,7 +55,7 @@ public func photoNoteFields(_ note: PhotoNote?) -> [String: String] {
     return fields
 }
 
-/// "17/80" under the message field.
+/// "17 / 80" under the words field.
 public func photoNoteCounter(_ message: String) -> String {
-    "\(message.utf16.count)/\(photoNoteMaxChars)"
+    "\(message.utf16.count) / \(photoNoteMaxChars)"
 }

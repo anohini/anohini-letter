@@ -2,14 +2,14 @@ import FamilyCore
 import SwiftUI
 
 /*
- * Hook points for F2 (Ano's picture of the day, the picture character, the weekly digest),
- * built in parallel. The core app (F1) calls these and shows whatever they return; with
- * `FamilyHooks.none` nothing extra appears. F2 plugs in through `FamilyHooks.live(...)`
- * (FamilyHooks+Live.swift) and keeps its own files apart (LetterFamily/Pictures/,
- * LetterFamily/Digest/, FamilyCore's Pictures/ and Digest/).
+ * Hook points for Ano's pictures, the picture character and the weekly digest (built apart
+ * in LetterFamily/Pictures/, LetterFamily/Digest/, FamilyCore's Pictures/ and Digest/). The
+ * screens read these sources and draw them in their own felt; with `FamilyHooks.none`
+ * nothing extra appears. The real app plugs in through `FamilyHooks.live(...)`
+ * (FamilyHooks+Live.swift); the debug demo through `DemoExtras`.
  */
 
-/// What F2 sees of one home: the home (ID and label on this phone) and its live feed
+/// What the hooks see of one home: the home (ID and label on this phone) and its live feed
 /// (`feed.state.letters`, `feed.state.captions`, ... are observable).
 @MainActor
 struct HomeContext {
@@ -19,55 +19,69 @@ struct HomeContext {
     var householdId: String { home.householdId }
 }
 
-/// Ano's picture of the day (Android `LetterPictureFrame`, `LetterPicture`).
+/// One home's pictures: the character (made once, with consent) and Ano's picture of each
+/// letter's day, and the steps of making the character. Observable: views that read `state`
+/// follow it.
 @MainActor
-protocol LetterPictureSlot {
-    /// Above `letter`'s text on the letter paper in TODAY, between the date and the text.
-    /// Nil: no picture (no character, no scene, or not drawn yet and not being drawn).
-    func letterPicture(for letter: DailyLetter, in home: HomeContext) -> AnyView?
-
-    /// The small picture on the right of `home`'s card on the overview (its latest letter).
-    /// Nil: none. The core app puts it in a small felt frame, 72 pt square.
-    func letterThumbnail(for letter: DailyLetter, in home: HomeContext) -> AnyView?
+protocol PictureSource: AnyObject {
+    var state: PictureUiState { get }
+    func openMaker()
+    func changeConsent(_ agreed: Bool)
+    /// The one photo from the system picker: sent once to draw the character, then dropped.
+    func pickPhoto(_ photo: PickedPhoto)
+    /// "Use": only the confirmed character is kept, with consent.
+    func useCharacter()
+    func cancelMaker()
+    /// Pictures already drawn stay.
+    func removeCharacter()
 }
 
-/// F2's cards for one home (Android `DigestCard`, `CharacterCard`). Nil: nothing.
+/// One home's weekly digest. Observable: views that read `card` follow it.
 @MainActor
-protocol FoldCardsSlot {
-    /// The weekly digest card, in the home's "All notes" fold after today's other notes.
-    func digestCard(for home: HomeContext) -> AnyView?
+protocol DigestSource: AnyObject {
+    var card: DigestCardState { get }
+    func write()
+    func retry()
+}
 
-    /// The picture character card, in the home's sheet (owner, 2026-11-29: it is not a note).
-    func characterCard(for home: HomeContext) -> AnyView?
+/// Each home's pictures and digest; nil: none.
+@MainActor
+protocol HomeExtrasSlot {
+    func pictures(for home: HomeContext) -> (any PictureSource)?
+    func digest(for home: HomeContext) -> (any DigestSource)?
 }
 
 /// Told whenever the homes on the phone change: after startup, after pairing, a rename or a
-/// removal. F2 starts its listeners (character, illustrations, digest) for new homes and
-/// stops those of removed ones. The list is in the family's order; it is empty after the
-/// last home was removed.
+/// removal. The extras start their listeners (character, illustrations, digest) for new
+/// homes and stop those of removed ones. The list is in the family's order; it is empty
+/// after the last home was removed.
 @MainActor
 protocol HomesLifecycle {
     func homesChanged(_ homes: [HomeContext])
 }
 
-/// The three hooks together; `none` adds nothing.
+/// The hooks together; `none` adds nothing.
 @MainActor
 struct FamilyHooks {
-    var pictures: any LetterPictureSlot
-    var foldCards: any FoldCardsSlot
+    var extras: any HomeExtrasSlot
     var lifecycle: any HomesLifecycle
 
     static var none: FamilyHooks {
-        FamilyHooks(pictures: NoFamilyExtras(), foldCards: NoFamilyExtras(), lifecycle: NoFamilyExtras())
+        FamilyHooks(extras: NoFamilyExtras(), lifecycle: NoFamilyExtras())
     }
 }
 
 /// Adds nothing anywhere.
 @MainActor
-struct NoFamilyExtras: LetterPictureSlot, FoldCardsSlot, HomesLifecycle {
-    func letterPicture(for letter: DailyLetter, in home: HomeContext) -> AnyView? { nil }
-    func letterThumbnail(for letter: DailyLetter, in home: HomeContext) -> AnyView? { nil }
-    func digestCard(for home: HomeContext) -> AnyView? { nil }
-    func characterCard(for home: HomeContext) -> AnyView? { nil }
+struct NoFamilyExtras: HomeExtrasSlot, HomesLifecycle {
+    func pictures(for home: HomeContext) -> (any PictureSource)? { nil }
+    func digest(for home: HomeContext) -> (any DigestSource)? { nil }
     func homesChanged(_ homes: [HomeContext]) {}
+}
+
+extension PictureUiState {
+    /// The days Ano's picture of is shown (a picture being drawn is not shown yet).
+    var picturedDays: Set<LocalDay> {
+        Set(illustrations.keys)
+    }
 }

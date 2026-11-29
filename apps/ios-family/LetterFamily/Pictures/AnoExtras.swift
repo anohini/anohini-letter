@@ -3,11 +3,11 @@ import Observation
 import SwiftUI
 
 /// Ano's picture of the day, the picture character and the weekly digest, for every home on
-/// the phone (the F2 side of `FamilyHooks`). Each home gets its own `PictureModel` and
-/// `DigestModel` when it appears and loses them when it is removed; each home's letters are
-/// watched so its newest letter's picture is drawn once a character exists.
+/// the phone (the `HomeExtrasSlot` and `HomesLifecycle` hooks). Each home gets its own
+/// `PictureModel` and `DigestModel` when it appears and loses them when it is removed; each
+/// home's letters are watched so its newest letter's picture is drawn once a character exists.
 @MainActor
-final class AnoExtras: LetterPictureSlot, FoldCardsSlot, HomesLifecycle {
+final class AnoExtras: HomeExtrasSlot, HomesLifecycle {
     private let pictureServices: PictureServices
     private let digestServices: DigestServices
     private var homes: [String: HomeExtras] = [:]
@@ -34,26 +34,14 @@ final class AnoExtras: LetterPictureSlot, FoldCardsSlot, HomesLifecycle {
         }
     }
 
-    // MARK: LetterPictureSlot
+    // MARK: HomeExtrasSlot
 
-    func letterPicture(for letter: DailyLetter, in home: HomeContext) -> AnyView? {
-        guard let picture = homes[home.householdId]?.pictures.picture(for: letter.day) else { return nil }
-        return AnyView(LetterPictureFrame(picture: picture))
+    func pictures(for home: HomeContext) -> (any PictureSource)? {
+        homes[home.householdId]?.pictures
     }
 
-    func letterThumbnail(for letter: DailyLetter, in home: HomeContext) -> AnyView? {
-        guard case .shown(let illustration) = homes[home.householdId]?.pictures.picture(for: letter.day) else { return nil }
-        return AnyView(LetterPictureThumbnail(illustration: illustration))
-    }
-
-    // MARK: FoldCardsSlot
-
-    func digestCard(for home: HomeContext) -> AnyView? {
-        homes[home.householdId].map { AnyView(DigestCard(model: $0.digest)) }
-    }
-
-    func characterCard(for home: HomeContext) -> AnyView? {
-        homes[home.householdId].map { AnyView(CharacterCard(model: $0.pictures)) }
+    func digest(for home: HomeContext) -> (any DigestSource)? {
+        homes[home.householdId]?.digest
     }
 }
 

@@ -68,7 +68,6 @@ struct TodayModelTests {
 
     @Test("the letter's corner and signature")
     func words() {
-        #expect(letterSignature == "— Ano")
-        #expect(firstLetterText == "Ano's first letter comes tomorrow morning.")
+        #expect(letterSignature == "Ano")
     }
 }

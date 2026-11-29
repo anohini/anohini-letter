@@ -7,11 +7,31 @@ import Foundation
  * state as it is (a late result after Cancel changes nothing). Android: `pictures/CharacterMaker.kt`.
  */
 
-/// What the family ticks for the person: neutral, no name (the app does not know it).
-public let characterConsentText = "The person at home agreed to have a picture character made from one photo."
+/// The character screen's line, with the name the family gave the home.
+public func characterInviteText(_ name: String) -> String {
+    "Ano can draw \(name)\ninto each letter."
+}
 
-/// The promise under the consent line.
+/// What the family ticks for the person.
+public func characterConsentText(_ name: String) -> String {
+    "\(name) said yes to a picture character made from one photo."
+}
+
+/// The gold button that opens the system photo picker for the one photo.
+public func choosePhotoOfLabel(_ name: String) -> String {
+    "Choose a photo of \(name)"
+}
+
+/// The promise above that button.
 public let characterPhotoText = "The photo is used once and not kept."
+
+/// The picture character's row in a home's settings.
+public let characterRowTitle = "In Ano's pictures"
+public let noCharacterRowTitle = "Not in Ano's pictures yet"
+
+public func characterRowNote(_ name: String) -> String {
+    "Made once from one photo, with \(possessive(name)) OK"
+}
 
 public let characterNoImageText = "Couldn't draw from this photo. Try another one."
 public let characterPhotoUnreadableText = "Couldn't open this photo. Try another one."

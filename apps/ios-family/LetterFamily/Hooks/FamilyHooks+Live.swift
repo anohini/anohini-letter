@@ -7,6 +7,6 @@ extension FamilyHooks {
     /// gives the uid for `createdBy`.
     static func live(services: FamilyServices) -> FamilyHooks {
         let extras = AnoExtras(pictureServices: .live(services), digestServices: .live(services))
-        return FamilyHooks(pictures: extras, foldCards: extras, lifecycle: extras)
+        return FamilyHooks(extras: extras, lifecycle: extras)
     }
 }

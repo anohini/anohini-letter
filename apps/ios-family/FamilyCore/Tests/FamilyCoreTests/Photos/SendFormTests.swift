@@ -8,8 +8,8 @@ struct SendFormTests {
     private let dad = Home(householdId: "h2", label: "Dad")
     private let other = EncodedPhoto(jpeg: Data([9]), width: 3, height: 4)
 
-    private var overview: SendForm { SendForm(targets: .choosing(from: HomeList([mom, dad]))) }
-    private var today: SendForm { SendForm(targets: .single(mom)) }
+    private var overview: SendForm { SendForm(targets: .start(HomeList([mom, dad]))) }
+    private var today: SendForm { SendForm(targets: .start(HomeList([mom]))) }
 
     /// `form` with a photo picked and resized.
     private func chosen(_ form: SendForm, _ photo: EncodedPhoto = resized, id: String = "p1") -> SendForm {
@@ -17,7 +17,7 @@ struct SendFormTests {
         return picking.prepared(.ready(photo), pick: picking.pick, id: id)
     }
 
-    @Test("nothing chosen at first: Send is off; from TODAY the home is already chosen")
+    @Test("nothing chosen at first: Send is off; with one home it is already chosen")
     func start() {
         #expect(overview.photo == nil)
         #expect(overview.targets.chosenIds.isEmpty)
@@ -93,7 +93,7 @@ struct SendFormTests {
         let sentToday = chosen(today).sending().sent(PhotoSendResult(sent: ["h1"]))
         #expect(sentToday.photo == nil)
         #expect(!sentToday.isSending)
-        #expect(sentToday.targets == .single(mom))
+        #expect(sentToday.targets == .start(HomeList([mom])))
         #expect(sentToday.message == "Sent to Mom.")
         // Picks keep counting, so a pick from before can never match a later one.
         #expect(sentToday.pick == 1)
@@ -119,7 +119,7 @@ struct SendFormTests {
         #expect(chosen(overview).sent(PhotoSendResult(sent: ["h1"])) == chosen(overview))
     }
 
-    @Test("a home removed meanwhile is dropped, from the chips and the start")
+    @Test("a home removed meanwhile is dropped, from the tiles and the start")
     func removedHome() {
         let form = chosen(overview).toggling("h1").toggling("h2").within(HomeList([dad]))
         #expect(form.targets.homes == [dad])

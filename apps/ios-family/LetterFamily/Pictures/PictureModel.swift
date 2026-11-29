@@ -20,13 +20,13 @@ struct PictureServices: Sendable {
     }
 }
 
-/// Ano's pictures on TODAY for one household: listens to the character and the daily
-/// pictures, draws the newest letter's picture when `pictureToDraw` says so, and runs the
-/// character maker in the fold. Every change replaces `state` with a new value.
+/// Ano's pictures for one household: listens to the character and the daily pictures, draws
+/// the newest letter's picture when `pictureToDraw` says so, and runs the character maker
+/// (the character screen). Every change replaces `state` with a new value.
 /// Android: `PictureActions.kt`. One model per household; a new home gets a new model.
 @MainActor
 @Observable
-final class PictureModel {
+final class PictureModel: PictureSource {
     let householdId: String
     private(set) var state = PictureUiState()
 

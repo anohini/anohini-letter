@@ -3,14 +3,9 @@ import SwiftUI
 
 /*
  * The family app's felt controls, phone-sized (Android `LetterFelt.kt`, `LetterControls.kt`):
- * label pills, pills with an icon and a word or two, round icon-only buttons (with a
- * VoiceOver label) and the stitched felt card. Every control keeps the 48 pt touch target.
+ * label pills (dialogs), pills with an icon and a word or two, and round icon-only buttons
+ * (with a VoiceOver label). Every control keeps the 48 pt touch target.
  */
-
-/// VoiceOver labels of the icon-only buttons.
-let earlierLetterLabel = "Earlier letter"
-let laterLetterLabel = "Later letter"
-let backLabel = "Back"
 
 let letterTouchTarget: CGFloat = 48
 private let pillElevation: CGFloat = 2
@@ -107,32 +102,5 @@ struct LetterIconButton: View {
         .frame(width: letterTouchTarget, height: letterTouchTarget)
         .contentShape(Rectangle())
         .accessibilityLabel(label)
-    }
-}
-
-/// A letter card cut from the room's ivory felt, full width, with a running stitch in
-/// `stitchColor`: Warm Gold, the route's thread on a note, or ivory on a notice.
-struct LetterFeltCard<Content: View>: View {
-    var stitchColor = Palette.warmGold
-    var spacing: CGFloat = 10
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        FeltPatch(felt: .ivory, shape: FeltShape(cornerRadius: 20), elevation: 4, stitched: true, stitchColor: stitchColor) {
-            VStack(alignment: .leading, spacing: spacing) { content }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// Quiet words on the felt or the ground (intros, hints, progress).
-struct QuietText: View {
-    let text: String
-    var style = LetterType.bodyMedium
-
-    var body: some View {
-        Text(text).letterFont(style).foregroundStyle(Palette.inkQuiet)
     }
 }

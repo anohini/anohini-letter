@@ -22,6 +22,58 @@ struct PhotoViewerScreen: View {
     }
 }
 
+let removeFromFrameLabel = "Take it off the frame"
+
+/// The photo on a home's frame, large (from its detail), with a way to take it off the
+/// frame again (asks first; the photo is deleted from the home's photos).
+struct FramePhotoViewer: View {
+    let model: FamilyModel
+    let home: Home
+    let photo: SentPhoto
+    let onClose: () -> Void
+
+    @State private var asking = false
+    @State private var message: String?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            PhotoViewerScreen(photo: photo, onClose: onClose)
+                .accessibilityHidden(asking)
+            VStack(spacing: 10) {
+                if let message {
+                    Text(message).letterFont(FeltType.tag).foregroundStyle(Palette.ink)
+                }
+                LetterIconPill(systemImage: "rectangle.badge.minus", label: removeFromFrameLabel) { asking = true }
+            }
+            .padding(.bottom, 24)
+            if asking {
+                FeltDialog(
+                    title: "Take this photo off \(possessive(home.label)) frame?",
+                    actions: [
+                        FeltDialogAction(label: "Keep", action: { asking = false }),
+                        FeltDialogAction(label: "Take it off", main: true, action: remove)
+                    ],
+                    onDismiss: { asking = false }
+                ) {
+                    DialogBody(text: "It will no longer appear on the home frame.")
+                }
+            }
+        }
+    }
+
+    private func remove() {
+        asking = false
+        Task {
+            let result = await model.deletePhoto(householdId: home.householdId, photoId: photo.id)
+            if result == photoRemovedText || result == nil {
+                onClose()
+            } else {
+                message = result
+            }
+        }
+    }
+}
+
 /// A picture fitted whole on the paper ground with pinch zoom (1x to 4x, `PhotoZoom`) and
 /// drag while zoomed; a tap or the round Back button closes it. `corner` is drawn in the
 /// bottom-trailing corner (F2: the silver "ON CLOUD" patch on Ano's picture). Reusable for

@@ -68,7 +68,7 @@ struct DigestWeekTests {
 
     @Test("the week label is Monday to Sunday, shortened within one month")
     func weekLabel() {
-        #expect(digestWeekLabel(weekStartMillis: digestTokyoMillis(16, 0, 0), timeZone: digestZone) == "Nov 16\u{2013}22")
+        #expect(digestWeekLabel(weekStartMillis: digestTokyoMillis(16, 0, 0), timeZone: digestZone) == "Nov 16 \u{2013} 22")
         #expect(digestWeekLabel(weekStartMillis: digestTokyoMillis(30, 0, 0), timeZone: digestZone) == "Nov 30 \u{2013} Dec 6")
         let newYear = LocalDay(year: 2026, month: 12, day: 28)!.millis(hour: 0, minute: 0, timeZone: digestZone)
         #expect(digestWeekLabel(weekStartMillis: newYear, timeZone: digestZone) == "Dec 28 \u{2013} Jan 3")

@@ -1,11 +1,12 @@
 import FamilyCore
 import Foundation
 
-/// `StringStorage` in the app's keychain (this device only; survives a reinstall), for the
-/// homes next to Firebase Auth's anonymous user, so a reinstall that keeps the uid also keeps
-/// the homes it joined.
+/// `StringStorage` in the app's keychain (this device only; survives a reinstall): the homes
+/// next to Firebase Auth's anonymous user, so a reinstall that keeps the uid also keeps the
+/// homes it joined; and each home's phone number for "Call" (never in Firestore).
 struct KeychainStorage: StringStorage {
     static let homes = KeychainStorage(service: "com.anohini.letter.family.homes")
+    static let phones = KeychainStorage(service: "com.anohini.letter.family.phones")
 
     let service: String
 
@@ -40,22 +41,5 @@ struct DefaultsSenderNameStore: SenderNameStore {
         } else {
             UserDefaults.standard.removeObject(forKey: Self.key)
         }
-    }
-}
-
-/// `StringStorage` in UserDefaults: small things kept on this phone only (the tab chosen last).
-struct DefaultsStorage: StringStorage {
-    func string(forKey key: String) -> String? {
-        UserDefaults.standard.string(forKey: key)
-    }
-
-    @discardableResult
-    func set(_ value: String, forKey key: String) -> Bool {
-        UserDefaults.standard.set(value, forKey: key)
-        return true
-    }
-
-    func removeValue(forKey key: String) {
-        UserDefaults.standard.removeObject(forKey: key)
     }
 }
