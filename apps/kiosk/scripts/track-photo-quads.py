@@ -38,9 +38,12 @@ Wall-frame mode (--wall-frame, for the clips that carry, hang and take down the 
 frame): the whole frame is searched (as --search-top 0); the frame's picture never
 dissolves, so no frame is unkeyed (a quad drawn without the key would cover Ano where she
 is in front of it); and Ano often splits the grey into pieces as she carries the frame
-past her head and body, so the other pieces of the same grey near the largest one join it
-(step 2) and a lower fill is accepted (WALL_FRAME_MIN_FILL): the app keys the photo onto
-the grey only, so she stays in front of it.
+past her head and body (and her hands cut the strip of the picture as she turns it away),
+so the other pieces of the same grey near the largest one, or near the pieces joined to
+it, join it (step 2) and a lower fill is accepted (WALL_FRAME_MIN_FILL): the app keys the
+photo onto the grey only, so she stays in front of it. The table holds every grey the
+tracker follows, the frame's back board too: the app keeps only the runs of quads that
+show the picture's grey (Motion2WallFrame.pictureQuads).
 
 Requires Python 3 with Pillow (no numpy) and ffmpeg on PATH.
 
@@ -88,8 +91,10 @@ DISSOLVE_MIN_AREA_RATIO = 0.4
 DEFAULT_SEARCH_TOP = 0.5
 # Wall-frame mode: a piece of grey joins the largest one if it has at least JOIN_MIN_PART
 # pixels, its key is within JOIN_KEY_TOLERANCE of the largest one's on every channel, and
-# it lies within the largest one's bounds grown by JOIN_MARGIN_RATIO of their larger side
-# (her head is narrower than the picture). The fill counts every joined pixel.
+# its bounds are no further than JOIN_MARGIN_RATIO of the joined bounds' larger side from
+# the bounds of the pieces joined so far (her head is narrower than the picture; her hands
+# cut the strip of a frame turned nearly edge on into pieces one above the other). The fill
+# counts every joined pixel.
 JOIN_MIN_PART = 150
 JOIN_KEY_TOLERANCE = 8
 JOIN_MARGIN_RATIO = 0.5
@@ -165,22 +170,41 @@ def bounds(component, width):
 
 
 def joined_pieces(parts, pixels, width, top):
-    """The largest piece of grey with the other pieces of the same grey near it (wall-frame mode)."""
+    """The largest piece of grey with the other pieces of the same grey near it (wall-frame mode).
+
+    Pieces join one at a time, each measured against the bounds of all joined so far (see
+    JOIN_MARGIN_RATIO), so a narrow strip of picture cut in three by her hands joins whole."""
     largest = parts[0]
     key = median_key(pixels, largest, width, top)
-    left, upper, right, lower = bounds(largest, width)
-    margin = JOIN_MARGIN_RATIO * max(right - left, lower - upper)
+    same_grey = [
+        (part, bounds(part, width))
+        for part in parts[1:]
+        if len(part) >= JOIN_MIN_PART
+        and all(abs(a - b) <= JOIN_KEY_TOLERANCE for a, b in zip(median_key(pixels, part, width, top), key))
+    ]
     joined = list(largest)
-    for part in parts[1:]:
-        if len(part) < JOIN_MIN_PART:
-            break
-        p_left, p_upper, p_right, p_lower = bounds(part, width)
-        near = (p_left >= left - margin and p_right <= right + margin
-                and p_upper >= upper - margin and p_lower <= lower + margin)
-        same = all(abs(a - b) <= JOIN_KEY_TOLERANCE for a, b in zip(median_key(pixels, part, width, top), key))
-        if near and same:
-            joined.extend(part)
-    return joined
+    joined_bounds = bounds(largest, width)
+    while True:
+        near = next((item for item in same_grey if within_margin(item[1], joined_bounds)), None)
+        if near is None:
+            return joined
+        same_grey.remove(near)
+        joined.extend(near[0])
+        joined_bounds = union_bounds(joined_bounds, near[1])
+
+
+def within_margin(piece, joined):
+    """True when the bounds [piece] are at most JOIN_MARGIN_RATIO of [joined]'s larger side away from [joined]."""
+    left, upper, right, lower = joined
+    p_left, p_upper, p_right, p_lower = piece
+    margin = JOIN_MARGIN_RATIO * max(right - left, lower - upper)
+    gap_x = max(0, p_left - right, left - p_right)
+    gap_y = max(0, p_upper - lower, upper - p_lower)
+    return gap_x <= margin and gap_y <= margin
+
+
+def union_bounds(a, b):
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
 
 
 def boundary_points(component, width):

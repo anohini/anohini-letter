@@ -145,27 +145,48 @@ struct PhotoQuadTableTests {
         #expect(out.fadeAt("out", 9) == 1)
     }
 
-    @Test("keyed quads of another grey than the picture's are taken out; unkeyed ones stay")
+    @Test("runs of quads that never show the picture's grey are taken out; whole runs that do stay")
     func keepingPicture() throws {
         func turn(_ frame: Int, _ key: String, keyed: Int = 1) -> String {
             "turn,\(frame),0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,\(key),\(keyed),0"
         }
-        // 0-3 the picture's grey (4 is 10 off on a channel), 5-6 the frame's warm back board,
-        // 7 11 off on one channel, 8 a dissolving print (unkeyed, not grey yet).
+        // 0-6 one run: the picture's grey (4 is 10 off on a channel), then its front turning
+        // away from the light, darker and warmer (5-6, as far off as the back board); 7-8 edge
+        // on; 9-11 the frame's back board (never the picture's grey); 13-14 a dissolving print
+        // (unkeyed, not grey yet); 16 a lone key 11 off on one channel; 18 one 10 off.
         let tracked = try table(
-            (0..<3).map { turn($0, "126,127,128") } + [turn(3, "125,123,125"), turn(4, "117,127,137")]
-                + [turn(5, "108,98,94"), turn(6, "117,112,109"), turn(7, "127,127,138"), turn(8, "160,154,149", keyed: 0)]
+            (0..<3).map { turn($0, "126,127,128") }
+                + [turn(3, "125,123,125"), turn(4, "117,127,137"), turn(5, "117,112,109"), turn(6, "108,98,94")]
+                + [empty("turn", 7), empty("turn", 8)]
+                + [turn(9, "108,98,94"), turn(10, "110,103,100"), turn(11, "117,112,109"), empty("turn", 12)]
+                + [turn(13, "160,154,149", keyed: 0), turn(14, "150,150,150", keyed: 0), empty("turn", 15)]
+                + [turn(16, "127,127,138"), empty("turn", 17), turn(18, "117,127,137")]
         )
         let picture = tracked.keepingPicture(grey: 0x7F7F7F, tolerance: 10)
-        #expect((0...4).allSatisfy { picture.frame("turn", $0) == tracked.frame("turn", $0) })
-        #expect((5...7).allSatisfy { picture.frame("turn", $0) == nil })
-        #expect(picture.frame("turn", 8) == tracked.frame("turn", 8))
-        #expect(picture.frameCount("turn") == 9)
+        let kept = Set(Array(0...6) + [13, 14, 18])
+        for index in 0..<19 {
+            let expected = kept.contains(index) ? tracked.frame("turn", index) : nil
+            #expect(picture.frame("turn", index) == expected, "\(index)")
+        }
+        #expect(picture.frameCount("turn") == 19)
         #expect(picture.clipNames == tracked.clipNames)
         // The tracked table stays as it was.
-        #expect(tracked.frame("turn", 5) != nil)
-        #expect(placementAt(picture, ClipFrame("turn", 5)) == nil)
-        #expect(placementAt(picture, ClipFrame("turn", 4))?.alpha == 1)
+        #expect(tracked.frame("turn", 9) != nil)
+        #expect(placementAt(picture, ClipFrame("turn", 9)) == nil)
+        // The front stays whole to its last frame: no fade where a keyed run ends.
+        #expect(placementAt(picture, ClipFrame("turn", 6))?.alpha == 1)
+    }
+
+    @Test("each clip's runs are judged on their own")
+    func runsByClip() throws {
+        func quad(_ clip: String, _ frame: Int, _ key: String) -> String {
+            "\(clip),\(frame),0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,\(key),1,0"
+        }
+        let tracked = try table([quad("a", 0, "126,126,126"), quad("a", 1, "108,98,94"), quad("b", 0, "108,98,94")])
+        let picture = tracked.keepingPicture(grey: 0x7F7F7F, tolerance: 10)
+        #expect(picture.frame("a", 1) != nil)
+        #expect(picture.frame("b", 0) == nil)
+        #expect(picture.frameCount("b") == 1)
     }
 
     @Test("a key is near a grey when every channel is within the tolerance")
@@ -332,28 +353,62 @@ struct WallFrameAssetTests {
         #expect(hungPhotoQuad(table, hangClip: "missing") == hole)
     }
 
-    @Test("the back of the frame she carries out is not taken for the picture; every other quad is")
-    func backOfFrame() throws {
+    private static let carryOut = "ano_r18c_to_r09b"
+
+    /// The frames of each frame clip where the front of the frame shows its grey picture
+    /// (measured on the clips, 2026-11-29: flat grey of 85 to 150 with a channel spread of at
+    /// most 16, in pieces of 150 px or more): the photo must be on every one of them, and on
+    /// no other frame. The carry-out's front turns away from the light from frame 56 and is
+    /// edge on from 64; from 74 to 103 its back board shows (`backFrames`). The carry-in's
+    /// frame is edge on up to 47 (a sliver of 2 to 4 px at its edge from 38 to 45, untracked)
+    /// and turns its front to the room at 48.
+    private static let frontFrames: [String: ClosedRange<Int>] = [
+        "ano_r09b_to_r18c": 48...120,
+        "ano_r18c_to_r19": 0...120,
+        "ano_r19_to_r18c": 0...120,
+        carryOut: 0...63,
+        "ano_r19_to_r20": 0...120,
+        "ano_r20_hold": 0...120,
+        "ano_r20_to_r19": 0...120,
+    ]
+
+    /// The carry-out's frames where its back board shows (and the tracker follows it).
+    private static let backFrames = 74...103
+
+    @Test("the photo is on the front of the frame wherever its grey shows, and never on its back")
+    func frontNotBack() throws {
         guard let text = try? String(contentsOf: quadsFile, encoding: .utf8) else { return }
         let tracked = try parsePhotoQuads(text)
         let picture = Motion2WallFrame.pictureQuads(tracked)
-        // The carry-out turns the frame round: from frame 56 the tracker follows its back board.
-        let back = Set(Array(56...63) + Array(74...103))
-        for index in back {
-            #expect(tracked.frame("ano_r18c_to_r09b", index)?.keyed == true, "\(index)")
-            #expect(placementAt(picture, ClipFrame("ano_r18c_to_r09b", index)) == nil, "\(index)")
-        }
-        for clip in tracked.clipNames {
-            #expect(picture.frameCount(clip) == tracked.frameCount(clip), "\(clip)")
-            for index in 0..<tracked.frameCount(clip) where tracked.frame(clip, index) != nil {
-                let isBack = clip == "ano_r18c_to_r09b" && back.contains(index)
-                #expect((picture.frame(clip, index) != nil) == !isBack, "\(clip) \(index)")
+        #expect(Set(Self.frontFrames.keys) == tracked.clipNames)
+        for (clip, front) in Self.frontFrames {
+            #expect(picture.frameCount(clip) == 121, "\(clip)")
+            for index in 0..<121 {
+                let placement = placementAt(picture, ClipFrame(clip, index))
+                if front.contains(index) {
+                    #expect(placement?.keyed == true && placement?.alpha == 1, "\(clip) \(index)")
+                } else {
+                    #expect(placement == nil, "\(clip) \(index)")
+                }
             }
         }
-        // The carry-in shows the picture only once it turns its front to the room.
-        #expect(placementAt(picture, ClipFrame("ano_r09b_to_r18c", 47)) == nil)
-        #expect(placementAt(picture, ClipFrame("ano_r09b_to_r18c", 48))?.alpha == 1)
-        #expect(placementAt(picture, ClipFrame("ano_r18c_to_r09b", 55))?.alpha == 1)
+        let grey = Motion2WallFrame.pictureGrey
+        let tolerance = Motion2WallFrame.pictureKeyTolerance
+        // The tracker follows the back board as if it were the picture, keyed on its own grey.
+        for index in Self.backFrames {
+            let back = tracked.frame(Self.carryOut, index)
+            #expect(back?.keyed == true && back?.keyIsNear(grey, tolerance: tolerance) == false, "\(index)")
+        }
+        // The front turning away is as dark and warm as the back board: only its run tells them apart.
+        for index in 56...63 {
+            #expect(tracked.frame(Self.carryOut, index)?.keyIsNear(grey, tolerance: tolerance) == false, "\(index)")
+        }
+        // Its last strip (62-63, x 328 to 337) is cut in three by her hands, from y 722 to 1129;
+        // the quad holds all of it (within the 2 px the composite grows it by).
+        for index in 62...63 {
+            let strip = try #require(picture.frame(Self.carryOut, index)).quad.bounds()
+            #expect(strip.top <= 724 && strip.bottom >= 1127 && strip.left <= 330 && strip.right >= 335, "\(index) \(strip)")
+        }
         #expect(hungPhotoQuad(picture, hangClip: "ano_r18c_to_r19") == hungPhotoQuad(tracked, hangClip: "ano_r18c_to_r19"))
     }
 

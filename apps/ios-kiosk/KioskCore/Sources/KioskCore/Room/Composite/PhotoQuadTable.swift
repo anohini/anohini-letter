@@ -58,24 +58,47 @@ public struct PhotoQuadTable: Sendable {
         return min(fadeIn, fadeOut, 1)
     }
 
-    /// The same table without the keyed quads whose key is not `grey` (within `tolerance` on
-    /// every channel): the tracker took some other flat grey for the picture there (the back
+    /// The same table without the runs of quads (consecutive frames with one) that never show
+    /// the picture's `grey`: where every quad of a run is keyed on another grey (more than
+    /// `tolerance` off on a channel), the tracker followed some other flat grey (the back
     /// board of the wall frame as she carries it out), and the composite, keyed on that
-    /// colour, would draw the photo on it. Unkeyed quads (a print dissolving, not grey yet)
-    /// stay. Runs, and so the fade, end where the picture turns away.
+    /// colour, would draw the photo on it. A run that shows `grey` anywhere is the picture and
+    /// stays whole, also where its grey darkens and warms as it turns away from the light (as
+    /// far off as the back board), so the photo stays on the front to its last frame. Unkeyed
+    /// quads (a print dissolving, not grey yet) count as the picture. Runs touching a clip's
+    /// start or end are judged on this clip's frames alone.
     public func keepingPicture(grey: UInt32, tolerance: Int) -> PhotoQuadTable {
-        PhotoQuadTable(clips.mapValues { frames in
-            frames.map { frame in
-                guard let frame, frame.keyed, !frame.keyIsNear(grey, tolerance: tolerance) else { return frame }
-                return nil
-            }
-        })
+        PhotoQuadTable(clips.mapValues { keepingRunsShowing($0, grey: grey, tolerance: tolerance) })
     }
 
     /// True for the dissolving print at a run's end: unkeyed and not cut by the edge of the video.
     private func dissolves(_ frame: QuadFrame?) -> Bool {
         guard let frame else { return false }
         return !frame.keyed && !frame.edgeCut
+    }
+}
+
+/// `frames` without the runs of quads none of which shows `grey` (see `PhotoQuadTable.keepingPicture`).
+private func keepingRunsShowing(_ frames: [QuadFrame?], grey: UInt32, tolerance: Int) -> [QuadFrame?] {
+    let elsewhere = Set(
+        quadRuns(frames)
+            .filter { run in !run.contains { frames[$0]?.showsPicture(grey, tolerance: tolerance) == true } }
+            .flatMap { $0 }
+    )
+    return frames.indices.map { elsewhere.contains($0) ? nil : frames[$0] }
+}
+
+/// The index ranges of the runs of consecutive frames with a quad.
+private func quadRuns(_ frames: [QuadFrame?]) -> [Range<Int>] {
+    frames.indices
+        .filter { frames[$0] != nil && ($0 == 0 || frames[$0 - 1] == nil) }
+        .map { start in start..<(frames[start...].firstIndex { $0 == nil } ?? frames.count) }
+}
+
+private extension QuadFrame {
+    /// True when this quad is the picture: keyed on `grey` (within `tolerance`), or a print dissolving (unkeyed).
+    func showsPicture(_ grey: UInt32, tolerance: Int) -> Bool {
+        !keyed || keyIsNear(grey, tolerance: tolerance)
     }
 }
 

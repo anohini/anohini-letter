@@ -45,25 +45,46 @@ class PhotoQuadTableTest {
     }
 
     @Test
-    fun `keyed quads of another grey than the picture's are taken out, unkeyed ones stay`() {
+    fun `runs of quads that never show the picture's grey are taken out, whole runs that do stay`() {
         fun turn(frame: Int, key: String, keyed: Int = 1) =
             "turn,$frame,0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,$key,$keyed,0"
-        // 0-3 the picture's grey (4 is 10 off on a channel), 5-6 the frame's warm back board,
-        // 7 11 off on one channel, 8 a dissolving print (unkeyed, not grey yet).
+        // 0-6 one run: the picture's grey (4 is 10 off on a channel), then its front turning
+        // away from the light, darker and warmer (5-6, as far off as the back board); 7-8 edge
+        // on; 9-11 the frame's back board (never the picture's grey); 13-14 a dissolving print
+        // (unkeyed, not grey yet); 16 a lone key 11 off on one channel; 18 one 10 off.
         val tracked = table(
-            *((0 until 3).map { turn(it, "126,127,128") } + listOf(turn(3, "125,123,125"), turn(4, "117,127,137")) +
-                listOf(turn(5, "108,98,94"), turn(6, "117,112,109"), turn(7, "127,127,138"), turn(8, "160,154,149", keyed = 0)))
-                .toTypedArray()
+            *(
+                (0 until 3).map { turn(it, "126,127,128") } +
+                    listOf(turn(3, "125,123,125"), turn(4, "117,127,137"), turn(5, "117,112,109"), turn(6, "108,98,94")) +
+                    listOf(empty("turn", 7), empty("turn", 8)) +
+                    listOf(turn(9, "108,98,94"), turn(10, "110,103,100"), turn(11, "117,112,109"), empty("turn", 12)) +
+                    listOf(turn(13, "160,154,149", keyed = 0), turn(14, "150,150,150", keyed = 0), empty("turn", 15)) +
+                    listOf(turn(16, "127,127,138"), empty("turn", 17), turn(18, "117,127,137"))
+                ).toTypedArray()
         )
         val picture = tracked.keepingPicture(grey = 0x7F7F7F, tolerance = 10)
-        (0..4).forEach { assertEquals("$it", tracked.frame("turn", it), picture.frame("turn", it)) }
-        (5..7).forEach { assertNull("$it", picture.frame("turn", it)) }
-        assertEquals(tracked.frame("turn", 8), picture.frame("turn", 8))
-        assertEquals(9, picture.frameCount("turn"))
+        val kept = (0..6) + (13..14) + 18
+        (0 until 19).forEach { index ->
+            val expected = if (index in kept) tracked.frame("turn", index) else null
+            assertEquals("$index", expected, picture.frame("turn", index))
+        }
+        assertEquals(19, picture.frameCount("turn"))
         assertEquals(tracked.clipNames, picture.clipNames)
-        assertNotNull("the tracked table stays as it was", tracked.frame("turn", 5))
-        assertNull(placementAt(picture, ClipFrame("turn", 5)))
-        assertEquals(1f, requireNotNull(placementAt(picture, ClipFrame("turn", 4))).alpha, 0f)
+        assertNotNull("the tracked table stays as it was", tracked.frame("turn", 9))
+        assertNull(placementAt(picture, ClipFrame("turn", 9)))
+        // The front stays whole to its last frame: no fade where a keyed run ends.
+        assertEquals(1f, requireNotNull(placementAt(picture, ClipFrame("turn", 6))).alpha, 0f)
+    }
+
+    @Test
+    fun `each clip's runs are judged on their own`() {
+        fun quad(clip: String, frame: Int, key: String) =
+            "$clip,$frame,0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,$key,1,0"
+        val tracked = table(quad("a", 0, "126,126,126"), quad("a", 1, "108,98,94"), quad("b", 0, "108,98,94"))
+        val picture = tracked.keepingPicture(grey = 0x7F7F7F, tolerance = 10)
+        assertNotNull(picture.frame("a", 1))
+        assertNull(picture.frame("b", 0))
+        assertEquals(1, picture.frameCount("b"))
     }
 
     @Test

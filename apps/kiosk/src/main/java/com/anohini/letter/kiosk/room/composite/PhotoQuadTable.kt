@@ -59,22 +59,40 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
     }
 
     /**
-     * The same table without the keyed quads whose key is not [grey] (within [tolerance] on
-     * every channel): the tracker took some other flat grey for the picture there (the back
+     * The same table without the runs of quads (consecutive frames with one) that never show
+     * the picture's [grey]: where every quad of a run is keyed on another grey (more than
+     * [tolerance] off on a channel), the tracker followed some other flat grey (the back
      * board of the wall frame as she carries it out), and the composite, keyed on that
-     * colour, would draw the photo on it. Unkeyed quads (a print dissolving, not grey yet)
-     * stay. Runs, and so the fade, end where the picture turns away.
+     * colour, would draw the photo on it. A run that shows [grey] anywhere is the picture
+     * and stays whole, also where its grey darkens and warms as it turns away from the light
+     * (as far off as the back board), so the photo stays on the front to its last frame.
+     * Unkeyed quads (a print dissolving, not grey yet) count as the picture. Runs touching a
+     * clip's start or end are judged on this clip's frames alone.
      */
     fun keepingPicture(grey: Int, tolerance: Int): PhotoQuadTable =
-        PhotoQuadTable(
-            clips.mapValues { (_, frames) ->
-                frames.map { frame -> frame?.takeUnless { it.keyed && !it.keyIsNear(grey, tolerance) } }
-            }
-        )
+        PhotoQuadTable(clips.mapValues { (_, frames) -> frames.keepingRunsShowing(grey, tolerance) })
 
     /** True for the dissolving print at a run's end: unkeyed and not cut by the edge of the video. */
     private fun QuadFrame?.dissolves(): Boolean = this != null && !keyed && !edgeCut
 }
+
+/** These frames without the runs of quads none of which shows [grey] (see [PhotoQuadTable.keepingPicture]). */
+private fun List<QuadFrame?>.keepingRunsShowing(grey: Int, tolerance: Int): List<QuadFrame?> {
+    val elsewhere = quadRuns()
+        .filterNot { run -> run.any { index -> this[index]?.showsPicture(grey, tolerance) == true } }
+        .flatten()
+        .toSet()
+    return mapIndexed { index, frame -> frame.takeUnless { index in elsewhere } }
+}
+
+/** The index ranges of the runs of consecutive frames with a quad. */
+private fun List<QuadFrame?>.quadRuns(): List<IntRange> =
+    indices
+        .filter { index -> this[index] != null && getOrNull(index - 1) == null }
+        .map { start -> start until ((start until size).firstOrNull { this[it] == null } ?: size) }
+
+/** True when this quad is the picture: keyed on [grey] (within [tolerance]), or a print dissolving (unkeyed). */
+private fun QuadFrame.showsPicture(grey: Int, tolerance: Int): Boolean = !keyed || keyIsNear(grey, tolerance)
 
 private const val HEADER = "clip,frame,confidence,x0,y0,x1,y1,x2,y2,x3,y3,keyR,keyG,keyB,keyed,edge"
 private const val COLUMNS = 16

@@ -65,17 +65,21 @@ object Motion2WallFrame {
 
     /**
      * The frame's picture is one flat neutral grey in every clip (the tracker's target grey;
-     * its tracked keys are 125 to 128 on every channel). Its back board, which the tracker
-     * also follows as she carries the frame out, is a darker, warmer grey (about 108, 98, 94:
-     * 18 or more off on a channel).
+     * its tracked keys are 125 to 128 on every channel while it faces the room). As she
+     * carries the frame out, its front turns away from the light and its grey darkens and
+     * warms (to about 108, 98, 94) before the frame is edge on; after that the tracker
+     * follows its back board, a grey as dark and warm (about 108, 98, 94) that never shows
+     * the picture's grey. So a key alone cannot tell the two apart; the run of frames can.
      */
     const val PICTURE_GREY = 0x7F7F7F
     const val PICTURE_KEY_TOLERANCE = 10
 
     /**
-     * The tracked quads of the frame clips where they show the picture: without those keyed
-     * on another grey (the back of the frame), so the photo is drawn on the front only. For
-     * the wall-frame table only (ano_wall_frame_quads.csv), not the debug photo-show quads.
+     * The tracked quads of the frame clips where they show the picture: every run of quads
+     * that shows the picture's grey somewhere, whole (the front turning away included, to
+     * its last frame), and none of a run that never does (the back of the frame), so the
+     * photo is drawn on the front only (see [PhotoQuadTable.keepingPicture]). For the
+     * wall-frame table only (ano_wall_frame_quads.csv), not the debug photo-show quads.
      */
     fun pictureQuads(tracked: PhotoQuadTable): PhotoQuadTable = tracked.keepingPicture(PICTURE_GREY, PICTURE_KEY_TOLERANCE)
 
