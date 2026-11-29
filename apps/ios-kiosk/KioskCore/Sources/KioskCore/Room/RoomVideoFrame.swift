@@ -2,7 +2,9 @@
 /// edge. Not a brand token: it only extends the clips' own wall above (or beside) the video.
 public let roomWallRGB: UInt32 = 0xECD4CC
 
-/// The wall of the night room (0xRRGGBB), sampled the same way from r15-to-r17. Not a brand token.
+/// The wall of the night room (0xRRGGBB), sampled the same way from the night clip
+/// (D-night-to-r17b: every frame agrees, the lamp on or off; r15-to-r17 before it had the same
+/// wall). Not a brand token.
 public let roomNightWallRGB: UInt32 = 0x392F4A
 
 /// The wall colour to extend above the video (0xRRGGBB), and whether the whole room is

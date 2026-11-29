@@ -23,10 +23,12 @@ It also writes the clean wall plate for the same area (D-desk.png cropped to BOX
 bare wall with its nail). The app draws the overlay only where the video still matches
 that wall, so Ano passes in front of the frame (WallFrameEffect).
 
-Night variants (for the night clips, r15/r17): the wall plate is r17-night-empty.png
-cropped to BOX (the darkened nail included; r15 differs by at most a few levels there),
-and the overlay is the day overlay times the night/day colour ratio of the wall
-(r17 / D, smoothed over NIGHT_RATIO_BLUR px), alpha unchanged.
+Night variants (for the night clip D-night-to-r17b): the wall plate is
+r17b-night-empty-day-chair.png cropped to BOX (the darkened nail included; within BOX it
+is pixel for pixel r17-night-empty.png, the plate of the retired r15-to-r17, and the
+clip's wall matches it, the lamp on or off), and the overlay is the day overlay times the
+night/day colour ratio of the wall (r17b / D, smoothed over NIGHT_RATIO_BLUR px), alpha
+unchanged.
 
 Both images cover BOX (plate pixels). The app maps plate pixels to clip pixels by the
 plain resize 941x1672 -> 724x1284 and the 48 px top crop (WallFrameGeometry.kt; BOX
@@ -260,10 +262,10 @@ def main(argv):
     overlay.save(output, optimize=True)
     desk.crop(BOX).save(wall_output, optimize=True)
     print(f"Wrote {wall_output}: the clean wall for BOX")
-    night = Image.open(os.path.join(plates, "r17-night-empty.png")).convert("RGB")
+    night = Image.open(os.path.join(plates, "r17b-night-empty-day-chair.png")).convert("RGB")
     night_variant(overlay, desk, night).save(os.path.join(output_dir, "ano_wall_frame_night.png"), optimize=True)
     night.crop(BOX).save(os.path.join(output_dir, "ano_wall_frame_wall_night.png"), optimize=True)
-    print("Wrote the night overlay and wall (r17-night-empty)")
+    print("Wrote the night overlay and wall (r17b-night-empty-day-chair)")
     alphas = overlay.getchannel("A").histogram()
     print(f"Wrote {output}: {overlay.size[0]}x{overlay.size[1]}, opaque {alphas[255]}, "
           f"partial {sum(alphas[1:255])}, transparent {alphas[0]}, shadow tint {tint}")

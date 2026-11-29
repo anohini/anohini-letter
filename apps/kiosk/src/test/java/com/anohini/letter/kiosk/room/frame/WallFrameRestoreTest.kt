@@ -144,6 +144,24 @@ class WallFrameRestoreTest {
     }
 
     @Test
+    fun `a sample picture saved by an earlier debug run is not among the family's photos - the first one is hung once they load`() = runTest {
+        store.saved = "placeholder-sunset"
+        runner()
+        advanceTimeBy(60_000)
+        assertTrue("nothing decided before the family's photos have loaded", prepared.isEmpty())
+        photoIds.value = listOf("f1", "f2")
+        runCurrent()
+        assertEquals("the sample picture is never prepared", listOf("f1"), prepared)
+        assertFalse(fade.dark.value)
+        assertEquals(toAway, director.state.value.playing)
+        assertEquals("f1", stage.incoming)
+        played(toAway, carryIn, hang)
+        runCurrent()
+        assertEquals("f1", stage.wallFrame.value.hung)
+        assertEquals("the family's photo replaces the sample picture in the store", "f1", store.saved)
+    }
+
+    @Test
     fun `a saved photo that cannot be decoded is not restored - the first photo is hung at once`() = runTest {
         store.saved = "a"
         photoIds.value = listOf("b", "a")

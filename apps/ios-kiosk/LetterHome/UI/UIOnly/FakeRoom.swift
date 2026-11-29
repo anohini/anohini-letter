@@ -39,7 +39,7 @@ struct FakeRoom: View {
 
     @State private var stills: [String: UIImage] = [:]
 
-    private var clipName: String { night ? "ano_r15_to_r17" : "ano_idle" }
+    private var clipName: String { night ? "ano_dnight_to_r17" : "ano_idle" }
 
     var body: some View {
         GeometryReader { geometry in

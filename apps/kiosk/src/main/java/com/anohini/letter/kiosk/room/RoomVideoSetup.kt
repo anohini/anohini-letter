@@ -7,11 +7,10 @@ import android.util.Log
 import com.anohini.letter.kiosk.R
 import com.anohini.letter.kiosk.room.composite.PhotoCompositeScene
 import com.anohini.letter.kiosk.room.composite.PixelRect
-import com.anohini.letter.kiosk.room.composite.PlateMapping
 import com.anohini.letter.kiosk.room.composite.Motion2WallFrame
 import com.anohini.letter.kiosk.room.composite.WallFrameScene
 import com.anohini.letter.kiosk.room.composite.WallFrameVariant
-import com.anohini.letter.kiosk.room.composite.bounds
+import com.anohini.letter.kiosk.room.composite.hungPhotoQuad
 import com.anohini.letter.kiosk.room.composite.meanColourRatio
 import com.anohini.letter.kiosk.room.composite.parsePhotoQuads
 import com.anohini.letter.kiosk.room.composite.printAspectOf
@@ -45,14 +44,18 @@ class RoomVideoSetup(
 )
 
 /**
- * Loads the scenes (call off the main thread): the tracked quads of the frame clips, the
+ * Loads the scenes (call off the main thread): the tracked quads of the frame clips where
+ * they show the picture (not its back, [Motion2WallFrame.pictureQuads]), the
  * frame overlay and clean wall plates by day and night (build-wall-frame-overlay.py),
  * and the night photo tint (the night wall's colour ratio over the picture). The photo
  * of the static overlay continues on the last tracked quad of the hang clip. Null when
  * something is missing.
  */
 fun loadRoomScenes(context: Context, stage: RoomStage): RoomScenes? = try {
-    val table = parsePhotoQuads(context.assets.open(WALL_FRAME_QUADS_ASSET).bufferedReader().use { it.readText() })
+    // Only where the quads show the picture: never on the back of the frame she carries out.
+    val table = Motion2WallFrame.pictureQuads(
+        parsePhotoQuads(context.assets.open(WALL_FRAME_QUADS_ASSET).bufferedReader().use { it.readText() })
+    )
     val options = BitmapFactory.Options().apply { inScaled = false }
     fun decode(resource: Int): Bitmap =
         requireNotNull(BitmapFactory.decodeResource(context.resources, resource, options)) { "Resource $resource did not decode" }
@@ -60,10 +63,7 @@ fun loadRoomScenes(context: Context, stage: RoomStage): RoomScenes? = try {
     val dayWall = decode(R.drawable.ano_wall_frame_wall)
     val nightFrame = decode(R.drawable.ano_wall_frame_night)
     val nightWall = decode(R.drawable.ano_wall_frame_wall_night)
-    val hangClip = stage.wallClips?.hang?.name ?: "ano_r18c_to_r19"
-    val photoQuad = table.frameCount(hangClip).takeIf { it > 0 }
-        ?.let { table.frame(hangClip, it - 1)?.quad?.bounds() }
-        ?: PlateMapping.toClip(Motion2WallFrame.PLATE_HOLE)
+    val photoQuad = hungPhotoQuad(table, hangClip = stage.wallClips?.hang?.name ?: "ano_r18c_to_r19")
     val nightTint = meanColourRatio(pixels(nightWall), pixels(dayWall), dayWall.width, holeInBox())
     // The carried frame crops the photo like the hung one, so nothing jumps at the hand-off.
     val printAspect = printAspectOf(photoQuad)

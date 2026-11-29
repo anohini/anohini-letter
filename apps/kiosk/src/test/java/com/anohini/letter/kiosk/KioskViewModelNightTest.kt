@@ -130,7 +130,7 @@ class KioskViewModelNightTest {
         assertEquals(RoomPhase.DAY, viewModel.roomShownPhase.value)
         viewModel.nightNow()
         runCurrent()
-        assertEquals("ano_r15_to_r17", viewModel.ano.state.value.playing.name)
+        assertEquals("ano_dnight_to_r17", viewModel.ano.state.value.playing.name)
         assertEquals("the day picture is still on screen", RoomPhase.DAY, viewModel.roomShownPhase.value)
         video.shownCut.shown(viewModel.ano.state.value.cutId)
         runCurrent()

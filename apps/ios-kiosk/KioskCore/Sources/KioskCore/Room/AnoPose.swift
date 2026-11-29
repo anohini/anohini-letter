@@ -25,9 +25,12 @@ public enum AnoPose: String, CaseIterable, Sendable {
     case waterPlant
     /// Looking at the family photo on the wall, hands behind her back (only with a photo hung).
     case lookAtPhoto
-    /// Night: reading her letter by the lamp.
-    case night
-    /// Night: the lamp is off and she has gone to bed; the room is empty and dark.
+    /// Night has come: the same chin-on-hand pose as `idle` (D), in the night light with the
+    /// lamp on, so the night's cut from the day rest is only a change of light. Reached only by
+    /// that cut; she rests here, then leaves by the one night clip (`nightClip`).
+    case dNight
+    /// Night: the lamp is off and she has gone to bed; the room is empty and dark, the chair
+    /// where it stands by day (r17b), so the morning's cut to the empty day room is only light.
     case nightEmpty
     /// Out of the room, the chair pushed to the left: before carrying a frame in, after carrying one out.
     case awayChairLeft
@@ -50,8 +53,8 @@ public enum AnoPose: String, CaseIterable, Sendable {
         case .tea: "r10"
         case .waterPlant: "r14"
         case .lookAtPhoto: "r20"
-        case .night: "r15"
-        case .nightEmpty: "r17"
+        case .dNight: "D-night"
+        case .nightEmpty: "r17b"
         case .awayChairLeft: "r09b"
         case .hang: "r18c"
         case .nihiAtMailbox: "r21"
@@ -71,7 +74,7 @@ public enum AnoPose: String, CaseIterable, Sendable {
         case .letterDone: "Post the letter"
         case .waterPlant: "Water the plant"
         case .lookAtPhoto: "Look at the photo"
-        case .night: "Night"
+        case .dNight: "Night, at the desk"
         case .nightEmpty: "Night, empty room"
         case .awayChairLeft: "Out, chair moved"
         case .hang: "Hang the frame"
@@ -83,7 +86,7 @@ public enum AnoPose: String, CaseIterable, Sendable {
 
     public var holdable: Bool {
         switch self {
-        case .idle, .writeLetter, .nap, .away, .tea, .waterPlant, .lookAtPhoto, .night, .nightEmpty: true
+        case .idle, .writeLetter, .nap, .away, .tea, .waterPlant, .lookAtPhoto, .dNight, .nightEmpty: true
         case .stretch, .letterDone, .awayChairLeft, .hang, .nihiAtMailbox, .nihiStowed, .nihiGone: false
         }
     }
@@ -91,12 +94,12 @@ public enum AnoPose: String, CaseIterable, Sendable {
     public var inMenu: Bool {
         switch self {
         case .idle, .writeLetter, .stretch, .nap, .away, .tea, .waterPlant, .lookAtPhoto: true
-        case .letterDone, .night, .nightEmpty, .awayChairLeft, .hang, .nihiAtMailbox, .nihiStowed, .nihiGone: false
+        case .letterDone, .dNight, .nightEmpty, .awayChairLeft, .hang, .nihiAtMailbox, .nihiStowed, .nihiGone: false
         }
     }
 
     /// True for the poses of the night room (dark clips).
-    public var isNight: Bool { self == .night || self == .nightEmpty }
+    public var isNight: Bool { self == .dNight || self == .nightEmpty }
 
     /// The keyframe as used in clip names (lower case).
     var resourceId: String { keyframe.lowercased() }

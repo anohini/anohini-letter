@@ -12,7 +12,7 @@ package com.anohini.letter.kiosk.room
  * that play once and return to [IDLE].
  *
  * [inMenu] poses are picked from the motion menu (when the clips to reach them exist).
- * The others are reached only by the app: the night poses through a fade
+ * The others are reached only by the app: the night poses through a cut
  * ([AnoDirector.cut]), the wall-frame poses inside a planned chain of clips
  * ([AnoDirector.requestPlan]), and Nihi's poses ([NIHI_AT_MAILBOX], [NIHI_STOWED],
  * [NIHI_GONE]) only inside the plan of his visit (the postal cat collecting Ano's letters).
@@ -35,11 +35,18 @@ enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolea
     /** Looking at the family photo on the wall, hands behind her back (only with a photo hung). */
     LOOK_AT_PHOTO("r20", "Look at the photo", holdable = true),
 
-    /** Night: reading her letter by the lamp. */
-    NIGHT("r15", "Night", holdable = true, inMenu = false),
+    /**
+     * Night has come: the same chin-on-hand pose as [IDLE] (D), in the night light with the
+     * lamp on, so the night's cut from the day rest is only a change of light. Reached only by
+     * that cut; she rests here, then leaves by the one night clip ([NIGHT_CLIP]).
+     */
+    D_NIGHT("D-night", "Night, at the desk", holdable = true, inMenu = false),
 
-    /** Night: the lamp is off and she has gone to bed; the room is empty and dark. */
-    NIGHT_EMPTY("r17", "Night, empty room", holdable = true, inMenu = false),
+    /**
+     * Night: the lamp is off and she has gone to bed; the room is empty and dark, the chair
+     * where it stands by day (r17b), so the morning's cut to the empty day room is only light.
+     */
+    NIGHT_EMPTY("r17b", "Night, empty room", holdable = true, inMenu = false),
 
     /** Out of the room, the chair pushed to the left: before carrying a frame in, after carrying one out. */
     AWAY_CHAIR_LEFT("r09b", "Out, chair moved", holdable = false, inMenu = false),
@@ -57,5 +64,5 @@ enum class AnoPose(val keyframe: String, val label: String, val holdable: Boolea
     NIHI_GONE("r23", "Nihi has gone", holdable = false, inMenu = false);
 
     /** True for the poses of the night room (dark clips). */
-    val isNight: Boolean get() = this == NIGHT || this == NIGHT_EMPTY
+    val isNight: Boolean get() = this == D_NIGHT || this == NIGHT_EMPTY
 }

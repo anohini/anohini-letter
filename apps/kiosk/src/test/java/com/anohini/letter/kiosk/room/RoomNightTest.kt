@@ -41,17 +41,19 @@ class RoomNightTest {
     }
 
     @Test
-    fun `night cuts straight to her reading, then she leaves`() = runTest {
+    fun `night cuts straight to her at the night desk, then she touches the lamp and leaves`() = runTest {
         val night = roomNight()
         night.night()
         runCurrent()
         // No fade: the cut comes at once, with no time passing.
         assertEquals(NIGHT_CLIP, state.playing)
         assertTrue(state.restingAtStart)
-        advanceTimeBy(NIGHT_READING_MILLIS - 1)
-        assertTrue("still reading", state.resting)
+        assertEquals(AnoPose.D_NIGHT, state.current)
+        advanceTimeBy(NIGHT_HOLD_MILLIS - 1)
+        assertTrue("still at the night desk", state.resting)
         advanceTimeBy(2)
         assertFalse(state.resting)
+        assertEquals(NIGHT_CLIP, state.playing)
         assertEquals(AnoPose.NIGHT_EMPTY, state.target)
         assertEquals(RoomPhase.NIGHT, night.phase.value)
     }
@@ -112,13 +114,13 @@ class RoomNightTest {
     }
 
     @Test
-    fun `she reads by the lamp from the moment the cut is on screen`() = runTest {
+    fun `her rest at the night desk counts from the moment the cut is on screen`() = runTest {
         val night = roomNightShownByHand()
         night.night()
         advanceTimeBy(FIRST_FRAME_MILLIS)
         showCut()
-        advanceTimeBy(NIGHT_READING_MILLIS - 1)
-        assertTrue("still reading", state.resting)
+        advanceTimeBy(NIGHT_HOLD_MILLIS - 1)
+        assertTrue("still at the night desk", state.resting)
         advanceTimeBy(2)
         assertFalse(state.resting)
         assertEquals(AnoPose.NIGHT_EMPTY, state.target)
@@ -145,10 +147,10 @@ class RoomNightTest {
     fun `a new sequence cancels the running one`() = runTest {
         val night = roomNight()
         night.night()
-        advanceTimeBy(NIGHT_READING_MILLIS / 2)
+        advanceTimeBy(NIGHT_HOLD_MILLIS / 2)
         night.morning()
         advanceTimeBy(LONG_ENOUGH)
-        // The night's lamp-off never came: she walks in from the empty room (no player here, so the clip keeps "playing").
+        // The night's lamp touch never came: she walks in from the empty room (no player here, so the clip keeps "playing").
         assertEquals(MORNING_CLIP, state.playing)
         assertEquals(AnoPose.STRETCH, state.target)
         assertEquals(RoomPhase.DAY, night.phase.value)
@@ -222,6 +224,20 @@ class RoomNightTest {
         advanceTimeBy(MORNING_EMPTY_MILLIS + 1)
         assertEquals(AnoPose.STRETCH, withoutAway.state.value.target)
         assertEquals("ano_d_to_r06", withoutAway.state.value.playing.name)
+    }
+
+    @Test
+    fun `a sequence is under way from the call until her last request of it`() = runTest {
+        val night = roomNight()
+        assertFalse(night.inSequence)
+        night.night()
+        assertTrue(night.inSequence)
+        advanceTimeBy(NIGHT_HOLD_MILLIS + 1)
+        assertFalse("she has been asked to leave", night.inSequence)
+        night.morning()
+        assertTrue(night.inSequence)
+        advanceTimeBy(MORNING_EMPTY_MILLIS + 1)
+        assertFalse("she has been asked to walk in and stretch", night.inSequence)
     }
 
     @Test

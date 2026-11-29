@@ -1,5 +1,6 @@
-/// At night she reads by the lamp this long before she switches it off and leaves.
-public let nightReadingMillis: Int64 = 5_000
+/// At night she rests chin on hand at the desk, in the night light, this long before she
+/// touches the lamp, it goes out, and she leaves.
+public let nightHoldMillis: Int64 = 5_000
 
 /// In the morning the empty day room shows this long before she walks in.
 public let morningEmptyMillis: Int64 = 1_500
@@ -8,7 +9,8 @@ public let morningEmptyMillis: Int64 = 1_500
 public let nightBusyWaitMillis: Int64 = 60_000
 
 /// Mid-motion (walking, carrying the frame, posting), the night's cut waits at most this long
-/// for her to come to rest, so it never jumps out of the middle of a clip (iOS, 2026-11-29).
+/// for her to come to rest, so it never jumps out of the middle of a clip and, from the day
+/// rest, only the light changes (2026-11-29; Android has it too).
 public let nightSettleWaitMillis: Int64 = 15_000
 
 /// True when the night may cut without jumping out of a motion: she rests (also on a cut's
@@ -43,8 +45,10 @@ public final class ShownCut {
 
 /// Night and morning in Ano's room (port of Android's `RoomNight`; docs/ano-behavior.md).
 /// Both are an instant cut, no fade (owner, 2026-11-28):
-/// - night: the room cuts to her reading by the lamp (`nightClip`'s first frame); after
-///   `readingMillis` she switches the lamp off and leaves; the room rests empty and dark.
+/// - night: the room cuts to her chin on hand at the desk in the night light, the lamp on
+///   (`nightClip`'s first frame: from the day rest only the light changes); after
+///   `holdMillis` she touches the lamp, it goes out, and she leaves; the room rests empty
+///   and dark.
 /// - morning: the room cuts to the empty day room (`morningClip`'s first frame); after
 ///   `emptyMillis` she walks in, sits and stretches. Without that clip, the room cuts
 ///   straight to her at the desk, and she stretches.
@@ -52,13 +56,13 @@ public final class ShownCut {
 /// `phase` turns at once when `night()` or `morning()` is called: the scheduling rules read
 /// it. `shownPhase` is what the room shows: it turns once the cut is on screen (`shownCut`
 /// reaches it on the new clip's first frame), or after `cutShownTimeoutMillis` at the
-/// latest. Her reading by the lamp, and the empty morning room, count from then.
+/// latest. Her rest at the night desk, and the empty morning room, count from then.
 ///
 /// The night does not cut into a motion that must play to its end (Nihi's visit): while
 /// `busy` is true for the director's state, the cut waits (the phase is night at once), but
 /// at most `busyWaitMillis`; then it cuts anyway. After that, while she is not `settled` (in
 /// the middle of a motion; `isAtRestForNight`), the cut waits at most `settleWaitMillis` more.
-/// The default never waits for that (as on Android).
+/// The default never waits for that; the kiosk passes `isAtRestForNight` (on Android too).
 ///
 /// `follow` reacts to changes of the night signal only, so `night()` and `morning()` can
 /// also be called directly (debug) without the signal undoing them. A new sequence cancels
@@ -70,7 +74,7 @@ public final class RoomNight {
     private let director: AnoDirector
     private let scheduler: RoomScheduler
     private let shownCut: RoomSignal<Int>
-    private let readingMillis: Int64
+    private let holdMillis: Int64
     private let emptyMillis: Int64
     private let busy: (AnoState) -> Bool
     private let busyWaitMillis: Int64
@@ -84,7 +88,7 @@ public final class RoomNight {
         director: AnoDirector,
         scheduler: RoomScheduler,
         shownCut: RoomSignal<Int>,
-        readingMillis: Int64 = nightReadingMillis,
+        holdMillis: Int64 = nightHoldMillis,
         emptyMillis: Int64 = morningEmptyMillis,
         busy: @escaping (AnoState) -> Bool = { _ in false },
         busyWaitMillis: Int64 = nightBusyWaitMillis,
@@ -95,7 +99,7 @@ public final class RoomNight {
         self.director = director
         self.scheduler = scheduler
         self.shownCut = shownCut
-        self.readingMillis = readingMillis
+        self.holdMillis = holdMillis
         self.emptyMillis = emptyMillis
         self.busy = busy
         self.busyWaitMillis = busyWaitMillis
@@ -104,8 +108,9 @@ public final class RoomNight {
         self.settleWaitMillis = settleWaitMillis
     }
 
-    /// Good night: once she is not busy (or `busyWaitMillis` has passed), cut to her
-    /// reading, then she leaves and the room stays dark.
+    /// Good night: once she is not busy (or `busyWaitMillis` has passed) and then settled (or
+    /// `settleWaitMillis` has passed), cut to her at the night desk; she then touches the lamp
+    /// and leaves, and the room stays dark.
     public func night() {
         phase.set(.night)
         guard let clip = director.graph.clip(named: nightClip.name) else { return showWithoutCut(.night) }
@@ -129,11 +134,11 @@ public final class RoomNight {
         })
     }
 
-    /// The night's cut, then (once on screen) her reading by the lamp before she leaves.
+    /// The night's cut, then (once on screen) her rest at the night desk before she leaves.
     private func cutToNight(_ clip: AnoClip, in job: RoomCancelBag) {
         cut(to: clip, showing: .night, in: job) { [weak self, weak job] in
             guard let self, let job else { return }
-            job.add(self.scheduler.after(self.readingMillis) { [weak self] in
+            job.add(self.scheduler.after(self.holdMillis) { [weak self] in
                 guard let self, self.director.value.target == clip.from else { return }
                 self.director.request(clip.to)
             })

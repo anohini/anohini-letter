@@ -65,10 +65,13 @@ data class KioskActions(
     val onDebugPostLetter: (() -> Unit)? = null,
     /** Debug builds only: Nihi comes for a letter waiting in the mailbox now. */
     val onDebugNihi: (() -> Unit)? = null,
-    /** Debug builds only: switch the wall between the family's photos and the placeholders. */
+    /** Debug builds only: switch the wall between the family's photos and the sample pictures. */
     val onDebugToggleRealWallPhotos: (() -> Unit)? = null,
-    /** Debug builds only: the wall shows the family's photos (not the placeholders). */
-    val debugRealWallPhotos: Boolean = false
+    /**
+     * Debug builds only: the wall shows the family's photos (as it does from the start), not
+     * the sample pictures (shown only on request).
+     */
+    val debugRealWallPhotos: Boolean = true
 )
 
 /**

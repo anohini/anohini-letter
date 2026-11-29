@@ -14,6 +14,13 @@ const val WRITE_LETTER_NOW = "Write the letter now"
 const val SEND_LETTER_NOW = "Send the letter now"
 
 /**
+ * Debug menu entries that switch the wall ([KioskActions.onDebugToggleRealWallPhotos]): the
+ * family's photos hang from the start; the sample pictures only on request.
+ */
+const val USE_SAMPLE_WALL_PICTURES = "Use sample wall pictures"
+const val USE_REAL_WALL_PHOTOS = "Use real wall photos"
+
+/**
  * The settings for the person setting up the terminal, in menu order (the photo frame's
  * menu; Ano's room pages them, [roomMenuContent]): the background toggle, "Show pairing
  * code", face items (when face names are on), and the debug entries ([debugEntries]).
@@ -46,7 +53,7 @@ internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNul
     actions.onDebugSendLetter?.let { MenuEntry(SEND_LETTER_NOW, it) },
     actions.onDebugWallPhoto?.let { MenuEntry("Hang or swap the photo now", it) },
     actions.onDebugToggleRealWallPhotos?.let {
-        MenuEntry(if (actions.debugRealWallPhotos) "Use placeholder wall photos" else "Use real wall photos", it)
+        MenuEntry(if (actions.debugRealWallPhotos) USE_SAMPLE_WALL_PICTURES else USE_REAL_WALL_PHOTOS, it)
     },
     actions.onDebugPostLetter?.let { MenuEntry("Post a letter (no note sent)", it) },
     actions.onDebugNihi?.let { MenuEntry("Nihi comes now", it) }

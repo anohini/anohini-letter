@@ -32,7 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   morning's time; still waiting at [LetterConfig.sendDeadline] the next day, it goes out
  *   anyway, without one.
  * A letter that could not be written or sent is tried again after [retryMillis]. Each day
- * gets one letter; the debug [writeNow] and [sendNow] skip the rules.
+ * gets one letter; the debug [writeNow] and [sendNow] skip the rules. [sent] counts the
+ * letters delivered since the kiosk started (Ano then posts one into the mailbox in the room).
  */
 class DailyLetters(
     private val store: LetterStore,
@@ -54,6 +55,15 @@ class DailyLetters(
 
     private val _status = MutableStateFlow(LetterStatus())
     val status: StateFlow<LetterStatus> = _status.asStateFlow()
+
+    private val _sent = MutableStateFlow(0)
+
+    /**
+     * How many letters were delivered to the family since the kiosk started (0 at start; one
+     * more with each send that succeeded: the morning's, the 09:00 one, a retry, debug
+     * [sendNow]). A count, not an event, so a late reader still sees a send.
+     */
+    val sent: StateFlow<Int> = _sent.asStateFlow()
 
     /** When the current night settled; null by day. */
     @Volatile
@@ -251,6 +261,7 @@ class DailyLetters(
         log("Letter for ${letter.day} sent (${if (letter.upAtMillis == null) "no morning seen" else "with the morning"})", null)
         _status.update { it.copy(error = null) }
         refreshStatus()
+        _sent.update { it + 1 }
         return true
     }
 

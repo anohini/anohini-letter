@@ -33,7 +33,7 @@ class AnoClipResourcesTest {
     @Test
     fun `the clips the room cannot do without are imported`() {
         assumeTrue(raw.isDirectory)
-        listOf("ano_idle", "ano_r15_to_r17").forEach { assertTrue("$it missing", it in imported()) }
+        listOf("ano_idle", "ano_dnight_to_r17").forEach { assertTrue("$it missing", it in imported()) }
     }
 
     @Test

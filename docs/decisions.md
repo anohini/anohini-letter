@@ -391,6 +391,17 @@ settled; raise a question with the owner before changing any of them.
   Ano stays with them. The switch is an instant cut, no fade (owner,
   2026-11-28): the room goes straight from day to night and back, and the
   theme switches with the picture, not before it.
+- **The night starts on the day pose; reading by the lamp (r15) is retired**
+  (owner, 2026-11-29; take v2 of the clip approved as it is). The night's cut
+  goes from her rest at the desk (D) to the same chin-on-hand pose in the
+  night light, the lamp on (`D-night`), so the cut changes only the light;
+  mid-motion, the cut first waits up to 15 s for her to come to rest (both
+  kiosks). She stays so 5 s, raises her chin, touches the lamp shade, the
+  lamp goes out, gives a small sleepy smile and leaves to the right; the dark
+  empty room keeps the chair where it stands by day (`r17b`), so the
+  morning's cut to the empty day room is only light too. One 10 s clip,
+  `D-night-to-r17b` (`ano_dnight_to_r17` in the app); `r15-to-r17` is no
+  longer used.
 - **Development is executed by Claude Code** on the owner's Mac
   (decided 2026-11-16); this documentation set is the handover.
   The owner runs builds and the physical device; errors come back as text.

@@ -10,7 +10,7 @@ import com.anohini.letter.kiosk.room.AnoPose.NAP
 import com.anohini.letter.kiosk.room.AnoPose.NIHI_AT_MAILBOX
 import com.anohini.letter.kiosk.room.AnoPose.NIHI_GONE
 import com.anohini.letter.kiosk.room.AnoPose.NIHI_STOWED
-import com.anohini.letter.kiosk.room.AnoPose.NIGHT
+import com.anohini.letter.kiosk.room.AnoPose.D_NIGHT
 import com.anohini.letter.kiosk.room.AnoPose.NIGHT_EMPTY
 import com.anohini.letter.kiosk.room.AnoPose.STRETCH
 import com.anohini.letter.kiosk.room.AnoPose.TEA
@@ -120,14 +120,21 @@ private fun toFrameOnWall(from: AnoPose, frameUse: FrameUse): AnoClip =
 
 private fun AnoPose.resourceId(): String = keyframe.lowercase()
 
-/** A 10 s clip at 24 fps (the posting and Nihi's walk-in, collecting and leaving). */
+/** A 10 s clip at 24 fps (the posting, Nihi's walk-in, collecting and leaving, and the night). */
 private const val TEN_SECOND_FRAMES = 241
 
 /** Posting the letter: she folds it, posts it into the mailbox and returns to the desk (10 s). */
 const val POST_LETTER_CLIP = "ano_r04_post_to_d"
 
 /**
- * The motion-2 clips (Kling 4.0, 9:16, 5 s; the posting and three of Nihi's 10 s;
+ * The night (docs repo `D-night-to-r17b`, 10 s): from the chin-on-hand pose in the night
+ * light she raises her chin, touches the lamp shade, the lamp goes out, she gives a sleepy
+ * smile and leaves to the right; it ends on the empty dark room with the chair as by day.
+ */
+private const val NIGHT_CLIP_NAME = "ano_dnight_to_r17"
+
+/**
+ * The motion-2 clips (Kling 4.0, 9:16, 5 s; the posting, three of Nihi's and the night 10 s;
  * apps/kiosk/scripts/import-ano-clips.sh
  * lists the same names). The app plays the ones that are imported ([ClipGraph.onlyAvailable]);
  * a pose whose clips are not there yet is simply unreachable. Motion-1 clips are not
@@ -145,8 +152,9 @@ val AnoClipGraph = ClipGraph(
         clip(IDLE, AWAY), hold(AWAY), clip(AWAY, IDLE),
         clip(IDLE, TEA), hold(TEA), clip(TEA, IDLE),
         clip(IDLE, WATER_PLANT), hold(WATER_PLANT), clip(WATER_PLANT, IDLE),
-        // Night (reached only by a cut): she switches the lamp off and leaves.
-        clip(NIGHT, NIGHT_EMPTY),
+        // Night (reached only by a cut, from the day rest: only the light changes): she touches
+        // the lamp, it goes out, and she leaves. The night pose's only way out.
+        AnoClip(D_NIGHT, NIGHT_EMPTY, NIGHT_CLIP_NAME, frameCount = TEN_SECOND_FRAMES),
         // The wall frame: she walks out (no frame in the video; usable any time) ...
         clip(IDLE, AWAY_CHAIR_LEFT),
         // ... carries a frame in and hangs it, takes it down and carries it out (plans only) ...
@@ -168,8 +176,8 @@ val AnoClipGraph = ClipGraph(
     motions = mapOf(LETTER_DONE to listOf(POST_LETTER_CLIP))
 )
 
-/** Night: the room fades to her reading by the lamp; this clip then takes her out. */
-val NIGHT_CLIP: AnoClip = requireNotNull(AnoClipGraph.clipNamed("ano_r15_to_r17"))
+/** Night: the room cuts to its first frame (she rests chin on hand in the night light); it then takes her out. */
+val NIGHT_CLIP: AnoClip = requireNotNull(AnoClipGraph.clipNamed(NIGHT_CLIP_NAME))
 
-/** Morning: the room fades to the empty day room; this clip brings her in (when it is imported). */
+/** Morning: the room cuts to the empty day room; this clip brings her in (when it is imported). */
 val MORNING_CLIP: AnoClip = requireNotNull(AnoClipGraph.clipNamed("ano_r09_to_d"))

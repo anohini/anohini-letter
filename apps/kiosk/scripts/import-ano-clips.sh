@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s; r04-post-to-D and Nihi's
-# D-to-r21, r21-to-r22 and r22-to-r23 are 10 s) from the anohini-docs repo
+# Imports Ano's room clips (Kling 4.0, 724 x 1284, 24 fps, 5 s; r04-post-to-D, Nihi's
+# D-to-r21, r21-to-r22 and r22-to-r23, and the night's D-night-to-r17b are 10 s) from the
+# anohini-docs repo
 # into apps/kiosk/src/main/res/raw, re-encoded without audio and with faststart, and
 # tracks the grey picture of the wall frame where it moves in the video.
 # Rerun it whenever clips are added or replaced: no code change is needed for a clip whose
@@ -16,6 +17,9 @@
 #
 # Names map to raw resource names (lowercase a-z0-9_):
 #   idle.mp4 -> ano_idle.mp4, D-to-r04.mp4 -> ano_d_to_r04.mp4, r04-hold.mp4 -> ano_r04_hold.mp4
+# except the night clip: D-night-to-r17b.mp4 -> ano_dnight_to_r17.mp4 (its name in ClipGraph.kt).
+# The night clip in res/raw is the owner-approved encode of the same take (2026-11-29); a
+# rerun replaces it with this script's encode of the docs repo's clip (same crop and frames).
 #
 # - The room is motion-2 (images/ano/motion-2/clips): no window, a nail on the wall, the
 #   family photo in a frame. A listed clip missing from the docs repo is skipped (it is
@@ -48,7 +52,7 @@ MOTION2_CLIPS=(
   D-to-r09 r09-hold r09-to-D
   D-to-r10 r10-hold r10-to-D
   D-to-r14 r14-hold r14-to-D
-  r15-to-r17
+  D-night-to-r17b
   D-to-r09b
   D-to-r21 r21-to-r22 r22-to-r23 r23-to-D
 )
@@ -58,7 +62,10 @@ MOTION2_FRAME_CLIPS=(r09b-to-r18c r18c-to-r19 r19-to-r18c r18c-to-r09b r19-to-r2
 DEBUG_CLIPS=(D-to-r16a r16a-hold r16a-to-D D-to-r16b r16b-hold r16b-to-D)
 
 raw_name() {
-  echo "ano_$(echo "$1" | tr '[:upper:]' '[:lower:]' | tr '-' '_')"
+  case "$1" in
+    D-night-to-r17b) echo "ano_dnight_to_r17" ;;
+    *) echo "ano_$(echo "$1" | tr '[:upper:]' '[:lower:]' | tr '-' '_')" ;;
+  esac
 }
 
 encode_clip() {

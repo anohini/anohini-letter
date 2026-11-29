@@ -77,7 +77,7 @@ struct RoomSequenceTests {
 
     @Test("night clips are marked night, with the hung frame as overlay")
     func nightClips() throws {
-        let night = RoomSequence(clips: [graphClip("ano_r15_to_r17")], frameAtStart: WallFrame(hung: "h"), wallClips: wallClips)
+        let night = RoomSequence(clips: [graphClip("ano_dnight_to_r17")], frameAtStart: WallFrame(hung: "h"), wallClips: wallClips)
         let ref = try #require(night.at(position: 0, index: 0))
         #expect(ref.night)
         #expect(ref.overlayPhoto == "h")

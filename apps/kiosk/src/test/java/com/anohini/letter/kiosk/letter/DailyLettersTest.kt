@@ -185,9 +185,10 @@ class DailyLettersTest {
 
     @Test
     fun `in the morning the letter goes out with the time the room turned light`() = runTest {
-        running()
+        val letters = running()
         phase.value = RoomPhase.NIGHT
         minutes(11)
+        assertEquals("nothing delivered at night", 0, letters.sent.value)
         start = at(day.plusDays(1), 6, 40) - testScheduler.currentTime
         phase.value = RoomPhase.DAY
         runCurrent()
@@ -196,6 +197,35 @@ class DailyLettersTest {
         assertEquals(at(day.plusDays(1), 6, 40), sent.upAtMillis)
         assertNull(store.state().pending)
         assertEquals(day, store.state().lastSentDay)
+        assertEquals("Ano posts it in the room", 1, letters.sent.value)
+    }
+
+    @Test
+    fun `only a delivered letter counts as sent - a failed send counts once it goes out on the retry`() = runTest {
+        outbox.failuresLeft = 1
+        val letters = running()
+        assertEquals(0, letters.sent.value)
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        advanceTimeBy(8 * 60 * MINUTE)
+        phase.value = RoomPhase.DAY
+        runCurrent()
+        assertTrue(outbox.sent.isEmpty())
+        assertEquals(0, letters.sent.value)
+        minutes(11)
+        assertEquals(1, outbox.sent.size)
+        assertEquals(1, letters.sent.value)
+        minutes(60)
+        assertEquals("one letter, one count", 1, letters.sent.value)
+    }
+
+    @Test
+    fun `a letter sent by an earlier run does not count`() = runTest {
+        store.saved = LetterState(lastSentDay = day.minusDays(1))
+        val letters = running()
+        minutes(60)
+        assertEquals(0, letters.sent.value)
+        assertEquals(day.minusDays(1), letters.status.value.sentDay)
     }
 
     @Test
@@ -346,6 +376,7 @@ class DailyLettersTest {
         assertEquals(now(), sent.upAtMillis)
         assertNull(store.state().pending)
         assertEquals(day, letters.status.value.sentDay)
+        assertEquals(1, letters.sent.value)
     }
 
     @Test

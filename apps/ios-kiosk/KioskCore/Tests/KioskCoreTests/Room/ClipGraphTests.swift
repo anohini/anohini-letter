@@ -77,7 +77,7 @@ struct ClipGraphTests {
 
     @Test("the 5 s clips have 121 frames, the 10 s ones 241")
     func frameCounts() {
-        let tenSeconds: Set = ["ano_r04_post_to_d", "ano_d_to_r21", "ano_r21_to_r22", "ano_r22_to_r23"]
+        let tenSeconds: Set = ["ano_r04_post_to_d", "ano_d_to_r21", "ano_r21_to_r22", "ano_r22_to_r23", "ano_dnight_to_r17"]
         for clip in graph.clips {
             #expect(clip.frameCount == (tenSeconds.contains(clip.name) ? 241 : 121), "\(clip.name)")
         }
@@ -115,9 +115,37 @@ struct ClipGraphTests {
 
     @Test("the night and morning clips")
     func nightAndMorning() {
-        #expect(nightClip.name == "ano_r15_to_r17")
-        #expect(nightClip.from == .night && nightClip.to == .nightEmpty)
+        #expect(nightClip.name == "ano_dnight_to_r17")
+        #expect(nightClip.from == .dNight && nightClip.to == .nightEmpty)
+        #expect(nightClip.frameCount == 241)
         #expect(morningClip.name == "ano_r09_to_d")
         #expect(morningClip.from == .away)
+    }
+
+    @Test("the night clip is the night desk's only way out, and the only way into the night room")
+    func nightClipOnlyExit() {
+        #expect(graph.clips.filter { $0.from == .dNight } == [nightClip])
+        #expect(graph.clips.filter { $0.to == .dNight || $0.to == .nightEmpty } == [nightClip])
+        #expect(route(.dNight, .nightEmpty) == ["ano_dnight_to_r17"])
+    }
+
+    @Test("the night poses are night, hold the room, and are not in the menu")
+    func nightPoses() {
+        for pose in [AnoPose.dNight, .nightEmpty] {
+            #expect(pose.isNight, "\(pose)")
+            #expect(pose.holdable, "\(pose)")
+            #expect(!pose.inMenu, "\(pose)")
+            #expect(graph.hold(of: pose) == nil, "\(pose)")
+        }
+        #expect(AnoPose.allCases.filter(\.isNight) == [.dNight, .nightEmpty])
+        // Nothing leads from the night back into the day: only the morning's cut does.
+        #expect(graph.route(from: .nightEmpty, to: .idle).isEmpty)
+        #expect(graph.route(from: .idle, to: .dNight).isEmpty)
+    }
+
+    @Test("reading by the lamp (r15) is retired")
+    func r15Retired() {
+        #expect(graph.clip(named: "ano_r15_to_r17") == nil)
+        #expect(!AnoPose.allCases.contains { $0.keyframe == "r15" })
     }
 }

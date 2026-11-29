@@ -63,6 +63,22 @@ object Motion2WallFrame {
     /** The print's shape by the overlay's picture hole: the effects' fallback without the tracked hang quad. */
     val HOLE_PRINT_ASPECT: Float = printAspectOf(PlateMapping.toClip(PLATE_HOLE))
 
+    /**
+     * The frame's picture is one flat neutral grey in every clip (the tracker's target grey;
+     * its tracked keys are 125 to 128 on every channel). Its back board, which the tracker
+     * also follows as she carries the frame out, is a darker, warmer grey (about 108, 98, 94:
+     * 18 or more off on a channel).
+     */
+    const val PICTURE_GREY = 0x7F7F7F
+    const val PICTURE_KEY_TOLERANCE = 10
+
+    /**
+     * The tracked quads of the frame clips where they show the picture: without those keyed
+     * on another grey (the back of the frame), so the photo is drawn on the front only. For
+     * the wall-frame table only (ano_wall_frame_quads.csv), not the debug photo-show quads.
+     */
+    fun pictureQuads(tracked: PhotoQuadTable): PhotoQuadTable = tracked.keepingPicture(PICTURE_GREY, PICTURE_KEY_TOLERANCE)
+
     /** The hung frame's geometry in clip pixels, with the photo on [photoQuad] (clip pixels). */
     fun geometry(photoQuad: PixelRect): WallFrameGeometry = WallFrameGeometry(
         box = PlateMapping.toClip(PLATE_BOX),
@@ -70,6 +86,15 @@ object Motion2WallFrame {
         cover = PlateMapping.toClip(PLATE_NAIL)
     )
 }
+
+/**
+ * Where the photo of the static overlay goes: the last tracked quad of [hangClip] in [table]
+ * (so it continues exactly where the hang clip's composite left it), or the overlay's
+ * picture hole without one.
+ */
+fun hungPhotoQuad(table: PhotoQuadTable, hangClip: String): PixelRect =
+    table.frameCount(hangClip).takeIf { it > 0 }?.let { table.frame(hangClip, it - 1)?.quad?.bounds() }
+        ?: PlateMapping.toClip(Motion2WallFrame.PLATE_HOLE)
 
 /** The shape (width / height) of the print on [photoQuad]: the photo is cropped (or matted) to it. */
 fun printAspectOf(photoQuad: PixelRect): Float = photoQuad.width / photoQuad.height

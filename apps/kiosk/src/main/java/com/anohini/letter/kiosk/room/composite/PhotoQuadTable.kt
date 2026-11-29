@@ -1,5 +1,7 @@
 package com.anohini.letter.kiosk.room.composite
 
+import kotlin.math.abs
+
 /** The photo fades in (and out) over this many frames where a print dissolves in (out) mid-clip. */
 const val FADE_FRAMES = 8
 
@@ -15,7 +17,11 @@ data class QuadFrame(
     val keyRgb: Int,
     val keyed: Boolean,
     val edgeCut: Boolean = false
-)
+) {
+    /** True when [keyRgb] is within [tolerance] (0..255) of [grey] (0xRRGGBB) on every channel. */
+    fun keyIsNear(grey: Int, tolerance: Int): Boolean =
+        listOf(16, 8, 0).all { shift -> abs(((keyRgb shr shift) and 0xFF) - ((grey shr shift) and 0xFF)) <= tolerance }
+}
 
 /**
  * Per-clip, per-frame picture quads, as tracked offline by
@@ -51,6 +57,20 @@ class PhotoQuadTable(private val clips: Map<String, List<QuadFrame?>>) {
         val fadeOut = if (end == frames.lastIndex || !frames[end].dissolves()) 1f else (end - index + 1).toFloat() / FADE_FRAMES
         return minOf(fadeIn, fadeOut, 1f)
     }
+
+    /**
+     * The same table without the keyed quads whose key is not [grey] (within [tolerance] on
+     * every channel): the tracker took some other flat grey for the picture there (the back
+     * board of the wall frame as she carries it out), and the composite, keyed on that
+     * colour, would draw the photo on it. Unkeyed quads (a print dissolving, not grey yet)
+     * stay. Runs, and so the fade, end where the picture turns away.
+     */
+    fun keepingPicture(grey: Int, tolerance: Int): PhotoQuadTable =
+        PhotoQuadTable(
+            clips.mapValues { (_, frames) ->
+                frames.map { frame -> frame?.takeUnless { it.keyed && !it.keyIsNear(grey, tolerance) } }
+            }
+        )
 
     /** True for the dissolving print at a run's end: unkeyed and not cut by the edge of the video. */
     private fun QuadFrame?.dissolves(): Boolean = this != null && !keyed && !edgeCut

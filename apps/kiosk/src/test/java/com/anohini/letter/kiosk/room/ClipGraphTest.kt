@@ -6,6 +6,7 @@ import com.anohini.letter.kiosk.room.AnoPose.TEA
 import com.anohini.letter.kiosk.room.AnoPose.NAP
 import com.anohini.letter.kiosk.room.AnoPose.WRITE_LETTER
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,8 +91,39 @@ class ClipGraphTest {
 
     @Test
     fun `the 5 s clips have 121 frames, the 10 s ones 241`() {
-        val tenSeconds = setOf("ano_r04_post_to_d", "ano_d_to_r21", "ano_r21_to_r22", "ano_r22_to_r23")
+        val tenSeconds = setOf("ano_r04_post_to_d", "ano_d_to_r21", "ano_r21_to_r22", "ano_r22_to_r23", "ano_dnight_to_r17")
         graph.clips.forEach { assertEquals(it.name, if (it.name in tenSeconds) 241 else 121, it.frameCount) }
+    }
+
+    @Test
+    fun `the night clip takes her from the night desk to the empty dark room in 10 s, its only way out`() {
+        assertEquals("ano_dnight_to_r17", NIGHT_CLIP.name)
+        assertEquals(AnoPose.D_NIGHT, NIGHT_CLIP.from)
+        assertEquals(AnoPose.NIGHT_EMPTY, NIGHT_CLIP.to)
+        assertEquals(241, NIGHT_CLIP.frameCount)
+        assertEquals(listOf(NIGHT_CLIP), graph.clips.filter { it.from == AnoPose.D_NIGHT })
+        assertEquals(listOf(NIGHT_CLIP), graph.clips.filter { it.to == AnoPose.D_NIGHT || it.to == AnoPose.NIGHT_EMPTY })
+        assertEquals(listOf("ano_dnight_to_r17"), route(AnoPose.D_NIGHT, AnoPose.NIGHT_EMPTY))
+    }
+
+    @Test
+    fun `the night poses are night, hold the room, and are not in the menu`() {
+        listOf(AnoPose.D_NIGHT, AnoPose.NIGHT_EMPTY).forEach { pose ->
+            assertTrue(pose.name, pose.isNight)
+            assertTrue(pose.name, pose.holdable)
+            assertFalse(pose.name, pose.inMenu)
+            assertNull(pose.name, graph.holdOf(pose))
+        }
+        assertEquals(listOf(AnoPose.D_NIGHT, AnoPose.NIGHT_EMPTY), AnoPose.entries.filter { it.isNight })
+        // Nothing leads from the night back into the day: only the morning's cut does.
+        assertTrue(graph.route(AnoPose.NIGHT_EMPTY, IDLE).isEmpty())
+        assertTrue(graph.route(IDLE, AnoPose.D_NIGHT).isEmpty())
+    }
+
+    @Test
+    fun `reading by the lamp (r15) is retired`() {
+        assertNull(graph.clipNamed("ano_r15_to_r17"))
+        assertTrue(AnoPose.entries.none { it.keyframe == "r15" })
     }
 
     @Test

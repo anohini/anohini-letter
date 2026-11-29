@@ -12,14 +12,30 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** At night she reads by the lamp this long before she switches it off and leaves. */
-const val NIGHT_READING_MILLIS = 5_000L
+/**
+ * At night she rests chin on hand at the desk, in the night light, this long before she
+ * touches the lamp, it goes out, and she leaves.
+ */
+const val NIGHT_HOLD_MILLIS = 5_000L
 
 /** In the morning the empty day room shows this long before she walks in. */
 const val MORNING_EMPTY_MILLIS = 1_500L
 
 /** The night waits for a motion that must play to its end (Nihi's visit) at most this long (owner, 2026-11-28). */
 const val NIGHT_BUSY_WAIT_MILLIS = 60_000L
+
+/**
+ * Mid-motion (walking, carrying the frame, posting), the night's cut waits at most this long
+ * for her to come to rest, so it never jumps out of the middle of a clip and, from the
+ * day rest, only the light changes (as on iOS, 2026-11-29).
+ */
+const val NIGHT_SETTLE_WAIT_MILLIS = 15_000L
+
+/**
+ * True when the night may cut without jumping out of a motion: she rests (also on a cut's
+ * first frame) with no plan and nothing asked for that she has not reached.
+ */
+fun isAtRestForNight(state: AnoState): Boolean = state.resting && state.plan.isEmpty() && !state.isPending
 
 /**
  * What the room shows turns at the latest this long after the night's or the morning's cut,
@@ -32,9 +48,10 @@ enum class RoomPhase { DAY, NIGHT }
 /**
  * Night and morning in Ano's room (docs/ano-behavior.md). Both are an instant cut, no
  * fade (owner, 2026-11-28):
- * - night: the room cuts to her reading by the lamp ([NIGHT_CLIP]'s first frame); after
- *   [NIGHT_READING_MILLIS] she switches the lamp off and leaves; the room rests empty
- *   and dark.
+ * - night: the room cuts to her chin on hand at the desk in the night light, the lamp on
+ *   ([NIGHT_CLIP]'s first frame: from the day rest only the light changes); after
+ *   [NIGHT_HOLD_MILLIS] she touches the lamp, it goes out, and she leaves; the room rests
+ *   empty and dark.
  * - morning: the room cuts to the empty day room ([MORNING_CLIP]'s first frame); after
  *   [MORNING_EMPTY_MILLIS] she walks in, sits and stretches. Until that clip is
  *   imported, the room cuts straight to her at the desk, and she stretches.
@@ -45,7 +62,7 @@ enum class RoomPhase { DAY, NIGHT }
  * shows, [ShownCut]) reaches it on the new clip's first frame, or after
  * [cutShownTimeoutMillis] at the latest (no video, a failed player). So the kiosk's theme,
  * and the wall above the video (both follow it), change on the frame the picture does,
- * not before it. Her reading by the lamp, and the empty morning room, count from then.
+ * not before it. Her rest at the night desk, and the empty morning room, count from then.
  *
  * The night does not cut into a motion that must play to its end (Nihi's visit): while
  * [busy] is true for the director's state, the night's cut waits (the phase is night
@@ -53,7 +70,10 @@ enum class RoomPhase { DAY, NIGHT }
  * most [busyWaitMillis]; then the night cuts anyway and replaces whatever plays. A
  * visit cut before Nihi took the letters out leaves them in the mailbox (he comes
  * again by day); one cut after counts as done
- * ([com.anohini.letter.kiosk.room.nihi.NihiVisitRunner]).
+ * ([com.anohini.letter.kiosk.room.nihi.NihiVisitRunner]). After that, while she is not
+ * [settled] (in the middle of a motion; [isAtRestForNight]), the cut waits at most
+ * [settleWaitMillis] more. The default never waits for that; the kiosk passes
+ * [isAtRestForNight].
  *
  * [follow] reacts to changes of the night signal only (the room's light seen by the
  * camera; a start in a dark room is a change), so [night] and [morning] can also be
@@ -65,11 +85,13 @@ class RoomNight(
     private val director: AnoDirector,
     private val scope: CoroutineScope,
     private val shownCut: StateFlow<Int>,
-    private val readingMillis: Long = NIGHT_READING_MILLIS,
+    private val holdMillis: Long = NIGHT_HOLD_MILLIS,
     private val emptyMillis: Long = MORNING_EMPTY_MILLIS,
     private val busy: (AnoState) -> Boolean = { false },
     private val busyWaitMillis: Long = NIGHT_BUSY_WAIT_MILLIS,
-    private val cutShownTimeoutMillis: Long = CUT_SHOWN_TIMEOUT_MILLIS
+    private val cutShownTimeoutMillis: Long = CUT_SHOWN_TIMEOUT_MILLIS,
+    private val settled: (AnoState) -> Boolean = { true },
+    private val settleWaitMillis: Long = NIGHT_SETTLE_WAIT_MILLIS
 ) {
     private val _phase = MutableStateFlow(RoomPhase.DAY)
     val phase: StateFlow<RoomPhase> = _phase.asStateFlow()
@@ -80,16 +102,24 @@ class RoomNight(
     private var sequence: Job? = null
 
     /**
-     * Good night: once she is not [busy] (or [busyWaitMillis] has passed), cut to her
-     * reading, then she leaves and the room stays dark.
+     * True while a night or morning sequence is under way (from the call until her last
+     * request of it): the night waiting to cut, the cut's hold, the empty morning room.
+     */
+    val inSequence: Boolean get() = sequence?.isActive == true
+
+    /**
+     * Good night: once she is not [busy] (or [busyWaitMillis] has passed) and then [settled]
+     * (or [settleWaitMillis] has passed), cut to her at the night desk; she then touches the
+     * lamp and leaves, and the room stays dark.
      */
     fun night() {
         _phase.value = RoomPhase.NIGHT
         val clip = director.graph.clipNamed(NIGHT_CLIP.name) ?: return showWithoutCut(RoomPhase.NIGHT)
         run {
             withTimeoutOrNull(busyWaitMillis) { director.state.first { !busy(it) } }
+            withTimeoutOrNull(settleWaitMillis) { director.state.first { settled(it) } }
             cutTo(clip, RoomPhase.NIGHT)
-            delay(readingMillis)
+            delay(holdMillis)
             if (director.state.value.target == clip.from) director.request(clip.to)
         }
     }

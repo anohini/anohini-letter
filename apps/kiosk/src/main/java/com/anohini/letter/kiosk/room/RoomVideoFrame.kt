@@ -11,7 +11,11 @@ import com.anohini.letter.kiosk.room.composite.PlateMapping
  */
 val ROOM_WALL_COLOR = Color(0xFFECD4CC)
 
-/** The wall of the night room, sampled the same way from r15-to-r17 (every frame agrees). Not a brand token. */
+/**
+ * The wall of the night room, sampled the same way from the night clip (D-night-to-r17b:
+ * every frame agrees, the lamp on or off; r15-to-r17 before it had the same wall). Not a
+ * brand token.
+ */
 val ROOM_NIGHT_WALL_COLOR = Color(0xFF392F4A)
 
 /** The wall color to extend above the video, and whether the whole room is [dimmed] (veiled like the photos at night). */

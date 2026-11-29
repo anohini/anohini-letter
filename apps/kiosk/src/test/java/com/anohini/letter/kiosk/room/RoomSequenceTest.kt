@@ -88,7 +88,7 @@ class RoomSequenceTest {
 
     @Test
     fun `night clips are marked night, with the hung frame as overlay`() {
-        val night = RoomSequence(listOf(clip("ano_r15_to_r17")), frameAtStart = WallFrame(hung = "h"), wallClips = wallClips)
+        val night = RoomSequence(listOf(clip("ano_dnight_to_r17")), frameAtStart = WallFrame(hung = "h"), wallClips = wallClips)
         val ref = requireNotNull(night.at(0))
         assertTrue(ref.night)
         assertEquals("h", ref.overlayPhoto)

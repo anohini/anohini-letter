@@ -2,6 +2,7 @@ package com.anohini.letter.kiosk.ui
 
 import com.anohini.letter.kiosk.faces.FaceUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsEntriesTest {
@@ -86,14 +87,19 @@ class SettingsEntriesTest {
     }
 
     @Test
-    fun `debug builds can switch the wall between real and placeholder photos`() {
+    fun `debug builds show the family's photos on the wall, and sample pictures only on request`() {
         var toggled = 0
-        val placeholder = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = { toggled++ }), null) {}
-        assertEquals("Use real wall photos", placeholder.last().label)
-        placeholder.last().onClick()
+        val real = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = { toggled++ }), null) {}
+        assertEquals("Use sample wall pictures", real.last().label)
+        real.last().onClick()
         assertEquals(1, toggled)
-        val real = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = {}, debugRealWallPhotos = true), null) {}
-        assertEquals("Use placeholder wall photos", real.last().label)
+        val samples = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleRealWallPhotos = {}, debugRealWallPhotos = false), null) {}
+        assertEquals("Use real wall photos", samples.last().label)
+    }
+
+    @Test
+    fun `the wall shows the family's photos unless told otherwise`() {
+        assertTrue(actions.debugRealWallPhotos)
     }
 
     @Test
@@ -126,7 +132,7 @@ class SettingsEntriesTest {
             actions.copy(onDebugWallPhoto = {}, onDebugToggleRealWallPhotos = {}, onDebugNihi = { calls++ }),
             null
         ) {}
-        assertEquals(listOf("Hang or swap the photo now", "Use real wall photos", "Nihi comes now"), labels(entries).takeLast(3))
+        assertEquals(listOf("Hang or swap the photo now", "Use sample wall pictures", "Nihi comes now"), labels(entries).takeLast(3))
         entries.last().onClick()
         assertEquals(1, calls)
     }
@@ -146,7 +152,7 @@ class SettingsEntriesTest {
             null
         ) {}
         assertEquals(
-            listOf("Hang or swap the photo now", "Use real wall photos", "Post a letter (no note sent)", "Nihi comes now"),
+            listOf("Hang or swap the photo now", "Use sample wall pictures", "Post a letter (no note sent)", "Nihi comes now"),
             labels(entries).takeLast(4)
         )
         entries[entries.size - 2].onClick()

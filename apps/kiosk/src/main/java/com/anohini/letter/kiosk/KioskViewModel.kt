@@ -24,6 +24,7 @@ import com.anohini.letter.kiosk.room.AnoDirector
 import com.anohini.letter.kiosk.room.AnoPose
 import com.anohini.letter.kiosk.room.AutoWriting
 import com.anohini.letter.kiosk.room.ClipGraph
+import com.anohini.letter.kiosk.room.DailyLetterPost
 import com.anohini.letter.kiosk.room.RoomFade
 import com.anohini.letter.kiosk.room.RoomNight
 import com.anohini.letter.kiosk.room.RoomPhase
@@ -40,6 +41,8 @@ import com.anohini.letter.kiosk.room.frame.WallFrameRunner
 import com.anohini.letter.kiosk.room.frame.mayStartFramePlan
 import com.anohini.letter.kiosk.room.frame.wallNotes
 import com.anohini.letter.kiosk.room.frame.wallWordsFor
+import com.anohini.letter.kiosk.room.isAtRestForNight
+import com.anohini.letter.kiosk.room.mayPostDailyLetter
 import com.anohini.letter.kiosk.room.nihi.NihiVisitClips
 import com.anohini.letter.kiosk.room.nihi.NihiVisitRunner
 import com.anohini.letter.kiosk.room.nihi.mayStartNihiVisit
@@ -56,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -78,10 +82,18 @@ private const val WALL_PHOTO_DECODE_PX = 1024
 private const val PHOTO_RETRY_DELAY_MILLIS = 30_000L
 
 /**
+ * The wall's picture ids: the family's [photos] (null until they have loaded) while [real]
+ * or without sample pictures ([sampleIds] null), else the sample pictures' ids.
+ */
+internal fun wallPictureIds(photos: List<HomePhoto>?, real: Boolean, sampleIds: List<String>?): List<String>? =
+    if (real || sampleIds == null) photos?.map(HomePhoto::id) else sampleIds
+
+/**
  * Caption pipeline state holder: frame -> caption -> on-screen timeline -> send
  * decision -> Firestore. Also runs the household's photo frame listener and the
  * late wake-up rule once the household is ready, and Ano's daily letter (every note
- * kept on the kiosk, one letter written at night, sent in the morning).
+ * kept on the kiosk, one letter written at night, sent in the morning, and posted by Ano
+ * in the room once it has gone out).
  *
  * [household] and everything that needs Firestore are optional and run beside
  * captioning: if sign-in or Firestore is unavailable, captions still appear on screen.
@@ -115,7 +127,11 @@ class KioskViewModel(
     clipResources: ((String) -> Int?)? = null,
     /** Loads the room video's GL effects (off the main thread). Null: the video plays without them. */
     loadScenes: (suspend (RoomStage) -> RoomScenes?)? = null,
-    /** Debug builds: placeholder pictures hung in the room instead of the family's photos (never a real photo in tests). */
+    /**
+     * Debug builds: sample pictures the wall can show instead of the family's photos, on
+     * request only ([toggleRealWallPhotos]); the wall starts on the family's photos. Null: only
+     * the family's photos.
+     */
     wallPictures: List<Pair<String, Bitmap>>? = null,
     /** Remembers the photo on the wall across restarts. Null: not remembered (every start hangs the first photo). */
     hungPhotoStore: HungPhotoStore? = null,
@@ -148,20 +164,26 @@ class KioskViewModel(
     /** What the room video needs; null without clip resources (tests). */
     val roomVideo: RoomVideoSetup? = clipResources?.let { RoomVideoSetup(stage, it, _roomScenes.asStateFlow(), shownCut) }
 
-    private val _wallUsesRealPhotos = MutableStateFlow(wallPictures == null)
+    /**
+     * The wall shows the family's photos from the start, in every build (owner, 2026-11-29);
+     * debug builds switch to the sample pictures only on request.
+     */
+    private val _wallUsesRealPhotos = MutableStateFlow(true)
 
-    /** Debug builds: whether the wall shows the family's photos instead of the placeholders. */
+    /** Debug builds: whether the wall shows the family's photos (true from the start) instead of the sample pictures. */
     val wallUsesRealPhotos: StateFlow<Boolean> = _wallUsesRealPhotos.asStateFlow()
 
     /**
-     * The pictures for the wall: the family's photos, or (debug) the placeholders; ids, newest
-     * first. Null while the family's photos have not loaded yet; the placeholders are there
-     * at once. One source ([_photos]), so "loaded" and the ids always change together.
+     * The pictures for the wall: the family's photos, or (debug, on request) the sample
+     * pictures; ids, newest first ([wallPictureIds]). Null while the family's photos have
+     * not loaded yet. One source ([_photos]), so "loaded" and the ids always change together.
+     * A sample picture saved as hung by an earlier run is not among the family's photos, so
+     * it is not restored: the first family photo is hung once they load.
      */
-    private val wallPhotoIds: StateFlow<List<String>?> =
-        combine(_photos, _wallUsesRealPhotos) { photos, real ->
-            if (real || wallPictures == null) photos?.map(HomePhoto::id) else wallPictures.map { it.first }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, wallPictures?.map { it.first })
+    private val wallPhotoIds: StateFlow<List<String>?> = wallPictures?.map { it.first }.let { sampleIds ->
+        combine(_photos, _wallUsesRealPhotos) { photos, real -> wallPictureIds(photos, real, sampleIds) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, wallPictureIds(_photos.value, _wallUsesRealPhotos.value, sampleIds))
+    }
 
 
     /** Ano writes while a note is written ([AutoWriting]); read and written on the main thread only. */
@@ -175,10 +197,18 @@ class KioskViewModel(
 
     /**
      * Night and morning in the room; runs on the main thread (viewModelScope), like the director.
-     * The night does not cut into Nihi's visit: its cut waits until he has gone, at most a minute.
-     * What the room shows turns once the room's video has drawn the cut (at most a second later).
+     * The night does not cut into Nihi's visit: its cut waits until he has gone, at most a minute,
+     * and then, mid-motion, until she comes to rest (at most 15 s), so from the day rest only the
+     * light changes. What the room shows turns once the room's video has drawn the cut (at most a
+     * second later).
      */
-    private val roomNight = RoomNight(ano, viewModelScope, shownCut.id, busy = { nihiClips?.inProgress(it) == true })
+    private val roomNight = RoomNight(
+        ano,
+        viewModelScope,
+        shownCut.id,
+        busy = { nihiClips?.inProgress(it) == true },
+        settled = ::isAtRestForNight
+    )
 
     /** Day or night in Ano's room for the scheduling rules: it turns at once (and so debug "Night now"). */
     val roomPhase: StateFlow<RoomPhase> = roomNight.phase
@@ -224,6 +254,20 @@ class KioskViewModel(
         )
     }
 
+    /**
+     * Ano posts the daily letter once it has gone out (the morning's send, or any other),
+     * when she is at her desk after the morning's walk-in and stretch; Nihi then comes for it
+     * as for any posted letter. Main thread.
+     */
+    private val dailyLetterPost = DailyLetterPost(ano) {
+        mayPostDailyLetter(
+            it,
+            night = roomNight.phase.value == RoomPhase.NIGHT,
+            writing = autoWriting.active,
+            inRoomSequence = roomNight.inSequence
+        )
+    }
+
     init {
         household?.let { session ->
             viewModelScope.launch { session.run() }
@@ -245,7 +289,7 @@ class KioskViewModel(
         }
     }
 
-    /** Debug only: switch the wall between the family's photos and the placeholders (the hung one fades off). */
+    /** Debug only: switch the wall between the family's photos and the sample pictures (the hung one fades off). */
     fun toggleRealWallPhotos() {
         _wallUsesRealPhotos.update { !it }
     }
@@ -309,6 +353,11 @@ class KioskViewModel(
     private fun runLetters(runner: DailyLetters) {
         viewModelScope.launch(Dispatchers.IO) { runner.run(roomNight.phase) }
         viewModelScope.launch { runner.status.collect { status -> _state.update { it.withLetter(status.debugText()) } } }
+        if (roomVideo != null) {
+            viewModelScope.launch { dailyLetterPost.run() }
+            // Each letter delivered since start (a count: a send before this collects is not lost).
+            viewModelScope.launch { runner.sent.filter { it > 0 }.collect { dailyLetterPost.letterSent() } }
+        }
     }
 
     /** Debug only: night in the room now (until "Morning now", or the room turns dark and then bright again). */

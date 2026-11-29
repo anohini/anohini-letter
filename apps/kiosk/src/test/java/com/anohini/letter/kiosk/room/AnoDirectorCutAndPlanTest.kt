@@ -1,9 +1,9 @@
 package com.anohini.letter.kiosk.room
 
 import com.anohini.letter.kiosk.room.AnoPose.AWAY
+import com.anohini.letter.kiosk.room.AnoPose.D_NIGHT
 import com.anohini.letter.kiosk.room.AnoPose.HANG
 import com.anohini.letter.kiosk.room.AnoPose.IDLE
-import com.anohini.letter.kiosk.room.AnoPose.NIGHT
 import com.anohini.letter.kiosk.room.AnoPose.NIGHT_EMPTY
 import com.anohini.letter.kiosk.room.AnoPose.STRETCH
 import com.anohini.letter.kiosk.room.AnoPose.TEA
@@ -45,8 +45,8 @@ class AnoDirectorCutAndPlanTest {
         director.cut(NIGHT_CLIP)
         assertTrue(state.resting)
         assertTrue(state.restingAtStart)
-        assertEquals(NIGHT, state.current)
-        assertEquals(NIGHT, state.target)
+        assertEquals(D_NIGHT, state.current)
+        assertEquals(D_NIGHT, state.target)
         assertNull(state.next)
         assertEquals(1, state.cutId)
         assertFalse(state.isPending)
@@ -57,7 +57,7 @@ class AnoDirectorCutAndPlanTest {
         director.cut(NIGHT_CLIP)
         director.request(NIGHT_EMPTY)
         assertFalse(state.resting)
-        assertEquals("ano_r15_to_r17", state.playing.name)
+        assertEquals("ano_dnight_to_r17", state.playing.name)
         assertNull(state.next)
         finishClip()
         assertTrue(state.resting)

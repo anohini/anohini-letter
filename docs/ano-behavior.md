@@ -33,8 +33,8 @@ ones. Landscape photos fill the frame (cropped at the edges); portrait and
 square photos are shown whole on a paper-coloured mat inside the landscape
 frame. On the desk, where the photo stand used to be, stands a small red post
 box (the mailbox) with its flag folded down; the flag never moves (the app
-draws nothing over it). By day the desk lamp is always on (at night she switches
-it off as she leaves).
+draws nothing over it). By day the desk lamp is always on (at night she touches
+its shade and it goes out before she leaves).
 
 | App state | Ano does | Clips | What it tells Teruko |
 | --- | --- | --- | --- |
@@ -47,9 +47,9 @@ it off as she leaves).
 | A family photo is on the wall (first after start) | Pushes the chair aside, walks out, carries the framed photo in, hangs it on the nail, puts the chair back and sits | `D-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | The family's photo is with her |
 | Time for the next photo (every 5-10 minutes, with two photos or more) | Takes the frame down, carries it out, brings the next one in and hangs it | `r19-to-r18c`, `r18c-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | Something new from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
-| Room goes dark (night) | The camera sees the room go dark (the lights off for about 20 seconds, whatever the time): the room cuts at once (no fade) to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark. The kiosk's night theme switches on the cut's first frame. Once the room has stayed dark for 10 minutes (from 19:00 on), Ano writes the day's letter on the device from the day's notes (no motion for it: she has gone to bed); the notes are then deleted (see "The daily letter" in `docs/decisions.md`) | cut to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
-| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about 20 seconds): the room cuts at once (no fade) to day (empty), Ano walks in from the right, sits and stretches. The day theme comes back on the cut's first frame. If it is the next morning (from 04:00 on), the letter written in the night goes out to the family with this time as the time she is up | cut to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
-| Daily letter sent (morning) | For now the same posting: she writes briefly, then posts the letter (no own clip yet). Not wired: the letter now goes out in the morning (2026-11-29), but the posting motion is not asked for yet; when it is, it asks for "post the letter" once she rests at the desk after her morning stretch, which plays these two clips | (`D-to-r04`, `r04-post-to-D`) | Yesterday's letter reached the family |
+| Room goes dark (night) | The camera sees the room go dark (the lights off for about 20 seconds, whatever the time). If she is in the middle of a motion, the night first waits up to 15 s for her to come to rest (after Nihi's visit, see Timing). Then the room cuts at once (no fade) to night: Ano in the same chin-on-hand pose at the desk, in the night light with the lamp on, so from her rest at the desk only the light changes. She stays so for about 5 s, then raises her chin, touches the lamp shade, the lamp goes out, she gives a small sleepy smile and walks out to the right; the room stays empty and dark, the chair where it stands by day. The kiosk's night theme switches on the cut's first frame. Once the room has stayed dark for 10 minutes (from 19:00 on), Ano writes the day's letter on the device from the day's notes (no motion for it: she has gone to bed); the notes are then deleted (see "The daily letter" in `docs/decisions.md`) | cut to `D-night` (the clip's first frame), hold, `D-night-to-r17b`, rest on `r17b-night-empty-day-chair` | Good night: Ano has gone to bed too |
+| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about 20 seconds): the room cuts at once (no fade) to day (empty; from the dark empty room only the light changes), Ano walks in from the right, sits and stretches. The day theme comes back on the cut's first frame. If it is the next morning (from 04:00 on), the letter written in the night goes out to the family with this time as the time she is up | cut to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
+| Daily letter sent (morning) | Once the letter has gone out to the family (the morning's send, or the 09:00 one, a retry, debug "Send the letter now"), she posts it as soon as she rests at the desk by day with nothing else going on, so after her morning walk-in and stretch: she takes the pen, then folds the letter and posts it into the mailbox (no own clip yet: the note's posting). It is a letter in the mailbox like any other, so Nihi comes for it 5-10 minutes later. Letters sent before she could post them make one posting (Android; the iOS kiosk has no daily letter yet) | `D-to-r04`, `r04-post-to-D` | Yesterday's letter reached the family |
 | Camera off (permission denied) | Ano away from the desk (the empty room). The clips exist now ("Step out" in the motion menu); the camera-off event is not wired to them yet (see the open questions) | (`D-to-r09`, `r09-hold`, `r09-to-D`) | Ano cannot see now |
 | Long quiet afternoon (ambient) | Tea, the plant, looking at the photo on the wall, in turn | `r10`, `r14`, `r19-to-r20`, `r20-hold`, `r20-to-r19` | Nothing is happening, life goes on |
 
@@ -112,8 +112,9 @@ Haruto: We won on Sunday!") the words of every wall picture without its own
 ## Poses and their clips
 
 The clip graph (`apps/kiosk/.../room/ClipGraph.kt`): poses are nodes, clips
-are edges; all 32 delivered motion-2 clips are in it (28 of 5 s; the posting
-and three of Nihi's of 10 s).
+are edges; 32 of the delivered motion-2 clips are in it (27 of 5 s; the posting,
+three of Nihi's and the night's of 10 s). `r15-to-r17` (reading by the lamp) is
+retired (2026-11-29): the night starts on the day pose.
 
 | Pose (keyframe) | Reached by | Hold | Leaves by |
 | --- | --- | --- | --- |
@@ -125,8 +126,8 @@ and three of Nihi's of 10 s).
 | Tea (`r10`) | `D-to-r10` | `r10-hold` | `r10-to-D` |
 | Post the letter (a motion, not a place) | `D-to-r04` first if she is not writing, then `r04-post-to-D` | - | ends at Idle |
 | Water the plant (`r14`) | `D-to-r14` | `r14-hold` | `r14-to-D` |
-| Night (`r15`) | cut (no fade) | - | `r15-to-r17` |
-| Night, empty room (`r17`) | `r15-to-r17` | - (rests on its last frame) | cut to the morning |
+| Night at the desk (`D-night`) | cut (no fade; from the day rest only the light changes) | - (rests on the clip's first frame, about 5 s) | `D-night-to-r17b` (`ano_dnight_to_r17` in the app, 10 s): touches the lamp, it goes out, a sleepy smile, out to the right; its only way out |
+| Night, empty room (`r17b`) | `D-night-to-r17b` | - (rests on its last frame; the chair as by day) | cut to the morning |
 | Out, chair moved (`r09b`) | `D-to-r09b` | - | `r09b-to-r18c` (carrying a frame in) |
 | Hang the frame (`r18c`) | `r09b-to-r18c`, `r19-to-r18c` | - | `r18c-to-r19` (hung), `r18c-to-r09b` (carried out) |
 | Look at the photo (`r20`, photo hung only) | `r19-to-r20` | `r20-hold` | `r20-to-r19` |
@@ -151,7 +152,11 @@ Nihi stay far below it).
   every 20 minutes, and only between 09:00 and 18:00.
 - Rest and night override everything else until they end, except Nihi's visit:
   they wait until it has ended (the night at most 60 s; then it cuts to the
-  night anyway, see Nihi below).
+  night anyway, see Nihi below). Then, while she is in the middle of a motion
+  (walking, posting, carrying the frame), the night's cut waits up to 15 s more
+  for her to come to rest, so it never jumps out of a clip and, from her rest
+  at the desk, only the light changes (2026-11-29). Resting in another place
+  (tea, a nap, the plant, looking at the photo, stepped out), it cuts at once.
 - Night and morning follow the room's light as the camera sees it, not the
   clock (owner, 2026-11-28); there is no night time window. While the room is
   lit, Ano stays in it, whatever the time. Each frame sampled for motion (every
@@ -174,8 +179,9 @@ Nihi stay far below it).
   were calibrated on the Pixel on 2026-11-28 (smoothed mean: lit room
   118-160, lights off 11-44; `night/RoomLight.kt`).
 - The switch between day and night is an instant cut, no fade (owner,
-  2026-11-28): the room goes straight from the day room to Ano reading by the
-  lamp, and from the dark empty room to the empty day room.
+  2026-11-28): the room goes straight from the day room to Ano at the desk in
+  the night light (the same pose as her day rest, 2026-11-29), and from the dark
+  empty room to the empty day room (the chair stands the same in both).
 - The kiosk's night theme (Deep Indigo ground, silver clock, dimmed photos,
   route patch and menu button) follows what the room shows: it switches, with
   the wall above the video, on the frame where the new clip of the night's or
@@ -202,7 +208,7 @@ Nihi stay far below it).
   posting, a nap, the motion menu) waits until she has waved and is back at the
   desk. The night waits for Nihi to leave: the room turns dark only after her
   wave, but it waits at most 60 s (owner, 2026-11-28); then the night cuts
-  anyway, and the cut ends the visit. The letters leave the mailbox when
+  anyway (once she is at rest, at most 15 s more), and the cut ends the visit. The letters leave the mailbox when
   he takes them out (`r21-to-r22`): letters he took before the cut are delivered;
   letters still in the box stay there, and he comes for them again by day (at
   the first free moment, as his time has passed).
@@ -219,7 +225,8 @@ Nihi stay far below it).
   from 19:00 on, or at 23:30 if the room never went dark; it goes out at the next
   morning's light (from 04:00 on), or at 09:00 without a morning. Debug builds
   drop the 19:00 and 04:00 rules, so the light can be tried at any hour, and the
-  debug menu has "Write the letter now" and "Send the letter now". The debug line
+  debug menu has "Write the letter now" and "Send the letter now". Once a letter
+  has gone out, Ano posts it in the room (the table above). The debug line
   shows "letter 12 notes, 2026-11-29 waiting (on device)" (counts and days, never
   the text); logcat tag `DailyLetter`.
 

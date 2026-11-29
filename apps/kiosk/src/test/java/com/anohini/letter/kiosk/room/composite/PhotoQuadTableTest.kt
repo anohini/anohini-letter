@@ -2,6 +2,7 @@ package com.anohini.letter.kiosk.room.composite
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,37 @@ class PhotoQuadTableTest {
         assertNull(t.frame("a", 1))
         assertNull(t.frame("a", -1))
         assertEquals(0, t.frameCount("b"))
+    }
+
+    @Test
+    fun `keyed quads of another grey than the picture's are taken out, unkeyed ones stay`() {
+        fun turn(frame: Int, key: String, keyed: Int = 1) =
+            "turn,$frame,0.950,10.00,20.00,110.00,22.00,108.00,95.00,8.00,93.00,$key,$keyed,0"
+        // 0-3 the picture's grey (4 is 10 off on a channel), 5-6 the frame's warm back board,
+        // 7 11 off on one channel, 8 a dissolving print (unkeyed, not grey yet).
+        val tracked = table(
+            *((0 until 3).map { turn(it, "126,127,128") } + listOf(turn(3, "125,123,125"), turn(4, "117,127,137")) +
+                listOf(turn(5, "108,98,94"), turn(6, "117,112,109"), turn(7, "127,127,138"), turn(8, "160,154,149", keyed = 0)))
+                .toTypedArray()
+        )
+        val picture = tracked.keepingPicture(grey = 0x7F7F7F, tolerance = 10)
+        (0..4).forEach { assertEquals("$it", tracked.frame("turn", it), picture.frame("turn", it)) }
+        (5..7).forEach { assertNull("$it", picture.frame("turn", it)) }
+        assertEquals(tracked.frame("turn", 8), picture.frame("turn", 8))
+        assertEquals(9, picture.frameCount("turn"))
+        assertEquals(tracked.clipNames, picture.clipNames)
+        assertNotNull("the tracked table stays as it was", tracked.frame("turn", 5))
+        assertNull(placementAt(picture, ClipFrame("turn", 5)))
+        assertEquals(1f, requireNotNull(placementAt(picture, ClipFrame("turn", 4))).alpha, 0f)
+    }
+
+    @Test
+    fun `a key is near a grey when every channel is within the tolerance`() {
+        val frame = requireNotNull(table(row("a", 0)).frame("a", 0))
+        assertEquals(0x7F7E7D, frame.keyRgb)
+        assertTrue(frame.keyIsNear(0x7F7F7F, tolerance = 2))
+        assertFalse(frame.keyIsNear(0x7F7F7F, tolerance = 1))
+        assertFalse(frame.keyIsNear(0x6C625E, tolerance = 10))
     }
 
     @Test(expected = IllegalArgumentException::class)

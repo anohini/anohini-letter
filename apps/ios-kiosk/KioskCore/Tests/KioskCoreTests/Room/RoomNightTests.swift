@@ -89,16 +89,18 @@ struct RoomNightTests {
         shown.shown(state.cutId)
     }
 
-    @Test("night cuts straight to her reading, then she leaves")
+    @Test("night cuts straight to her at the night desk, then she touches the lamp and leaves")
     func nightCut() {
         let (night, keep) = roomNight()
         night.night()
         #expect(state.playing == nightClip)
         #expect(state.restingAtStart)
-        scheduler.advance(by: nightReadingMillis - 1)
-        #expect(state.resting, "still reading")
+        #expect(state.current == .dNight)
+        scheduler.advance(by: nightHoldMillis - 1)
+        #expect(state.resting, "still at the night desk")
         scheduler.advance(by: 2)
         #expect(!state.resting)
+        #expect(state.playing == nightClip)
         #expect(state.target == .nightEmpty)
         #expect(night.phase.value == .night)
         keep.cancel()
@@ -157,14 +159,14 @@ struct RoomNightTests {
         #expect(night.shownPhase.value == .day)
     }
 
-    @Test("she reads by the lamp from the moment the cut is on screen")
-    func readingCountsFromShown() {
+    @Test("her rest at the night desk counts from the moment the cut is on screen")
+    func holdCountsFromShown() {
         let night = roomNightShownByHand()
         night.night()
         scheduler.advance(by: 100)
         showCut()
-        scheduler.advance(by: nightReadingMillis - 1)
-        #expect(state.resting, "still reading")
+        scheduler.advance(by: nightHoldMillis - 1)
+        #expect(state.resting, "still at the night desk")
         scheduler.advance(by: 2)
         #expect(!state.resting)
         #expect(state.target == .nightEmpty)
@@ -198,7 +200,7 @@ struct RoomNightTests {
     func newSequenceCancels() {
         let (night, keep) = roomNight()
         night.night()
-        scheduler.advance(by: nightReadingMillis / 2)
+        scheduler.advance(by: nightHoldMillis / 2)
         night.morning()
         scheduler.advance(by: longEnough)
         #expect(state.playing == morningClip)
