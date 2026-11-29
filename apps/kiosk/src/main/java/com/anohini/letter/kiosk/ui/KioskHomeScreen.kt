@@ -71,7 +71,11 @@ data class KioskActions(
      * Debug builds only: the wall shows the family's photos (as it does from the start), not
      * the sample pictures (shown only on request).
      */
-    val debugRealWallPhotos: Boolean = true
+    val debugRealWallPhotos: Boolean = true,
+    /** Debug builds only: the room's clock to 7:05 (then running on), or back to real time. */
+    val onDebugToggleClock: (() -> Unit)? = null,
+    /** Debug builds only: the room's clock is set to 7:05 ("Clock: 7:05"), not real time ("Clock: now"). */
+    val debugClockSet: Boolean = false
 )
 
 /**

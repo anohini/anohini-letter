@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - the finished letter carries the scene of Ano's illustration ([scenes], from its text
  *   only; the quiet day gets none). A scene that cannot be written only costs the picture;
  * - when the room is light again the next morning, the letter goes out ([outbox]) with the
- *   morning's time; still waiting at [LetterConfig.sendDeadline] the next day, it goes out
- *   anyway, without one.
+ *   morning's time ([upAt]: debug builds may report the debug clock's); still waiting at
+ *   [LetterConfig.sendDeadline] the next day, it goes out anyway, without one.
  * A letter that could not be written or sent is tried again after [retryMillis]. Each day
  * gets one letter; the debug [writeNow] and [sendNow] skip the rules. [sent] counts the
  * letters delivered since the kiosk started (Ano then posts one into the mailbox in the room).
@@ -46,6 +46,12 @@ class DailyLetters(
     private val outbox: LetterOutbox?,
     private val schedule: LetterSchedule = LetterSchedule(),
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * The morning time reported with the letter ([DailyLetter.upAtMillis]) for a morning seen
+     * at the real time given: itself, or in debug builds the debug clock's time
+     * ([com.anohini.letter.kiosk.clock.DebugClock]). Never used for the rules or any other time.
+     */
+    private val upAt: (realMillis: Long) -> Long = { it },
     private val checkIntervalMillis: Long = LETTER_CHECK_INTERVAL_MILLIS,
     private val retryMillis: Long = LETTER_RETRY_MILLIS,
     /** Never gets a note's text; the letter's text only where the caller allows it ([onWritten]). */
@@ -114,7 +120,7 @@ class DailyLetters(
             mutex.withLock {
                 val state = store.state()
                 val pending = state.pending ?: return@withLock false
-                if (pending.upAtMillis == null) store.saveState(state.copy(pending = pending.copy(upAtMillis = clock())))
+                if (pending.upAtMillis == null) store.saveState(state.copy(pending = pending.copy(upAtMillis = upAt(clock()))))
                 true
             }
         }
@@ -163,7 +169,7 @@ class DailyLetters(
                 val state = store.state()
                 val pending = state.pending ?: return@withLock false
                 if (!schedule.morningSends(morningAtMillis, pending.day)) return@withLock false
-                if (pending.upAtMillis == null) store.saveState(state.copy(pending = pending.copy(upAtMillis = morningAtMillis)))
+                if (pending.upAtMillis == null) store.saveState(state.copy(pending = pending.copy(upAtMillis = upAt(morningAtMillis))))
                 true
             }
         }

@@ -214,4 +214,21 @@ class SettingsEntriesTest {
         assertEquals(false, "Write the letter now" in labels)
         assertEquals(false, "Send the letter now" in labels)
     }
+
+    @Test
+    fun `debug builds switch the clock between now and 7 05, right before night and morning`() {
+        var toggled = 0
+        val real = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleClock = { toggled++ }, onDebugNight = {}), null) {}
+        assertEquals(listOf("Clock: now", "Night now"), labels(real).takeLast(2))
+        real[real.size - 2].onClick()
+        assertEquals(1, toggled)
+        val set = settingsEntries(HomeBackground.ROOM, actions.copy(onDebugToggleClock = {}, debugClockSet = true), null) {}
+        assertEquals("Clock: 7:05", labels(set).last())
+    }
+
+    @Test
+    fun `release builds have no clock entry, and the clock is real time unless told otherwise`() {
+        assertEquals(false, labels(settingsEntries(HomeBackground.ROOM, actions, null) {}).any { it.startsWith("Clock") })
+        assertEquals(false, actions.debugClockSet)
+    }
 }

@@ -12,6 +12,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import com.anohini.letter.kiosk.ui.HomeBackground
 import com.anohini.letter.kiosk.ui.KioskActions
 import com.anohini.letter.kiosk.ui.KioskHomeScreen
 import com.anohini.letter.kiosk.ui.LargeWallPhoto
+import com.anohini.letter.kiosk.ui.LocalRoomClock
 import com.anohini.letter.kiosk.ui.MenuEntry
 
 /**
@@ -73,13 +75,17 @@ class MainActivity : ComponentActivity() {
             // Deep Indigo ground while Ano's room shows the night (the room went dark, or debug
             // "Night now"): it switches on the first frame of the room's cut, not before it.
             val shownPhase by viewModel.roomShownPhase.collectAsState()
+            // Real time, or (debug, "Clock: 7:05") the room's clock set to 7:05 and running on.
+            val roomClock by viewModel.roomClock.collectAsState()
             AnohiniTheme(kiosk = true, night = shownPhase == RoomPhase.NIGHT) {
-                KioskRoute(
-                    viewModel = viewModel,
-                    hasCameraPermission = ::hasCameraPermission,
-                    startCamera = ::startCamera,
-                    livePreview = camera
-                )
+                CompositionLocalProvider(LocalRoomClock provides roomClock) {
+                    KioskRoute(
+                        viewModel = viewModel,
+                        hasCameraPermission = ::hasCameraPermission,
+                        startCamera = ::startCamera,
+                        livePreview = camera
+                    )
+                }
             }
         }
         // Pin the app for unattended use. Exits with the system pinning gesture + PIN.
@@ -183,7 +189,9 @@ private fun KioskHome(
             onDebugPostLetter = if (BuildConfig.DEBUG) viewModel::postLetterNow else null,
             onDebugNihi = if (BuildConfig.DEBUG) viewModel::nihiComesNow else null,
             onDebugToggleRealWallPhotos = if (BuildConfig.DEBUG) viewModel::toggleRealWallPhotos else null,
-            debugRealWallPhotos = viewModel.wallUsesRealPhotos.collectAsState().value
+            debugRealWallPhotos = viewModel.wallUsesRealPhotos.collectAsState().value,
+            onDebugToggleClock = if (BuildConfig.DEBUG) viewModel::toggleDebugClock else null,
+            debugClockSet = viewModel.roomClock.collectAsState().value.isSet
         ),
         background = background,
         director = viewModel.ano,

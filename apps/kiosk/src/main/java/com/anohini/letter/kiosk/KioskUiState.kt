@@ -39,7 +39,9 @@ data class KioskUiState(
     /** Debug line only: the room's light as the camera sees it (a mean number, never a picture). */
     val light: RoomLightReading = RoomLightReading(),
     /** Debug line only: the daily letter's state (counts and days, never a note's or the letter's text). */
-    val letter: String? = null
+    val letter: String? = null,
+    /** Debug line only: the debug clock's choice ("clock now" or "clock 7:05 (...)"); null in release builds. */
+    val clock: String? = null
 ) {
     val latest: CaptionEntry?
         get() = captions.firstOrNull()
@@ -74,6 +76,9 @@ fun KioskUiState.withLight(reading: RoomLightReading): KioskUiState =
 fun KioskUiState.withLetter(status: String): KioskUiState =
     copy(letter = status)
 
+fun KioskUiState.withClock(choice: String): KioskUiState =
+    copy(clock = choice)
+
 fun KioskUiState.withUploadFailed(message: String): KioskUiState =
     copy(uploadError = message)
 
@@ -85,13 +90,14 @@ fun KioskUiState.withSendOutcome(reason: CaptureReason, outcome: SendOutcome): K
 
 /**
  * One line for the debug build: the tap hint or last error, the last send decision, the
- * room's light, the daily letter, and problems.
+ * room's light, the daily letter, the debug clock's choice, and problems.
  */
 fun KioskUiState.debugStatus(): String = listOfNotNull(
     lastError?.let { "last error - $it" } ?: "tap to caption the next frame",
     lastSend?.let { "last $it" },
     light.debugText(),
     letter,
+    clock,
     household.lastError?.let { "sync - $it" },
     uploadError?.let { "upload failed - $it" }
 ).joinToString(separator = " | ", prefix = "Debug: ")

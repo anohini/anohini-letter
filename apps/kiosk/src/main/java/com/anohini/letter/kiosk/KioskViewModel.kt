@@ -10,6 +10,8 @@ import com.anohini.letter.kiosk.caption.DroppedCaptionException
 import com.anohini.letter.kiosk.caption.LastNoteRouteStore
 import com.anohini.letter.kiosk.caption.toEntry
 import com.anohini.letter.kiosk.caption.writtenRoute
+import com.anohini.letter.kiosk.clock.DebugClock
+import com.anohini.letter.kiosk.clock.DebugClockSwitch
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
@@ -146,6 +148,11 @@ class KioskViewModel(
      * not remembered (the patch is empty after a start until the first note).
      */
     private val noteRouteStore: LastNoteRouteStore? = null,
+    /**
+     * Debug builds: the room clock's "Clock: now" / "Clock: 7:05" switch (the daily letter
+     * shares it for its morning time). Null (release builds): the room's clock is real time.
+     */
+    private val debugClock: DebugClockSwitch? = null,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
@@ -183,6 +190,9 @@ class KioskViewModel(
 
     /** Debug builds: whether the wall shows the family's photos (true from the start) instead of the sample pictures. */
     val wallUsesRealPhotos: StateFlow<Boolean> = _wallUsesRealPhotos.asStateFlow()
+
+    /** What the room's felt clock shows: real time, or (debug, on request) 7:05 running on ([DebugClock]). */
+    val roomClock: StateFlow<DebugClock> = debugClock?.clock ?: MutableStateFlow(DebugClock.REAL).asStateFlow()
 
     /**
      * The pictures for the wall: the family's photos, or (debug, on request) the sample
@@ -305,6 +315,9 @@ class KioskViewModel(
         }
         roomLight?.let { light -> followRoomLight(light) }
         letters?.let { runner -> runLetters(runner) }
+        debugClock?.let { switch ->
+            viewModelScope.launch { switch.clock.collect { clock -> _state.update { it.withClock(clock.debugText()) } } }
+        }
         if (roomVideo != null) {
             viewModelScope.launch(Dispatchers.IO) {
                 val scenes = loadScenes?.invoke(stage)
@@ -318,6 +331,11 @@ class KioskViewModel(
     /** Debug only: switch the wall between the family's photos and the sample pictures (the hung one fades off). */
     fun toggleRealWallPhotos() {
         _wallUsesRealPhotos.update { !it }
+    }
+
+    /** Debug only: the room's clock to 7:05 now (then running on), or back to real time at once. */
+    fun toggleDebugClock() {
+        debugClock?.toggle()
     }
 
     /** Debug only: the next change of the wall photo now (hang the first, or swap), if she is free. */

@@ -1,5 +1,7 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.kiosk.clock.DEBUG_CLOCK_MORNING_LABEL
+
 /** What fills the kiosk screen behind the clock and the caption. Not persisted. */
 enum class HomeBackground { ROOM, PHOTOS }
 
@@ -27,6 +29,13 @@ const val USE_SAMPLE_WALL_PICTURES = "Use sample wall pictures"
 const val USE_REAL_WALL_PHOTOS = "Use real wall photos"
 
 /**
+ * The debug clock entry ([KioskActions.onDebugToggleClock]), named after the current
+ * choice; a tap switches: the room's clock at real time, or set to 7:05 and running on.
+ */
+const val CLOCK_NOW = "Clock: now"
+val CLOCK_MORNING = "Clock: $DEBUG_CLOCK_MORNING_LABEL"
+
+/**
  * The settings for the person setting up the terminal, in menu order (the photo frame's
  * menu; Ano's room pages them, [roomMenuContent]): the background toggle, "Show pairing
  * code", "People" (when face names are on), and, in debug builds, "Import sample faces"
@@ -46,7 +55,7 @@ internal fun pairingEntry(actions: KioskActions): MenuEntry = MenuEntry(SHOW_PAI
 
 /**
  * Debug builds only (empty in release builds): "Caption now", "Show a family message",
- * the debug tests, "Night now", "Morning now", "Write the letter now", "Send the letter
+ * the debug tests, "Clock: now" / "Clock: 7:05", "Night now", "Morning now", "Write the letter now", "Send the letter
  * now", the wall-photo entries, "Post a letter (no note sent)" and "Nihi comes now".
  */
 internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNull(
@@ -54,6 +63,7 @@ internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNul
     // On the photo background's card at once; in the room as the words of the photo on the wall.
     actions.onDebugFamilyMessage?.let { MenuEntry("Show a family message", it) },
 ) + actions.debugTests + listOfNotNull(
+    actions.onDebugToggleClock?.let { MenuEntry(if (actions.debugClockSet) CLOCK_MORNING else CLOCK_NOW, it) },
     actions.onDebugNight?.let { MenuEntry("Night now", it) },
     actions.onDebugMorning?.let { MenuEntry("Morning now", it) },
     // The daily letter without waiting a night: written from today's notes, then sent.

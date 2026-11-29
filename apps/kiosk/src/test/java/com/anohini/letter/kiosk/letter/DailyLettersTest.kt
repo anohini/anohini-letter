@@ -2,6 +2,8 @@ package com.anohini.letter.kiosk.letter
 
 import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
+import com.anohini.letter.kiosk.clock.DEBUG_CLOCK_MORNING
+import com.anohini.letter.kiosk.clock.DebugClock
 import com.anohini.letter.kiosk.room.RoomPhase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,7 +92,8 @@ class DailyLettersTest {
     private fun TestScope.letters(
         outbox: LetterOutbox? = this@DailyLettersTest.outbox,
         config: LetterConfig = releaseConfig,
-        scenes: SceneAuthor? = this@DailyLettersTest.scenes
+        scenes: SceneAuthor? = this@DailyLettersTest.scenes,
+        upAt: (Long) -> Long = { it }
     ) = DailyLetters(
         store = store,
         author = author,
@@ -98,6 +101,7 @@ class DailyLettersTest {
         outbox = outbox,
         schedule = LetterSchedule(config, zone = { zone }),
         clock = { now() },
+        upAt = upAt,
         checkIntervalMillis = MINUTE,
         retryMillis = RETRY
     )
@@ -483,5 +487,41 @@ class DailyLettersTest {
         letters.keep(entry("a", at(day, 15)))
         letters.writeNow()
         assertNull(store.state().pending?.scene)
+    }
+
+    @Test
+    fun `a morning seen while the debug clock says 7 05 reports the debug clock's time`() = runTest {
+        start = at(day, 14)
+        val clock = DebugClock.setTo(DEBUG_CLOCK_MORNING, LocalDateTime.of(day, LocalTime.of(14, 0)))
+        running(letters(config = releaseConfig.copy(nightWriteFrom = null, morningSendsNextDayOnly = false), upAt = { clock.atMillis(it, zone) }))
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        assertEquals(day, store.state().pending?.day)
+        phase.value = RoomPhase.DAY
+        runCurrent()
+        assertEquals(at(day, 7, 16), outbox.sent.single().upAtMillis)
+    }
+
+    @Test
+    fun `the rules keep the real time, whatever the debug clock says`() = runTest {
+        val letters = running(letters(upAt = { at(day.plusDays(1), 7, 5) }))
+        phase.value = RoomPhase.NIGHT
+        minutes(11)
+        phase.value = RoomPhase.DAY
+        runCurrent()
+        assertTrue("a morning the same real day does not send", outbox.sent.isEmpty())
+        assertNull(store.state().pending?.upAtMillis)
+        assertEquals(0, letters.sent.value)
+    }
+
+    @Test
+    fun `debug send now reports the debug clock's time too`() = runTest {
+        start = at(day, 15)
+        val clock = DebugClock.setTo(DEBUG_CLOCK_MORNING, LocalDateTime.of(day, LocalTime.of(15, 0)))
+        val letters = running(letters(upAt = { clock.atMillis(it, zone) }))
+        letters.writeNow()
+        minutes(3)
+        letters.sendNow()
+        assertEquals(at(day, 7, 8), outbox.sent.single().upAtMillis)
     }
 }

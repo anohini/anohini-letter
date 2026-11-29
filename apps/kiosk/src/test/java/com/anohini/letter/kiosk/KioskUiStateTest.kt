@@ -156,6 +156,12 @@ class KioskUiStateTest {
     }
 
     @Test
+    fun `debug status shows the debug clock's choice after the letter`() {
+        val state = KioskUiState().withLetter("letter 0 notes").withClock("clock 7:05 (-438 min)")
+        assertEquals("Debug: tap to caption the next frame | light - | letter 0 notes | clock 7:05 (-438 min)", state.debugStatus())
+    }
+
+    @Test
     fun `a sent note is remembered with its time and route only`() {
         val state = KioskUiState().withNoteSent(atMillis = 1_000L, source = CaptionSource.IN_CLOUD)
         assertEquals(SentNote(atMillis = 1_000L, source = CaptionSource.IN_CLOUD), state.lastSent)

@@ -8,6 +8,8 @@ import com.anohini.letter.kiosk.caption.CaptionEngineConfig
 import com.anohini.letter.kiosk.caption.FirebaseCaptionEngine
 import com.anohini.letter.kiosk.caption.FirebaseTextModel
 import com.anohini.letter.kiosk.caption.PrefsLastNoteRouteStore
+import com.anohini.letter.kiosk.clock.DebugClockSwitch
+import com.anohini.letter.kiosk.clock.PrefsDebugClockStore
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.faces.FaceRegistry
 import com.anohini.letter.kiosk.faces.FaceStore
@@ -66,6 +68,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
     val frameRequests = FrameRequests<Bitmap>()
     // Off switch: without a registry, captions behave exactly as before faces existed.
     val faceRegistry = if (BuildConfig.FACE_NAMES_ENABLED) createFaceRegistry(appContext) else null
+    // Debug only: the room's clock at 7:05 on request (filming a morning), remembered across restarts.
+    val debugClock = if (BuildConfig.DEBUG) DebugClockSwitch(PrefsDebugClockStore(appContext)) else null
     val household = HouseholdSession(
         auth = FirebaseKioskAuth(),
         repository = FirestoreHouseholdRepository(
@@ -96,7 +100,7 @@ fun createKioskViewModel(context: Context): KioskViewModel {
             onFailure = { Log.w(TAG, "Late wake-up notice write failed", it) }
         ),
         // Ano's daily letter: notes kept on the kiosk, one letter at night, sent in the morning.
-        letters = createDailyLetters(appContext, captionConfig, tierCooldown, faceRegistry, household),
+        letters = createDailyLetters(appContext, captionConfig, tierCooldown, faceRegistry, household, debugClock),
         faces = faceRegistry?.let { registry ->
             FaceController(
                 registry = registry,
@@ -117,7 +121,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         // The photo on the wall survives a restart (only its id is kept on the device).
         hungPhotoStore = PrefsHungPhotoStore(appContext),
         // The patch under the clock keeps the last note's route across restarts (route and time only).
-        noteRouteStore = PrefsLastNoteRouteStore(appContext)
+        noteRouteStore = PrefsLastNoteRouteStore(appContext),
+        debugClock = debugClock
     )
 }
 
@@ -126,14 +131,16 @@ fun createKioskViewModel(context: Context): KioskViewModel {
  * the waiting letter live in `noBackupFilesDir/letter` (never uploaded, synced or backed up);
  * only the finished letter is sent, once the household is ready. Debug builds shorten the
  * dark settle and drop the evening and next-morning rules, so the light can be tried at any
- * hour, and log the letter's text and scene for prompt work.
+ * hour, and log the letter's text and scene for prompt work; their morning time follows the
+ * debug clock ([debugClock], "Clock: 7:05"), and nothing else does.
  */
 private fun createDailyLetters(
     context: Context,
     captionConfig: CaptionEngineConfig,
     tierCooldown: TierCooldown,
     faceRegistry: FaceRegistry?,
-    household: HouseholdSession
+    household: HouseholdSession,
+    debugClock: DebugClockSwitch?
 ): DailyLetters {
     val sender = FirestoreLetterSender()
     return DailyLetters(
@@ -149,6 +156,7 @@ private fun createDailyLetters(
                 morningSendsNextDayOnly = !BuildConfig.DEBUG
             )
         ),
+        upAt = { realMillis -> debugClock?.upAtMillis(realMillis) ?: realMillis },
         log = { message, error -> if (error == null) Log.i(LETTER_TAG, message) else Log.w(LETTER_TAG, message, error) },
         onWritten = { letter ->
             if (BuildConfig.DEBUG) Log.d(LETTER_TAG, "Letter for ${letter.day}: ${letter.text} | scene: ${letter.scene}")

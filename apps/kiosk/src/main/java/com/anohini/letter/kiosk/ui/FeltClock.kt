@@ -46,11 +46,11 @@ private val NIGHT_THREAD_FILTER: ColorFilter by lazy {
  * its right edge at the stitched digits' right edge. The stitched digits (not their
  * transparent canvases) line up with the date's left edge and, at [topAlignTo] below the
  * block's top, with the top of the menu button's felt. Refreshed at the top of every
- * minute; its size never changes.
+ * minute; its size never changes. Debug builds can set it to 7:05 ([LocalRoomClock]).
  */
 @Composable
 internal fun FeltClockBlock(glyphHeight: Dp, topAlignTo: Dp, route: NoteRoute, modifier: Modifier = Modifier) {
-    val now = rememberCurrentMinute()
+    val now = rememberCurrentMinute(LocalRoomClock.current)
     val night = MaterialTheme.brand.isNight
     val capTop = glyphHeight * GLYPH_CAP_TOP / GLYPH_CANVAS_HEIGHT
     Column(
