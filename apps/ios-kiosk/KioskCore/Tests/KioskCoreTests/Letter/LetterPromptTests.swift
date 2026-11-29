@@ -19,8 +19,8 @@ struct LetterPromptTests {
             timeZone: letterZone
         )
         #expect(lines == [
-            "07:40 Someone seems to be making tea in the kitchen.",
-            "10:05 Someone seems to be coming back in with a basket."
+            "07:40 (morning) Someone seems to be making tea in the kitchen.",
+            "10:05 (morning) Someone seems to be coming back in with a basket."
         ])
     }
 
@@ -37,15 +37,52 @@ struct LetterPromptTests {
             timeZone: letterZone
         )
         #expect(lines == [
-            "09:00 Someone seems to be reading on the sofa.",
-            "09:30 The room seems quiet.",
-            "09:40 Someone seems to be reading on the sofa."
+            "09:00 (morning) Someone seems to be reading on the sofa.",
+            "09:30 (morning) The room seems quiet.",
+            "09:40 (morning) Someone seems to be reading on the sofa."
         ])
+    }
+
+    @Test("each note line carries the part of the day its local time falls in")
+    func partsOfDay() {
+        let lines = noteLines(
+            [
+                note(3, 59, "The room seems dark."),
+                note(10, 59, "Someone seems to be at the window."),
+                note(12, 0, "Someone seems to be eating."),
+                note(13, 0, "Someone seems to be reading."),
+                note(17, 33, "Someone seems to be cooking."),
+                note(21, 0, "The room seems quiet.")
+            ],
+            timeZone: letterZone
+        )
+        #expect(lines == [
+            "03:59 (night) The room seems dark.",
+            "10:59 (morning) Someone seems to be at the window.",
+            "12:00 (around noon) Someone seems to be eating.",
+            "13:00 (afternoon) Someone seems to be reading.",
+            "17:33 (evening) Someone seems to be cooking.",
+            "21:00 (night) The room seems quiet."
+        ])
+    }
+
+    @Test("the prompt gives no clock time of its own, only the part of the day words")
+    func noExampleTime() {
+        for people in [LetterPeople.asInNotes, .anonymous] {
+            let prompt = letterPrompt([], people: people)
+            #expect(!LetterRegex("\\d:\\d|o'clock|around ten").contains(in: prompt))
+            for words in ["\"in the morning\"", "\"around noon\"", "\"in the afternoon\"", "\"in the evening\"", "\"at night\""] {
+                #expect(prompt.contains(words), "missing: \(words)")
+            }
+            #expect(prompt.contains("Never write a clock time"))
+            #expect(prompt.contains("never give a time the notes do not show"))
+            #expect(prompt.contains("if unsure, leave the time out"))
+        }
     }
 
     @Test("whitespace inside a note becomes single spaces")
     func whitespace() {
-        #expect(noteLines([note(8, 0, "Someone\tseems to be\n at the table.")], timeZone: letterZone) == ["08:00 Someone seems to be at the table."])
+        #expect(noteLines([note(8, 0, "Someone\tseems to be\n at the table.")], timeZone: letterZone) == ["08:00 (morning) Someone seems to be at the table."])
     }
 
     @Test("a long day is thinned evenly, keeping the first and the last note")
@@ -119,12 +156,16 @@ struct LetterPromptTests {
     func wholePrompt() {
         let expected = """
             Write a short letter to a family about one day at home, using only the notes below. \
-            The notes were written during the day by a small terminal in the home; each starts with its local time.
+            The notes were written during the day by a small terminal in the home; each starts with its local time \
+            and the part of the day it falls in.
 
             How to write it:
             - 3 to 5 short sentences in plain English, as one paragraph. No greeting, no title, no list, no signature.
-            - Warm and specific: choose a few real moments from the notes and say roughly when they happened, \
-            such as "in the morning" or "around ten". Never add anything the notes do not say.
+            - Warm and specific: choose a few real moments from the notes. Never add anything the notes do not say.
+            - Take when a moment happened only from its own note, and say it in plain words for the part of the day \
+            given with that note: "in the morning", "around noon", "in the afternoon", "in the evening", \
+            or "at night". Never write a clock time, never give a time the notes do not show, and if unsure, \
+            leave the time out.
             - Write in the third person. Refer to people only as "someone" or "a person", and never use a name.
             - Use soft wording such as "seemed to"; never state anything as certain.
             - Never make medical, health, safety, mood, or facial-expression judgments, and never guess anyone's age.
@@ -136,12 +177,12 @@ struct LetterPromptTests {
             Never ask the family to do anything: no requests, no advice, no questions.
 
             Notes:
-            07:40 Someone seems to be making tea.
+            17:33 (evening) Someone seems to be making tea.
 
             Letter:
             """
-        #expect(letterPrompt(["07:40 Someone seems to be making tea."], people: .anonymous) == expected)
-        let onDevice = letterPrompt(["07:40 Someone seems to be making tea."], people: .asInNotes)
+        #expect(letterPrompt(["17:33 (evening) Someone seems to be making tea."], people: .anonymous) == expected)
+        let onDevice = letterPrompt(["17:33 (evening) Someone seems to be making tea."], people: .asInNotes)
         #expect(onDevice == expected.replacingOccurrences(
             of: "Refer to people only as \"someone\" or \"a person\", and never use a name.",
             with: "Refer to people the way the notes do: use a name only where the notes use it, and otherwise "

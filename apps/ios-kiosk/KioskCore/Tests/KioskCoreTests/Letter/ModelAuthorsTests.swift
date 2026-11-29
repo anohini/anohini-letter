@@ -48,7 +48,7 @@ struct ModelLetterAuthorTests {
         let models = FakeTextModels([.appleOnDevice: .success("\"\(goodLetter)\"\n\nWarmly,\nAno")])
         let draft = try await author(models, plan: onDeviceThenCloud).write(notes: notes)
         #expect(draft == LetterDraft(text: goodLetter, source: .onDevice))
-        #expect(models.prompts.map(\.1) == [letterPrompt(["07:40 Teruko seems to be making tea."], people: .asInNotes)])
+        #expect(models.prompts.map(\.1) == [letterPrompt(["07:40 (morning) Teruko seems to be making tea."], people: .asInNotes)])
     }
 
     @Test("the cloud gets the notes without the registered names, never asked to name anyone")
@@ -56,7 +56,7 @@ struct ModelLetterAuthorTests {
         let models = FakeTextModels([.geminiDirect: .success("Someone seemed to make tea in the morning.")])
         let draft = try await author(models, plan: cloudOnly).write(notes: notes)
         #expect(draft == LetterDraft(text: "Someone seemed to make tea in the morning.", source: .inCloud))
-        #expect(models.prompts.map(\.1) == [letterPrompt(["07:40 Someone seems to be making tea."], people: .anonymous)])
+        #expect(models.prompts.map(\.1) == [letterPrompt(["07:40 (morning) Someone seems to be making tea."], people: .anonymous)])
     }
 
     @Test("an empty or unusable answer falls through to the next tier")

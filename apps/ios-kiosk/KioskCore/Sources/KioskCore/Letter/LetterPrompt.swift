@@ -7,7 +7,9 @@ import Foundation
  * judgments, people named only as the notes name them) and add the letter's own: 3 to 5
  * sentences, specific moments, private moments left out, and one small thing to talk about
  * at the end, never a task. The app signs the letter as Ano, so the model is told not to.
- * `cleanLetter` enforces what a small model may still miss.
+ * `cleanLetter` enforces what a small model may still miss. Times come only from the notes:
+ * each note line carries its part of the day (`partOfDay`), and the prompt holds no example
+ * time of its own, since a small model copies examples.
  */
 
 /// At most this many notes go into the prompt (a small on-device model's input is small).
@@ -27,7 +29,8 @@ public enum LetterPeople: Sendable {
 
 private let letterTask =
     "Write a short letter to a family about one day at home, using only the notes below. "
-    + "The notes were written during the day by a small terminal in the home; each starts with its local time."
+    + "The notes were written during the day by a small terminal in the home; each starts with its local time "
+    + "and the part of the day it falls in."
 
 private let peopleAsInNotes =
     "Refer to people the way the notes do: use a name only where the notes use it, and otherwise "
@@ -39,8 +42,11 @@ private let peopleAnonymous =
 private func letterRules(_ people: LetterPeople) -> [String] {
     [
         "3 to 5 short sentences in plain English, as one paragraph. No greeting, no title, no list, no signature.",
-        "Warm and specific: choose a few real moments from the notes and say roughly when they happened, "
-            + "such as \"in the morning\" or \"around ten\". Never add anything the notes do not say.",
+        "Warm and specific: choose a few real moments from the notes. Never add anything the notes do not say.",
+        "Take when a moment happened only from its own note, and say it in plain words for the part of the day "
+            + "given with that note: \"in the morning\", \"around noon\", \"in the afternoon\", \"in the evening\", "
+            + "or \"at night\". Never write a clock time, never give a time the notes do not show, and if unsure, "
+            + "leave the time out.",
         "Write in the third person. " + (people == .asInNotes ? peopleAsInNotes : peopleAnonymous),
         "Use soft wording such as \"seemed to\"; never state anything as certain.",
         "Never make medical, health, safety, mood, or facial-expression judgments, and never guess anyone's age.",
@@ -63,7 +69,8 @@ public func letterPrompt(_ noteLines: [String], people: LetterPeople) -> String 
 
 private let whitespace = LetterRegex("\\s+")
 
-/// The day's notes as prompt lines ("07:40 Someone seems to be making tea."), in time order.
+/// The day's notes as prompt lines ("07:40 (morning) Someone seems to be making tea."), in time
+/// order, each with its local time and its `partOfDay`.
 /// A note that repeats the one before it (same words) is given once, blank notes not at all,
 /// and a long day is thinned evenly to `maxNotes` lines and `maxChars` characters, always
 /// keeping the first and the last note.
@@ -80,7 +87,7 @@ public func noteLines(
         let repeats = kept.last.map { normalizeForComparison($0.text) == normalizeForComparison(note.text) } ?? false
         if !repeats { kept.append(note) }
     }
-    let lines = kept.map { "\(noteTime($0.at, timeZone)) \($0.text)" }
+    let lines = kept.map { noteLine(LocalDate.of(millis: $0.at, in: timeZone).time, $0.text) }
     var count = min(lines.count, maxNotes)
     while count > 1 && joinedLength(evenly(lines, count)) > maxChars { count -= 1 }
     return evenly(lines, count)
@@ -98,11 +105,10 @@ private func wholeWord(_ name: String) -> LetterRegex {
     LetterRegex("(?<![\\p{L}\\p{N}])\(LetterRegex.escape(name))(?![\\p{L}\\p{N}])", ignoreCase: true)
 }
 
-/// "HH:mm" in `timeZone`.
-private func noteTime(_ millis: Int64, _ timeZone: TimeZone) -> String {
-    let time = LocalDate.of(millis: millis, in: timeZone).time
+/// One prompt line: "HH:mm (part of the day) text".
+private func noteLine(_ time: LocalTime, _ text: String) -> String {
     let pad: (Int) -> String = { $0 < 10 ? "0\($0)" : "\($0)" }
-    return "\(pad(time.hour)):\(pad(time.minute))"
+    return "\(pad(time.hour)):\(pad(time.minute)) (\(partOfDay(time).label)) \(text)"
 }
 
 /// `count` items spread evenly over `items`, the first and the last always among them.

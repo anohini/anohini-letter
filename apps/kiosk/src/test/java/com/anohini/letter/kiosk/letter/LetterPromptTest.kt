@@ -33,8 +33,8 @@ class LetterPromptTest {
         )
         assertEquals(
             listOf(
-                "07:40 Someone seems to be making tea in the kitchen.",
-                "10:05 Someone seems to be coming back in with a basket."
+                "07:40 (morning) Someone seems to be making tea in the kitchen.",
+                "10:05 (morning) Someone seems to be coming back in with a basket."
             ),
             lines
         )
@@ -54,9 +54,35 @@ class LetterPromptTest {
         )
         assertEquals(
             listOf(
-                "09:00 Someone seems to be reading on the sofa.",
-                "09:30 The room seems quiet.",
-                "09:40 Someone seems to be reading on the sofa."
+                "09:00 (morning) Someone seems to be reading on the sofa.",
+                "09:30 (morning) The room seems quiet.",
+                "09:40 (morning) Someone seems to be reading on the sofa."
+            ),
+            lines
+        )
+    }
+
+    @Test
+    fun `each note line carries the part of the day its local time falls in`() {
+        val lines = noteLines(
+            listOf(
+                note(3, 59, "The room seems dark."),
+                note(10, 59, "Someone seems to be at the window."),
+                note(12, 0, "Someone seems to be eating."),
+                note(13, 0, "Someone seems to be reading."),
+                note(17, 33, "Someone seems to be cooking."),
+                note(21, 0, "The room seems quiet.")
+            ),
+            zone
+        )
+        assertEquals(
+            listOf(
+                "03:59 (night) The room seems dark.",
+                "10:59 (morning) Someone seems to be at the window.",
+                "12:00 (around noon) Someone seems to be eating.",
+                "13:00 (afternoon) Someone seems to be reading.",
+                "17:33 (evening) Someone seems to be cooking.",
+                "21:00 (night) The room seems quiet."
             ),
             lines
         )
@@ -64,7 +90,7 @@ class LetterPromptTest {
 
     @Test
     fun `whitespace inside a note becomes single spaces`() {
-        assertEquals(listOf("08:00 Someone seems to be at the table."), noteLines(listOf(note(8, 0, "Someone\tseems to be\n at the table.")), zone))
+        assertEquals(listOf("08:00 (morning) Someone seems to be at the table."), noteLines(listOf(note(8, 0, "Someone\tseems to be\n at the table.")), zone))
     }
 
     @Test
@@ -131,15 +157,15 @@ class LetterPromptTest {
         val notes = listOf(note(7, 40, "Teruko seems to be making tea."), note(10, 5, "Mom seems to be reading."))
         val prompts = letterPrompts(notes, zone, listOf("Teruko", "Mom"))
         assertEquals(letterPrompt(noteLines(notes, zone), LetterPeople.AS_IN_NOTES), prompts.onDevice)
-        assertTrue(prompts.onDevice.contains("07:40 Teruko seems to be making tea."))
+        assertTrue(prompts.onDevice.contains("07:40 (morning) Teruko seems to be making tea."))
     }
 
     @Test
     fun `the letter's cloud prompt has no registered name and never names people`() {
         val notes = listOf(note(7, 40, "Teruko seems to be making tea."), note(10, 5, "Someone seems to be reading MOM's book."))
         val cloud = checkNotNull(letterPrompts(notes, zone, listOf("Teruko", "Mom")).cloud)
-        assertTrue(cloud.contains("07:40 Someone seems to be making tea."))
-        assertTrue(cloud.contains("10:05 Someone seems to be reading someone's book."))
+        assertTrue(cloud.contains("07:40 (morning) Someone seems to be making tea."))
+        assertTrue(cloud.contains("10:05 (morning) Someone seems to be reading someone's book."))
         assertTrue(cloud.contains("Refer to people only as \"someone\" or \"a person\""))
         assertFalse(cloud.contains("Teruko"))
         // Whole words: the prompt's own rules say "moments".
@@ -157,6 +183,53 @@ class LetterPromptTest {
         assertEquals(setOf("teruko", "mom"), namesIn("teruko seems to be reading Mom's book.", names))
         assertEquals(emptySet<String>(), namesIn("Terukoo and someone seem to be here.", names))
         assertEquals(emptySet<String>(), namesIn("Teruko seems to be here.", emptyList()))
+    }
+
+    @Test
+    fun `the prompt gives no clock time of its own, only the part of the day words`() {
+        listOf(LetterPeople.AS_IN_NOTES, LetterPeople.ANONYMOUS).forEach { people ->
+            val prompt = letterPrompt(emptyList(), people)
+            assertFalse(Regex("\\d:\\d|o'clock|around ten").containsMatchIn(prompt))
+            listOf("\"in the morning\"", "\"around noon\"", "\"in the afternoon\"", "\"in the evening\"", "\"at night\"")
+                .forEach { words -> assertTrue("missing: $words", prompt.contains(words)) }
+            assertTrue(prompt.contains("Never write a clock time"))
+            assertTrue(prompt.contains("never give a time the notes do not show"))
+            assertTrue(prompt.contains("if unsure, leave the time out"))
+        }
+    }
+
+    @Test
+    fun `the whole prompt, word for word`() {
+        val expected = """
+            |Write a short letter to a family about one day at home, using only the notes below. The notes were written during the day by a small terminal in the home; each starts with its local time and the part of the day it falls in.
+            |
+            |How to write it:
+            |- 3 to 5 short sentences in plain English, as one paragraph. No greeting, no title, no list, no signature.
+            |- Warm and specific: choose a few real moments from the notes. Never add anything the notes do not say.
+            |- Take when a moment happened only from its own note, and say it in plain words for the part of the day given with that note: "in the morning", "around noon", "in the afternoon", "in the evening", or "at night". Never write a clock time, never give a time the notes do not show, and if unsure, leave the time out.
+            |- Write in the third person. Refer to people only as "someone" or "a person", and never use a name.
+            |- Use soft wording such as "seemed to"; never state anything as certain.
+            |- Never make medical, health, safety, mood, or facial-expression judgments, and never guess anyone's age.
+            |- Leave out bathing, dressing, the toilet, the bedroom, and anything that could embarrass the person.
+            |- If the same thing happened many times, mention it once. Do not count people, and do not mention the notes, the terminal, or a camera.
+            |- If the notes only say the room was empty or quiet, say it seemed to be a quiet day.
+            |- End with one small thing from the day that would be nice to talk about, written as a plain statement. Never ask the family to do anything: no requests, no advice, no questions.
+            |
+            |Notes:
+            |17:33 (evening) Someone seems to be making tea.
+            |
+            |Letter:
+        """.trimMargin()
+        val lines = listOf("17:33 (evening) Someone seems to be making tea.")
+        assertEquals(expected, letterPrompt(lines, LetterPeople.ANONYMOUS))
+        assertEquals(
+            expected.replace(
+                "Refer to people only as \"someone\" or \"a person\", and never use a name.",
+                "Refer to people the way the notes do: use a name only where the notes use it, and otherwise " +
+                    "\"someone\" or \"a person\". Never use any other name."
+            ),
+            letterPrompt(lines, LetterPeople.AS_IN_NOTES)
+        )
     }
 
     @Test
