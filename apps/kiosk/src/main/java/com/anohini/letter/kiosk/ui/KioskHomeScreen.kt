@@ -55,6 +55,10 @@ data class KioskActions(
     val onDebugNight: (() -> Unit)? = null,
     /** Debug builds only: morning in Ano's room now. */
     val onDebugMorning: (() -> Unit)? = null,
+    /** Debug builds only: Ano writes the daily letter now, from today's notes so far. */
+    val onDebugWriteLetter: (() -> Unit)? = null,
+    /** Debug builds only: the waiting daily letter goes out now, as if the morning were now. */
+    val onDebugSendLetter: (() -> Unit)? = null,
     /** Debug builds only: hang the first wall photo or swap it now. */
     val onDebugWallPhoto: (() -> Unit)? = null,
     /** Debug builds only: Ano posts a letter into the mailbox now, without writing or sending a note. */

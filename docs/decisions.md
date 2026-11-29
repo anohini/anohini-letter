@@ -219,6 +219,65 @@ settled; raise a question with the owner before changing any of them.
   Why: the owner wants AI work on the device and the family to hear about
   "yesterday and how today looks" when the parent starts moving; even the
   day's notes never leave the terminal.
+  *Superseded (2026-11-29) by "The daily letter, written on the device at
+  night and sent in the morning": the room's light (the room's night and
+  morning) replaces "dark and still" and "first movement"; the times below
+  are the new ones. The on-device versus cloud spike was not run.*
+
+- **The daily letter, written on the device at night and sent in the
+  morning** (owner, 2026-11-29; the letter is the family app's centre and
+  part of the demo's climax; values in kiosk `letter/LetterConfig.kt`,
+  marked "Claude" where not owner-set):
+  - Notes: every caption Ano writes during the day (sent to the family or
+    not) is kept on the kiosk only, with its time and route, in
+    `noBackupFilesDir/letter` (never uploaded as notes, synced or backed
+    up). Captions still go out under the caption send policy as before.
+  - A day runs from 04:00 to 04:00 (the late wake-up window's start;
+    Claude), so a letter written after midnight is about the day before.
+    The day is the letter's id (`yyyy-MM-dd`, local).
+  - Written at night: once the room's night (the room went dark,
+    `RoomNight` phase NIGHT, see "Night follows the room's light") has
+    lasted 10 minutes (`LETTER_DARK_SETTLE_MILLIS`; debug builds 1 minute),
+    Ano writes one letter from that day's notes on the device. A darkness
+    that settles before 19:00 writes nothing (Claude, from the 19:00 night
+    window of `docs/experience.md` section 5: an afternoon with the lights
+    off, or dark again at dawn after a light at night, is not the end of
+    the day). If the room never goes dark, the letter is written at 23:30
+    (`LETTER_LATEST_WRITE`). One letter per day: a second night on the same
+    day writes nothing.
+  - How: Firebase AI Logic on the captions' route and cooldown (on-device
+    PREVIEW, then STABLE, then cloud; text only, the day's notes in). On
+    the device the letter names people as the notes do; the cloud gets the
+    notes with every registered name replaced by "someone". Ano's voice: 3
+    to 5 short sentences, warm and specific, third person, "seemed to",
+    never medical, safety, mood or face judgments, no bath, dressing,
+    toilet or bedroom, ending with one small thing worth talking about,
+    never a task. The app cleans the answer (quotes, greeting and signature,
+    an unfinished last sentence, task-like or off-limits sentences, at most
+    5 sentences and 600 characters) and signs it as Ano in the UI. A day
+    without notes gets "It seems to have been a quiet day at home."
+    (written on the kiosk, no model, `ON_DEVICE`). Then the day's notes are
+    deleted; only the letter is kept, until it is sent. A letter that could
+    not be written is tried again every 10 minutes.
+  - Sent in the morning: when the room is light again (the room's morning)
+    on a later day than the letter's (from 04:00 on; a light in the small
+    hours or the lights on again the same evening does not send it), the
+    kiosk sends it with that time as `upAt`. Still waiting at 09:00 the
+    next day (the late wake-up notice time; the notice stays as it is), it
+    goes out anyway with `upAt` null. A failed send is tried again every 10
+    minutes.
+  - Firestore: `households/{householdId}/letters/{yyyy-MM-dd}` with `text`
+    (1-1000 characters), `day` (`yyyy-MM-dd`, the document id), `writtenAt`,
+    `sentAt` (server time), `upAt` (the morning time, or null) and `source`
+    (`ON_DEVICE` / `IN_CLOUD`). Only the household's kiosk may create or
+    update (sending a day again overwrites it); members may read; nobody
+    deletes.
+  - Debug builds: "Write the letter now" (from today's notes so far; they
+    are then deleted) and "Send the letter now" (as if the morning were
+    now), and no 19:00 or next-day rule, so the demo needs no night.
+  Why: Kenichi reads one letter about yesterday on the morning train, and
+  it arrives when the room wakes up; the day's notes never leave the
+  terminal, only the finished letter does.
 
 ## Family side
 

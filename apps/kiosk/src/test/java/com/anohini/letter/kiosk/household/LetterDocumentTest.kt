@@ -1,0 +1,58 @@
+package com.anohini.letter.kiosk.household
+
+import com.anohini.letter.core.CaptionSource
+import com.anohini.letter.kiosk.letter.DailyLetter
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class LetterDocumentTest {
+
+    private val letter = DailyLetter(
+        day = LocalDate.of(2026, 11, 29),
+        text = "Someone seemed to make tea in the morning. The cat came to the veranda again.",
+        source = CaptionSource.ON_DEVICE,
+        writtenAtMillis = 1_764_420_000_250L,
+        upAtMillis = 1_764_452_400_000L
+    )
+
+    @Test
+    fun `the document id is the letter's day`() {
+        assertEquals("2026-11-29", letter.documentId())
+    }
+
+    @Test
+    fun `map has exactly the six rule-checked fields`() {
+        assertEquals(setOf("text", "day", "writtenAt", "sentAt", "upAt", "source"), letter.toFirestoreMap().keys)
+    }
+
+    @Test
+    fun `values are written as the rules expect`() {
+        val map = letter.toFirestoreMap()
+        assertEquals(letter.text, map["text"])
+        assertEquals("2026-11-29", map["day"])
+        assertEquals(Timestamp(1_764_420_000L, 250_000_000), map["writtenAt"])
+        assertSame(FieldValue.serverTimestamp().javaClass, map["sentAt"]!!.javaClass)
+        assertEquals(Timestamp(1_764_452_400L, 0), map["upAt"])
+        assertEquals("ON_DEVICE", map["source"])
+    }
+
+    @Test
+    fun `no morning seen is a null up time, still present`() {
+        val map = letter.copy(upAtMillis = null, source = CaptionSource.IN_CLOUD).toFirestoreMap()
+        assertTrue(map.containsKey("upAt"))
+        assertNull(map["upAt"])
+        assertEquals("IN_CLOUD", map["source"])
+    }
+
+    @Test
+    fun `a long text is cut to the rule limit`() {
+        val map = letter.copy(text = "x".repeat(1500)).toFirestoreMap()
+        assertEquals(MAX_LETTER_TEXT_CHARS, (map["text"] as String).length)
+    }
+}

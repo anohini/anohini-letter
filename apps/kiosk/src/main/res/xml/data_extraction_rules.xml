@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Backup and device transfer (Android 12 and higher). Registered reference faces and
-    debug sample photos are never backed up or transferred; see backup_rules.xml.
+    Backup and device transfer (Android 12 and higher). Registered reference faces, the
+    day's notes and the unsent daily letter, and debug sample photos are never backed up or
+    transferred; see backup_rules.xml.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="no_backup/faces/" />
+        <exclude domain="root" path="no_backup/letter/" />
         <exclude domain="external" path="faces/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="no_backup/faces/" />
+        <exclude domain="root" path="no_backup/letter/" />
         <exclude domain="external" path="faces/" />
     </device-transfer>
 </data-extraction-rules>

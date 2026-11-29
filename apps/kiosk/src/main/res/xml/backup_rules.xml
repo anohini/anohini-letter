@@ -2,10 +2,12 @@
 <!--
     Auto Backup (Android 11 and lower). Registered reference faces never leave the kiosk:
     they live in noBackupFilesDir/faces, which is never backed up; the explicit exclude is a
-    second guard. Debug sample photos pushed with adb (external files dir "faces") are
-    excluded too.
+    second guard. The day's notes and the unsent daily letter (noBackupFilesDir/letter) are
+    guarded the same way. Debug sample photos pushed with adb (external files dir "faces")
+    are excluded too.
 -->
 <full-backup-content>
     <exclude domain="root" path="no_backup/faces/" />
+    <exclude domain="root" path="no_backup/letter/" />
     <exclude domain="external" path="faces/" />
 </full-backup-content>

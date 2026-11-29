@@ -170,4 +170,38 @@ class SettingsEntriesTest {
     fun `release builds have no post entry`() {
         assertEquals(false, "Post a letter (no note sent)" in labels(settingsEntries(HomeBackground.ROOM, actions, null) {}))
     }
+
+    @Test
+    fun `debug builds can write and send the daily letter now, right after night and morning`() {
+        var written = 0
+        var sent = 0
+        val entries = settingsEntries(
+            HomeBackground.ROOM,
+            actions.copy(
+                onDebugNight = {},
+                onDebugMorning = {},
+                onDebugWriteLetter = { written++ },
+                onDebugSendLetter = { sent++ },
+                onDebugWallPhoto = {}
+            ),
+            null
+        ) {}
+        val labels = labels(entries)
+        val morning = labels.indexOf("Morning now")
+        assertEquals(
+            listOf("Morning now", "Write the letter now", "Send the letter now", "Hang or swap the photo now"),
+            labels.subList(morning, morning + 4)
+        )
+        entries[morning + 1].onClick()
+        assertEquals(1 to 0, written to sent)
+        entries[morning + 2].onClick()
+        assertEquals(1 to 1, written to sent)
+    }
+
+    @Test
+    fun `release builds have no letter entries`() {
+        val labels = labels(settingsEntries(HomeBackground.ROOM, actions, null) {})
+        assertEquals(false, "Write the letter now" in labels)
+        assertEquals(false, "Send the letter now" in labels)
+    }
 }

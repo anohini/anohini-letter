@@ -14,10 +14,18 @@ import com.anohini.letter.kiosk.faces.MlKitFaceDetector
 import com.anohini.letter.kiosk.household.FirebaseKioskAuth
 import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
 import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
+import com.anohini.letter.kiosk.household.FirestoreLetterSender
 import com.anohini.letter.kiosk.household.FirestoreNoticeWriter
 import com.anohini.letter.kiosk.household.FirestorePhotoSource
 import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
+import com.anohini.letter.kiosk.letter.DailyLetters
+import com.anohini.letter.kiosk.letter.FileLetterStore
+import com.anohini.letter.kiosk.letter.FirebaseLetterAuthor
+import com.anohini.letter.kiosk.letter.LETTER_NIGHT_WRITE_FROM
+import com.anohini.letter.kiosk.letter.LetterConfig
+import com.anohini.letter.kiosk.letter.LetterOutbox
+import com.anohini.letter.kiosk.letter.LetterSchedule
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.night.RoomLightMonitor
@@ -33,8 +41,11 @@ import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.InferenceThrottle
 import com.anohini.letter.kiosk.pipeline.SendPolicy
 import com.anohini.letter.kiosk.pipeline.TierCooldown
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 
 private const val TAG = "KioskGraph"
+private const val LETTER_TAG = "DailyLetter"
 
 /** Composition root: wires the production (Firebase) implementations into the view model. */
 fun createKioskViewModel(context: Context): KioskViewModel {
@@ -53,6 +64,14 @@ fun createKioskViewModel(context: Context): KioskViewModel {
     val frameRequests = FrameRequests<Bitmap>()
     // Off switch: without a registry, captions behave exactly as before faces existed.
     val faceRegistry = if (BuildConfig.FACE_NAMES_ENABLED) createFaceRegistry(appContext) else null
+    val household = HouseholdSession(
+        auth = FirebaseKioskAuth(),
+        repository = FirestoreHouseholdRepository(
+            onDeleteFailed = { Log.w(TAG, "Pairing code delete failed", it) }
+        ),
+        store = PrefsHouseholdIdStore(appContext),
+        onFailure = { message, error -> Log.w(TAG, message, error) }
+    )
     return KioskViewModel(
         engine = FirebaseCaptionEngine(captionConfig, tierCooldown, referenceFaces = faceRegistry),
         gate = CaptureGate(
@@ -65,14 +84,7 @@ fun createKioskViewModel(context: Context): KioskViewModel {
             onFailure = { Log.w(TAG, "Change check failed; sending the caption", it) }
         ),
         motionActivity = motionActivity,
-        household = HouseholdSession(
-            auth = FirebaseKioskAuth(),
-            repository = FirestoreHouseholdRepository(
-                onDeleteFailed = { Log.w(TAG, "Pairing code delete failed", it) }
-            ),
-            store = PrefsHouseholdIdStore(appContext),
-            onFailure = { message, error -> Log.w(TAG, message, error) }
-        ),
+        household = household,
         uploader = FirestoreCaptionUploader(),
         photoSource = FirestorePhotoSource(),
         lateWakeUp = LateWakeUpMonitor(
@@ -81,6 +93,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
             writer = FirestoreNoticeWriter(),
             onFailure = { Log.w(TAG, "Late wake-up notice write failed", it) }
         ),
+        // Ano's daily letter: notes kept on the kiosk, one letter at night, sent in the morning.
+        letters = createDailyLetters(appContext, captionConfig, tierCooldown, faceRegistry, household),
         faces = faceRegistry?.let { registry ->
             FaceController(
                 registry = registry,
@@ -100,6 +114,37 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         wallPictures = debugWallPictures(),
         // The photo on the wall survives a restart (only its id is kept on the device).
         hungPhotoStore = PrefsHungPhotoStore(appContext)
+    )
+}
+
+/**
+ * The daily letter, on the same hybrid route and cooldown as captions. The day's notes and
+ * the waiting letter live in `noBackupFilesDir/letter` (never uploaded, synced or backed up);
+ * only the finished letter is sent, once the household is ready. Debug builds shorten the
+ * dark settle and drop the evening and next-morning rules, so the light can be tried at any
+ * hour, and log the letter's text for prompt work.
+ */
+private fun createDailyLetters(
+    context: Context,
+    captionConfig: CaptionEngineConfig,
+    tierCooldown: TierCooldown,
+    faceRegistry: FaceRegistry?,
+    household: HouseholdSession
+): DailyLetters {
+    val sender = FirestoreLetterSender()
+    return DailyLetters(
+        store = FileLetterStore(FileLetterStore.directory(context.noBackupFilesDir)),
+        author = FirebaseLetterAuthor(captionConfig, tierCooldown, registeredNames = { faceRegistry?.names().orEmpty() }),
+        outbox = LetterOutbox { letter -> sender.send(household.state.mapNotNull { it.householdId }.first(), letter) },
+        schedule = LetterSchedule(
+            LetterConfig(
+                darkSettleMillis = BuildConfig.LETTER_DARK_SETTLE_MILLIS,
+                nightWriteFrom = if (BuildConfig.DEBUG) null else LETTER_NIGHT_WRITE_FROM,
+                morningSendsNextDayOnly = !BuildConfig.DEBUG
+            )
+        ),
+        log = { message, error -> if (error == null) Log.i(LETTER_TAG, message) else Log.w(LETTER_TAG, message, error) },
+        onWritten = { letter -> if (BuildConfig.DEBUG) Log.d(LETTER_TAG, "Letter for ${letter.day}: ${letter.text}") }
     )
 }
 

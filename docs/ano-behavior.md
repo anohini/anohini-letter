@@ -47,9 +47,9 @@ it off as she leaves).
 | A family photo is on the wall (first after start) | Pushes the chair aside, walks out, carries the framed photo in, hangs it on the nail, puts the chair back and sits | `D-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | The family's photo is with her |
 | Time for the next photo (every 5-10 minutes, with two photos or more) | Takes the frame down, carries it out, brings the next one in and hangs it | `r19-to-r18c`, `r18c-to-r09b`, `r09b-to-r18c`, `r18c-to-r19` | Something new from the family |
 | Teruko asked Ano to rest | Falls asleep at the desk until the rest ends | `D-to-r08`, `r08-hold`, `r08-to-D` | Ano is not looking now |
-| Room goes dark (night) | The camera sees the room go dark (the lights off for about 20 seconds, whatever the time): the room cuts at once (no fade) to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark. The kiosk's night theme switches on the cut's first frame | cut to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
-| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about 20 seconds): the room cuts at once (no fade) to day (empty), Ano walks in from the right, sits and stretches. The day theme comes back on the cut's first frame | cut to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
-| Daily letter sent (morning) | For now the same posting: she writes briefly, then posts the letter (no own clip yet). Not wired: the app has no daily-letter event yet; when it has, it asks for "post the letter", which from the desk plays these two clips | (`D-to-r04`, `r04-post-to-D`) | Yesterday's letter reached the family |
+| Room goes dark (night) | The camera sees the room go dark (the lights off for about 20 seconds, whatever the time): the room cuts at once (no fade) to night with Ano reading her letter by the lamp; about 5 s later she switches the lamp off and walks out to the right; the room stays empty and dark. The kiosk's night theme switches on the cut's first frame. Once the room has stayed dark for 10 minutes (from 19:00 on), Ano writes the day's letter on the device from the day's notes (no motion for it: she has gone to bed); the notes are then deleted (see "The daily letter" in `docs/decisions.md`) | cut to `r15-night`, `r15-to-r17`, rest on `r17-night-empty` | Good night: Ano has gone to bed too |
+| Room is light again (morning) | The camera sees the room light again after the night (morning light or the lights on, for about 20 seconds): the room cuts at once (no fade) to day (empty), Ano walks in from the right, sits and stretches. The day theme comes back on the cut's first frame. If it is the next morning (from 04:00 on), the letter written in the night goes out to the family with this time as the time she is up | cut to `r09-empty`, `r09-to-D`, `D-to-r06`, `r06-to-D` | Good morning; the letter goes out |
+| Daily letter sent (morning) | For now the same posting: she writes briefly, then posts the letter (no own clip yet). Not wired: the letter now goes out in the morning (2026-11-29), but the posting motion is not asked for yet; when it is, it asks for "post the letter" once she rests at the desk after her morning stretch, which plays these two clips | (`D-to-r04`, `r04-post-to-D`) | Yesterday's letter reached the family |
 | Camera off (permission denied) | Ano away from the desk (the empty room). The clips exist now ("Step out" in the motion menu); the camera-off event is not wired to them yet (see the open questions) | (`D-to-r09`, `r09-hold`, `r09-to-D`) | Ano cannot see now |
 | Long quiet afternoon (ambient) | Tea, the plant, looking at the photo on the wall, in turn | `r10`, `r14`, `r19-to-r20`, `r20-hold`, `r20-to-r19` | Nothing is happening, life goes on |
 
@@ -214,6 +214,14 @@ Nihi stay far below it).
   staying frozen until the app restarts (2026-11-28; logcat tag `AnoPlaylist`).
 - The mailbox lives in memory only: letters still waiting when the app restarts
   are forgotten, and Nihi does not come for them.
+- The daily letter follows the same night and morning (owner, 2026-11-29): it is
+  written once the room's night has lasted 10 minutes (debug builds: 1 minute),
+  from 19:00 on, or at 23:30 if the room never went dark; it goes out at the next
+  morning's light (from 04:00 on), or at 09:00 without a morning. Debug builds
+  drop the 19:00 and 04:00 rules, so the light can be tried at any hour, and the
+  debug menu has "Write the letter now" and "Send the letter now". The debug line
+  shows "letter 12 notes, 2026-11-29 waiting (on device)" (counts and days, never
+  the text); logcat tag `DailyLetter`.
 
 ## Open questions for the owner
 

@@ -10,6 +10,8 @@ import com.anohini.letter.kiosk.caption.toEntry
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
+import com.anohini.letter.kiosk.letter.DailyLetters
+import com.anohini.letter.kiosk.letter.debugText
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.MotionActivity
 import com.anohini.letter.kiosk.night.RoomLightMonitor
@@ -78,7 +80,8 @@ private const val PHOTO_RETRY_DELAY_MILLIS = 30_000L
 /**
  * Caption pipeline state holder: frame -> caption -> on-screen timeline -> send
  * decision -> Firestore. Also runs the household's photo frame listener and the
- * late wake-up rule once the household is ready.
+ * late wake-up rule once the household is ready, and Ano's daily letter (every note
+ * kept on the kiosk, one letter written at night, sent in the morning).
  *
  * [household] and everything that needs Firestore are optional and run beside
  * captioning: if sign-in or Firestore is unavailable, captions still appear on screen.
@@ -93,6 +96,8 @@ class KioskViewModel(
     private val uploader: CaptionUploader? = null,
     private val photoSource: PhotoSource? = null,
     private val lateWakeUp: LateWakeUpMonitor? = null,
+    /** Ano's daily letter; follows the room's night and morning ([roomPhase]). Null: no letter. */
+    private val letters: DailyLetters? = null,
     /** Registered faces (menu "Remember a face"); null when FACE_NAMES_ENABLED is off. */
     val faces: FaceController? = null,
     /** One-shot frame requests served by the camera analyzer before the caption gate. */
@@ -229,6 +234,7 @@ class KioskViewModel(
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
         }
         roomLight?.let { light -> followRoomLight(light) }
+        letters?.let { runner -> runLetters(runner) }
         if (roomVideo != null) {
             viewModelScope.launch(Dispatchers.IO) {
                 val scenes = loadScenes?.invoke(stage)
@@ -284,6 +290,26 @@ class KioskViewModel(
     /** The print's shape the effects crop the wall photo to; the overlay hole's until the scenes are loaded. */
     private fun wallPrintAspect(): Float =
         (_roomScenes.value as? RoomScenesState.Ready)?.scenes?.printAspect ?: Motion2WallFrame.HOLE_PRINT_ASPECT
+
+    /** Debug only: Ano writes the daily letter now, from today's notes so far (they are then deleted). */
+    fun writeLetterNow() {
+        letters?.let { runner -> viewModelScope.launch(Dispatchers.IO) { runner.writeNow() } }
+    }
+
+    /** Debug only: the waiting letter goes out now, as if the morning were now. */
+    fun sendLetterNow() {
+        letters?.let { runner -> viewModelScope.launch(Dispatchers.IO) { runner.sendNow() } }
+    }
+
+    /**
+     * The letter follows the room's night and morning (the phase turns at once, like the
+     * scheduling rules); its files are read and written off the main thread. The debug line
+     * shows its state (counts and days, never its text).
+     */
+    private fun runLetters(runner: DailyLetters) {
+        viewModelScope.launch(Dispatchers.IO) { runner.run(roomNight.phase) }
+        viewModelScope.launch { runner.status.collect { status -> _state.update { it.withLetter(status.debugText()) } } }
+    }
 
     /** Debug only: night in the room now (until "Morning now", or the room turns dark and then bright again). */
     fun nightNow() {
@@ -349,6 +375,8 @@ class KioskViewModel(
             try {
                 val entry = captionAndDiscard(frame, capturedAtMillis)
                 _state.update { it.withCaption(entry) }
+                // Every note goes into the day's letter, sent to the family or not (kept on the kiosk only).
+                letters?.keep(entry)
                 val sent = decideAndSend(reason, entry)
                 driveAno { it.onNoteFinished(ano.state.value, sent) }
             } catch (e: CancellationException) {

@@ -8,6 +8,7 @@ object FirestorePaths {
     const val PAIRING_CODES = "pairingCodes"
     const val NOTICES = "notices"
     const val PHOTOS = "photos"
+    const val LETTERS = "letters"
 
     const val KIOSK_UID = "kioskUid"
     const val CREATED_AT = "createdAt"

@@ -24,6 +24,8 @@ android {
         // Registered faces named in on-device captions (docs/decisions.md). Set false to turn
         // the feature off: captions then behave exactly as without any registered face.
         buildConfigField("boolean", "FACE_NAMES_ENABLED", "true")
+        // Daily letter (docs/decisions.md): the room must stay dark this long before Ano writes it.
+        buildConfigField("long", "LETTER_DARK_SETTLE_MILLIS", "600000L")
     }
     buildTypes {
         debug {
@@ -31,6 +33,7 @@ android {
             buildConfigField("long", "CAPTION_INTERVAL_MILLIS", "60000L")
             buildConfigField("long", "MIN_SEND_INTERVAL_MILLIS", "60000L")
             buildConfigField("long", "HEARTBEAT_INTERVAL_MILLIS", "300000L")
+            buildConfigField("long", "LETTER_DARK_SETTLE_MILLIS", "60000L")
         }
     }
     buildFeatures {

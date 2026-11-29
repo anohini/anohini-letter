@@ -11,6 +11,8 @@ rules_version = '2';
 //     from: the name the sender typed on their phone (1-20 characters), only with a note.
 //   households/{householdId}/notices/{id}        { kind, message, detectedAt, createdAt }
 //   households/{householdId}/digests/{weekId}    { summary, weekStart, captionCount, source, createdAt, createdBy }
+//   households/{householdId}/letters/{day}       { text, day, writtenAt, sentAt, upAt, source }
+//     day: the letter's day, yyyy-MM-dd, also the document ID; upAt: the morning time, or null.
 //   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
 //
 // Every request must be signed in (Firebase Anonymous Auth is enough).
@@ -201,6 +203,32 @@ service cloud.firestore {
             && data.source == 'IN_CLOUD'
             && data.createdAt == request.time
             && data.createdBy == request.auth.uid;
+        }
+      }
+
+      // Ano's daily letter: written on the kiosk at night from the day's notes (which never
+      // leave the kiosk) and sent in the morning. One per day, the day is the document ID.
+      // Only the household's own kiosk writes; it may send a day again (a resend overwrites).
+      match /letters/{day} {
+        allow get, list: if isMember(householdId);
+        allow create, update: if isHouseholdKiosk(householdId)
+          && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && validLetter(day, request.resource.data);
+        // No delete.
+
+        // Text only, exact keys. 1000 matches MAX_LETTER_TEXT_CHARS in the kiosk.
+        // upAt is the morning time, or null when the letter went out without a morning seen.
+        function validLetter(day, data) {
+          return data.keys().hasOnly(['text', 'day', 'writtenAt', 'sentAt', 'upAt', 'source'])
+            && data.keys().hasAll(['text', 'day', 'writtenAt', 'sentAt', 'upAt', 'source'])
+            && data.text is string
+            && data.text.size() >= 1
+            && data.text.size() <= 1000
+            && data.day == day
+            && data.writtenAt is timestamp
+            && data.sentAt == request.time
+            && (data.upAt == null || data.upAt is timestamp)
+            && data.source in ['ON_DEVICE', 'IN_CLOUD'];
         }
       }
     }

@@ -110,6 +110,24 @@ export function validDigest(uid = FAMILY, overrides = {}) {
   };
 }
 
+/** The letter's day: the document ID and its `day` field (yyyy-MM-dd). */
+export const LETTER_DAY = '2026-11-29';
+
+/** Same limit as the rules and MAX_LETTER_TEXT_CHARS in the kiosk. */
+export const MAX_LETTER_CHARS = 1000;
+
+export function validLetter(overrides = {}) {
+  return {
+    text: 'Someone seemed to come back from the field around ten. The cat came to the veranda again.',
+    day: LETTER_DAY,
+    writtenAt: Timestamp.now(),
+    sentAt: serverTimestamp(),
+    upAt: Timestamp.now(),
+    source: 'ON_DEVICE',
+    ...overrides,
+  };
+}
+
 /** Kiosk-style batched household creation (household + its own member doc). */
 export function householdBatch(firestore, { hid = HID, kioskUid = KIOSK, role = 'kiosk' } = {}) {
   const batch = writeBatch(firestore);

@@ -67,6 +67,7 @@ Data model (enforced by `firebase/firestore.rules`):
 | `households/{householdId}` | `kioskUid`, `createdAt` |
 | `households/{householdId}/members/{uid}` | `role` (`kiosk` / `family`), `joinedAt`, `code` (family only) |
 | `households/{householdId}/captions/{captionId}` | `text` (1-280 chars), `source` (`ON_DEVICE` / `IN_CLOUD`), `capturedAt`, `createdAt` (server time). Text only. |
+| `households/{householdId}/letters/{day}` | Ano's daily letter, one per day; `day` is `yyyy-MM-dd` (local) and the document id. `text` (1-1000 chars), `day`, `writtenAt`, `sentAt` (server time), `upAt` (the morning time, or null when it went out at 09:00 without a morning), `source` (`ON_DEVICE` / `IN_CLOUD`). Every field is always present. Only the household's kiosk creates or updates (a resend overwrites); members read; no delete. Text only: the day's notes stay on the kiosk. |
 | `pairingCodes/{code}` | `householdId`, `createdBy`, `expiresAt` (10 minutes) |
 
 ## 6. Deploy security rules

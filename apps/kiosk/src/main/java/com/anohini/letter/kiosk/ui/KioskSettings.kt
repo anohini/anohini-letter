@@ -9,6 +9,10 @@ data class MenuEntry(val label: String, val onClick: () -> Unit)
 /** The menu entry that shows a fresh pairing code ([KioskActions.onPairAnotherPhone]). */
 const val SHOW_PAIRING_CODE = "Show pairing code"
 
+/** Debug menu entries for the daily letter ([KioskActions.onDebugWriteLetter], [KioskActions.onDebugSendLetter]). */
+const val WRITE_LETTER_NOW = "Write the letter now"
+const val SEND_LETTER_NOW = "Send the letter now"
+
 /**
  * The settings for the person setting up the terminal, in menu order (the photo frame's
  * menu; Ano's room pages them, [roomMenuContent]): the background toggle, "Show pairing
@@ -27,8 +31,8 @@ internal fun pairingEntry(actions: KioskActions): MenuEntry = MenuEntry(SHOW_PAI
 
 /**
  * Debug builds only (empty in release builds): "Caption now", "Show a family message",
- * the debug tests, "Night now", "Morning now", the wall-photo entries, "Post a letter (no
- * note sent)" and "Nihi comes now".
+ * the debug tests, "Night now", "Morning now", "Write the letter now", "Send the letter
+ * now", the wall-photo entries, "Post a letter (no note sent)" and "Nihi comes now".
  */
 internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNull(
     actions.onDebugCapture?.let { MenuEntry("Caption now", it) },
@@ -37,6 +41,9 @@ internal fun debugEntries(actions: KioskActions): List<MenuEntry> = listOfNotNul
 ) + actions.debugTests + listOfNotNull(
     actions.onDebugNight?.let { MenuEntry("Night now", it) },
     actions.onDebugMorning?.let { MenuEntry("Morning now", it) },
+    // The daily letter without waiting a night: written from today's notes, then sent.
+    actions.onDebugWriteLetter?.let { MenuEntry(WRITE_LETTER_NOW, it) },
+    actions.onDebugSendLetter?.let { MenuEntry(SEND_LETTER_NOW, it) },
     actions.onDebugWallPhoto?.let { MenuEntry("Hang or swap the photo now", it) },
     actions.onDebugToggleRealWallPhotos?.let {
         MenuEntry(if (actions.debugRealWallPhotos) "Use placeholder wall photos" else "Use real wall photos", it)

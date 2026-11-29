@@ -4,6 +4,8 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.core.CaptionSource
 import com.anohini.letter.kiosk.household.HouseholdState
 import com.anohini.letter.kiosk.household.PairingCode
+import com.anohini.letter.kiosk.letter.LetterStatus
+import com.anohini.letter.kiosk.letter.debugText
 import com.anohini.letter.kiosk.night.RoomLight
 import com.anohini.letter.kiosk.night.RoomLightReading
 import com.anohini.letter.kiosk.pipeline.CaptureReason
@@ -13,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class KioskUiStateTest {
 
@@ -136,6 +139,19 @@ class KioskUiStateTest {
         assertEquals(
             "Debug: tap to caption the next frame | light 8 (dark)",
             state.withLight(RoomLightReading(meanLuma = 8, light = RoomLight.DARK)).debugStatus()
+        )
+    }
+
+    @Test
+    fun `debug status shows the daily letter after the light, never its text`() {
+        val status = LetterStatus(notes = 12, waitingDay = LocalDate.of(2026, 11, 29), waitingSource = CaptionSource.ON_DEVICE)
+        assertEquals(
+            "Debug: tap to caption the next frame | light - | letter 12 notes, 2026-11-29 waiting (on device) | sync - offline",
+            KioskUiState(household = HouseholdState(lastError = "offline")).withLetter(status.debugText()).debugStatus()
+        )
+        assertEquals(
+            "letter 0 notes, 2026-11-28 sent, failed - IllegalStateException: denied",
+            LetterStatus(sentDay = LocalDate.of(2026, 11, 28), error = "IllegalStateException: denied").debugText()
         )
     }
 

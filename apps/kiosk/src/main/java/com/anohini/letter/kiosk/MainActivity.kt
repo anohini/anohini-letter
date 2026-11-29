@@ -173,6 +173,8 @@ private fun KioskHome(
             debugTests = debugScreens.map { test -> MenuEntry(test.label) { onOpenTest(test) } },
             onDebugNight = if (BuildConfig.DEBUG) viewModel::nightNow else null,
             onDebugMorning = if (BuildConfig.DEBUG) viewModel::morningNow else null,
+            onDebugWriteLetter = if (BuildConfig.DEBUG) viewModel::writeLetterNow else null,
+            onDebugSendLetter = if (BuildConfig.DEBUG) viewModel::sendLetterNow else null,
             onDebugWallPhoto = if (BuildConfig.DEBUG) viewModel::changeWallPhotoNow else null,
             onDebugPostLetter = if (BuildConfig.DEBUG) viewModel::postLetterNow else null,
             onDebugNihi = if (BuildConfig.DEBUG) viewModel::nihiComesNow else null,
