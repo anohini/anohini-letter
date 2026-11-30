@@ -33,3 +33,6 @@ apps/ios-family/FamilyCore/.build/
 apps/ios-family/FamilyCore/.swiftpm/
 xcuserdata/
 *.xcuserstate
+
+# Demo video work (footage, renders, edit projects): kept local only
+/videos/
