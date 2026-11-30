@@ -143,10 +143,13 @@ export function validScene(overrides = {}) {
   };
 }
 
+/** Same limit as the rules for the registered names in a scene. */
+export const MAX_SCENE_PEOPLE = 3;
+
 /** A second family member of the household. */
 export const FAMILY_2 = 'family-2-uid';
 
-/** Same limit as the rules for the character and the illustrations: a base64 JPEG string. */
+/** Same limit as the rules for the portraits and the illustrations: a base64 JPEG string. */
 export const MAX_IMAGE_CHARS = 900000;
 
 /** A base64 JPEG-looking string of `size` characters. */
@@ -154,12 +157,33 @@ export function base64Jpeg(size = 1024) {
   return '/9j/'.concat('A'.repeat(Math.max(0, size - 4)));
 }
 
-export function validCharacter(uid = FAMILY, overrides = {}) {
+/** A person's ID: a Firestore auto ID, shared by the person and their portrait. */
+export const PERSON_ID = 'p3rs0nAut0Id20Chars0';
+
+/** Same limits as the rules: a name (MAX_FACE_NAME_LENGTH in the kiosk), also in a scene, and a face photo. */
+export const MAX_PERSON_NAME_CHARS = 20;
+export const MAX_FACE_CHARS = 300000;
+
+/** Same limit as the rules for a portrait's image model name. */
+export const MAX_PORTRAIT_MODEL_CHARS = 100;
+
+export function validPerson(uid = FAMILY, overrides = {}) {
+  return {
+    name: 'Teruko',
+    face: base64Jpeg(),
+    addedAt: serverTimestamp(),
+    addedBy: uid,
+    consent: true,
+    ...overrides,
+  };
+}
+
+export function validPortrait(uid = FAMILY, overrides = {}) {
   return {
     image: base64Jpeg(),
     createdAt: serverTimestamp(),
     createdBy: uid,
-    consent: true,
+    model: 'gemini-2.5-flash-image',
     ...overrides,
   };
 }

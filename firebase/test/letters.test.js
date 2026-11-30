@@ -4,8 +4,9 @@ import {
   Timestamp, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, setDoc, updateDoc,
 } from 'firebase/firestore';
 import {
-  FAMILY, HID, KIOSK, LETTER_DAY, MAX_LETTER_CHARS, MAX_SCENE_FIELD_CHARS, MAX_SCENE_OBJECTS, OTHER_HID, OTHER_KIOSK,
-  STRANGER, createTestEnv, db, seed, seededFamily, seededHousehold, validLetter, validScene,
+  FAMILY, HID, KIOSK, LETTER_DAY, MAX_LETTER_CHARS, MAX_PERSON_NAME_CHARS, MAX_SCENE_FIELD_CHARS, MAX_SCENE_OBJECTS,
+  MAX_SCENE_PEOPLE, OTHER_HID, OTHER_KIOSK, STRANGER, createTestEnv, db, seed, seededFamily, seededHousehold,
+  validLetter, validScene,
 } from './helpers.js';
 
 describe('letters', () => {
@@ -143,7 +144,7 @@ describe('letters', () => {
       await assertFails(setDoc(letterRef(KIOSK), sceneWith(3)));
     });
 
-    it('denies extra and missing scene keys (exactly the four)', async () => {
+    it('denies extra and missing scene keys (the four, and people only as an extra)', async () => {
       await assertFails(setDoc(letterRef(KIOSK), withScene({ mood: 'calm' })));
       await assertFails(setDoc(letterRef(KIOSK), withScene({ image: 'data:image/jpeg;base64,' })));
       for (const key of ['place', 'activity', 'objects', 'timeOfDay']) {
@@ -179,6 +180,45 @@ describe('letters', () => {
 
     it('denies a family member writing a letter with a scene', async () => {
       await assertFails(setDoc(letterRef(FAMILY), withScene()));
+      await assertFails(setDoc(letterRef(FAMILY), withScene({ people: ['Teruko'] })));
+    });
+  });
+
+  describe('scene people', () => {
+    const withPeople = (people) => validLetter({ scene: validScene({ people }) });
+
+    it('allows a scene without people (the iOS kiosk omits them)', async () => {
+      const { people, ...withoutPeople } = validScene({ people: ['Teruko'] });
+      await assertSucceeds(setDoc(letterRef(KIOSK), validLetter({ scene: withoutPeople })));
+    });
+
+    it('allows 0 to 3 registered names, in any script, of up to 20 characters', async () => {
+      const max = 'a'.repeat(MAX_PERSON_NAME_CHARS);
+      await assertSucceeds(setDoc(letterRef(KIOSK), withPeople([])));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withPeople(['Teruko'])));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withPeople(['Teruko', 'Haruto'])));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withPeople(Array(MAX_SCENE_PEOPLE).fill(max))));
+      await assertSucceeds(setDoc(letterRef(KIOSK), withPeople(['照'.repeat(MAX_PERSON_NAME_CHARS)])));
+    });
+
+    it('denies people that is not a list', async () => {
+      for (const people of ['Teruko', null, 2, { name: 'Teruko' }]) {
+        await assertFails(setDoc(letterRef(KIOSK), withPeople(people)));
+      }
+    });
+
+    it('denies more than 3 names', async () => {
+      await assertFails(setDoc(letterRef(KIOSK), withPeople(['Teruko', 'Haruto', 'Yui', 'Sora'])));
+    });
+
+    it('denies an empty, over-long or non-string name in any place', async () => {
+      const over = 'a'.repeat(MAX_PERSON_NAME_CHARS + 1);
+      // A nested list is not tried: Firestore itself does not accept arrays in arrays.
+      for (const bad of ['', over, 3, null, { name: 'Teruko' }]) {
+        await assertFails(setDoc(letterRef(KIOSK), withPeople([bad])));
+        await assertFails(setDoc(letterRef(KIOSK), withPeople(['Teruko', bad])));
+        await assertFails(setDoc(letterRef(KIOSK), withPeople(['Teruko', 'Haruto', bad])));
+      }
     });
   });
 

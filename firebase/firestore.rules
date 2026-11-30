@@ -13,11 +13,14 @@ rules_version = '2';
 //   households/{householdId}/digests/{weekId}    { summary, weekStart, captionCount, source, createdAt, createdBy }
 //   households/{householdId}/letters/{day}       { text, day, writtenAt, sentAt, upAt, source, scene? }
 //     day: the letter's day, yyyy-MM-dd, also the document ID; upAt: the morning time, or null;
-//     scene: null or { place, activity, objects, timeOfDay }, the moment Ano's illustration draws.
-//   households/{householdId}/character/main      { image, createdAt, createdBy, consent }
-//     the person's illustrated character (base64 JPEG): made on the kiosk from the "Add a person"
-//     shot the person agreed to (that photo goes to the cloud once and is never stored), or by
-//     a family phone with consent. Only the drawing is stored.
+//     scene: null or { place, activity, objects, timeOfDay, people? }, the moment Ano's illustration
+//     draws; people: the registered names in the moment (0-3), absent when the kiosk has none.
+//   households/{householdId}/people/{personId}   { name, face, addedAt, addedBy, consent }
+//     a registered person of the home, one list for the kiosk and the family phones; personId is a
+//     Firestore auto ID. face: the photo the person agreed to (base64 JPEG), for the kiosk's
+//     on-device face naming and for the person's portrait. Names never go to a cloud AI model.
+//   households/{householdId}/portraits/{personId} { image, createdAt, createdBy, model }
+//     Ano's illustrated character of that person (base64 JPEG, cloud-made), same ID as the person.
 //   households/{householdId}/illustrations/{day} { image, day, createdAt, createdBy, source, model }
 //     Ano's illustration of one letter day (base64 JPEG, cloud-made), shared by all family phones.
 //   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
@@ -65,6 +68,11 @@ service cloud.firestore {
     function isHouseholdKiosk(householdId) {
       return isMember(householdId)
         && get(householdPath(householdId)).data.kioskUid == request.auth.uid;
+    }
+
+    // A family member or the household's own kiosk (for content both of them write).
+    function isFamilyOrKiosk(householdId) {
+      return isFamilyOf(householdId) || isHouseholdKiosk(householdId);
     }
 
     match /households/{householdId} {
@@ -242,9 +250,10 @@ service cloud.firestore {
 
         // The moment Ano's illustration draws, written on the kiosk from the finished letter:
         // short words only, exact keys. 40 and 3 match SCENE_MAX_FIELD_CHARS and SCENE_MAX_OBJECTS.
+        // people is optional (the iOS kiosk has no face naming and omits it): absent is nobody.
         function validScene(scene) {
           return scene is map
-            && scene.keys().hasOnly(['place', 'activity', 'objects', 'timeOfDay'])
+            && scene.keys().hasOnly(['place', 'activity', 'objects', 'timeOfDay', 'people'])
             && scene.keys().hasAll(['place', 'activity', 'objects', 'timeOfDay'])
             && sceneText(scene.place)
             && sceneText(scene.activity)
@@ -253,43 +262,88 @@ service cloud.firestore {
             && (scene.objects.size() < 1 || sceneText(scene.objects[0]))
             && (scene.objects.size() < 2 || sceneText(scene.objects[1]))
             && (scene.objects.size() < 3 || sceneText(scene.objects[2]))
-            && scene.timeOfDay in ['morning', 'afternoon', 'evening', 'night'];
+            && scene.timeOfDay in ['morning', 'afternoon', 'evening', 'night']
+            && (!('people' in scene) || scenePeople(scene.people));
         }
 
         function sceneText(value) {
           return value is string && value.size() >= 1 && value.size() <= 40;
         }
+
+        // The registered names in the moment, 0 to 3, in the order the scene gives them.
+        // 20 matches MAX_FACE_NAME_LENGTH in the kiosk and a person's name below.
+        function scenePeople(people) {
+          return people is list
+            && people.size() <= 3
+            && (people.size() < 1 || sceneName(people[0]))
+            && (people.size() < 2 || sceneName(people[1]))
+            && (people.size() < 3 || sceneName(people[2]));
+        }
+
+        function sceneName(value) {
+          return value is string && value.size() >= 1 && value.size() <= 20;
+        }
       }
 
-      // The person's illustrated character for Ano's illustrations. The household's kiosk
-      // makes it from the shot taken in "People > Add a person" with drawing switched on (that
-      // shot is the person's consent): the one photo goes to the cloud once to become the
-      // drawing and is never stored, here or anywhere; only the drawing is written. A family
-      // member may also make it with consent. Re-making it replaces it. The kiosk deletes it
-      // when the person in the pictures is forgotten (consent withdrawn); the family may
-      // delete it too. No list.
-      match /character/main {
-        allow get: if isMember(householdId);
-        allow create, update: if (isFamilyOf(householdId) || isHouseholdKiosk(householdId))
-          && validCharacter(request.resource.data);
-        allow delete: if isFamilyOf(householdId) || isHouseholdKiosk(householdId);
+      // The home's people: one list shared by the household's kiosk and the family phones.
+      // A person is added on the kiosk ("People > Add a person", a live shot) or on a family
+      // phone (a photo taken or chosen); the photo is given with the person's OK (consent).
+      // The face is used for the kiosk's on-device face naming and to draw the person's
+      // portrait. An update is the same shape and replaces the face with a new photo; the name
+      // may not change (a new name is a new person). The kiosk or the family removes a person.
+      match /people/{personId} {
+        allow get, list: if isMember(householdId);
+        allow create: if isFamilyOrKiosk(householdId)
+          && validPerson(request.resource.data);
+        allow update: if isFamilyOrKiosk(householdId)
+          && validPerson(request.resource.data)
+          && request.resource.data.name == resource.data.name;
+        allow delete: if isFamilyOrKiosk(householdId);
+
+        // Exact keys. 20 matches MAX_FACE_NAME_LENGTH in the kiosk; the face is a base64 JPEG
+        // string (long edge <= 768 px) of up to 300000 characters.
+        function validPerson(data) {
+          return data.keys().hasOnly(['name', 'face', 'addedAt', 'addedBy', 'consent'])
+            && data.keys().hasAll(['name', 'face', 'addedAt', 'addedBy', 'consent'])
+            && data.name is string
+            && data.name.size() >= 1
+            && data.name.size() <= 20
+            && data.face is string
+            && data.face.size() >= 1
+            && data.face.size() <= 300000
+            && data.addedAt == request.time
+            && data.addedBy == request.auth.uid
+            && data.consent == true;
+        }
+      }
+
+      // A person's portrait: Ano's illustrated character of them, drawn in the cloud from the
+      // person's face photo. Same ID as the person. Drawing it again replaces it. The kiosk or
+      // the family deletes it with the person.
+      match /portraits/{personId} {
+        allow get, list: if isMember(householdId);
+        allow create, update: if isFamilyOrKiosk(householdId)
+          && validPortrait(request.resource.data);
+        allow delete: if isFamilyOrKiosk(householdId);
 
         // A base64 JPEG string; 900000 characters keep the document under Firestore's 1 MiB.
-        function validCharacter(data) {
-          return data.keys().hasOnly(['image', 'createdAt', 'createdBy', 'consent'])
-            && data.keys().hasAll(['image', 'createdAt', 'createdBy', 'consent'])
+        function validPortrait(data) {
+          return data.keys().hasOnly(['image', 'createdAt', 'createdBy', 'model'])
+            && data.keys().hasAll(['image', 'createdAt', 'createdBy', 'model'])
             && data.image is string
             && data.image.size() >= 1
             && data.image.size() <= 900000
             && data.createdAt == request.time
             && data.createdBy == request.auth.uid
-            && data.consent == true;
+            && data.model is string
+            && data.model.size() >= 1
+            && data.model.size() <= 100;
         }
       }
 
       // Ano's illustration of one letter day, made in the cloud from the letter's scene and
-      // the character, and shared by every family phone. The day is the document ID. The
-      // first family phone to write it wins: no update, and nobody deletes.
+      // the portraits of the people in it, and shared by every family phone. The day is the
+      // document ID. The first family phone to write it wins: no update, and nobody deletes.
       match /illustrations/{day} {
         allow get, list: if isMember(householdId);
         allow create: if isFamilyOf(householdId)
