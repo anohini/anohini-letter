@@ -53,6 +53,16 @@ settled; raise a question with the owner before changing any of them.
   because it has spent time with me") and the persona interviews: the older
   adult accepts a caring presence, not a watching device. Full story, people,
   and promises: `docs/experience.md`.
+- **Product logo: Anohini Letter** (owner, 2026-12-01). The logo is the sun
+  and moon symbol (日月, "The Space Between Sun and Moon") over the two-line
+  name ANOHINI / LETTER. LETTER is not typed in a font: it is outlined in the
+  wordmark's own construction (13-unit stems, 11-unit horizontals, cap height
+  88) and tracked to the wordmark's width. For the app start screen and the
+  top of the homepage, the same name sits under Ano's medallion, cut from the
+  Home icon (never redrawn). Source of truth: `anohini-docs/images/letter-logo/`
+  (`build_kit.py` regenerates the SVG, PNG and Android drawables). In the
+  family app the start screen shows the version with Ano
+  (`AnohiniLetterLogo`); the pairing screen keeps the ANOHINI stacked logo.
 
 ## Architecture
 

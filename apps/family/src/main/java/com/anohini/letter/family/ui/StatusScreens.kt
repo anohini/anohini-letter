@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
-import com.anohini.letter.designsystem.AnohiniStackedLogo
+import com.anohini.letter.designsystem.AnohiniLetterLogo
 import com.anohini.letter.designsystem.logoClearSpace
 
 private val STARTING_LOGO_WIDTH = 160.dp
@@ -26,12 +26,11 @@ fun StartingScreen() {
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // The start screen carries the stacked logo, like the cover of a box.
-            AnohiniStackedLogo(
+            // The start screen carries the Anohini Letter logo with Ano, like the cover of a box.
+            AnohiniLetterLogo(
                 width = STARTING_LOGO_WIDTH,
                 modifier = Modifier.padding(bottom = logoClearSpace(STARTING_LOGO_WIDTH))
             )
-            AppTitle()
             CircularProgressIndicator(color = AnohiniColors.WarmGold)
         }
     }
