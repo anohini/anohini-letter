@@ -27,7 +27,7 @@ const val MAX_PICTURE_BASE64_CHARS = 900_000
 const val MAX_PICTURE_JPEG_BYTES = MAX_PICTURE_BASE64_CHARS / 4 * 3
 
 /** The portrait is shown small and sent with every daily picture: kept modest (as the family app). */
-const val PORTRAIT_EDGE_PX = 768
+const val PORTRAIT_EDGE_PX = 512
 
 private const val START_JPEG_QUALITY = 85
 private const val MIN_JPEG_QUALITY = 45

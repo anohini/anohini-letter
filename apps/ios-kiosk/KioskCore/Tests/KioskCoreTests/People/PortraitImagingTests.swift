@@ -136,7 +136,7 @@ struct PortraitImagingTests {
         #expect(try #require(decoded(jpeg)).height == 768)
     }
 
-    @Test("the model's drawing is fitted to 768 px and the portrait field, without metadata")
+    @Test("the model's drawing is fitted to 512 px and the portrait field, without metadata")
     func drawing() throws {
         let png = NSMutableData()
         let destination = CGImageDestinationCreateWithData(png as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
@@ -146,7 +146,7 @@ struct PortraitImagingTests {
         #expect(isJpeg(jpeg))
         #expect(jpeg.count <= maxPortraitJpegBytes)
         #expect(properties(jpeg)["{Exif}"] == nil)
-        #expect(try #require(decoded(jpeg)).width == 768)
+        #expect(try #require(decoded(jpeg)).width == 512)
     }
 
     @Test("a drawing that cannot fit, or cannot be read, is an error")

@@ -16,7 +16,7 @@ public let maxFaceBase64Chars = 300_000
 public let maxFaceJpegBytes = maxFaceBase64Chars / 4 * 3
 
 /// The portrait is drawn 1:1 and kept modest: it is shown small and sent with every daily picture.
-public let portraitEdgePx = 768
+public let portraitEdgePx = 512
 
 /// Must match the rules: the stored portrait's base64 text is at most this long.
 public let maxPortraitBase64Chars = 900_000

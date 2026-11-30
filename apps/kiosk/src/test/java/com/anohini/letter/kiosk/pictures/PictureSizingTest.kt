@@ -75,17 +75,20 @@ class PictureSizingTest {
     }
 
     @Test
-    fun `the portrait is tried at 768 px, then three quarters, then half`() {
-        assertEquals(768, PORTRAIT_EDGE_PX)
+    fun `the portrait is tried at 512 px, then three quarters, then half`() {
+        assertEquals(512, PORTRAIT_EDGE_PX)
         assertEquals(
-            listOf(FrameSize(768, 768), FrameSize(576, 576), FrameSize(384, 384)),
+            listOf(FrameSize(512, 512), FrameSize(384, 384), FrameSize(256, 256)),
             pictureSizes(1024, 1024, PORTRAIT_EDGE_PX)
         )
     }
 
     @Test
     fun `a small portrait is never scaled up`() {
-        assertEquals(listOf(FrameSize(500, 500), FrameSize(384, 384)), pictureSizes(500, 500, PORTRAIT_EDGE_PX))
+        assertEquals(
+            listOf(FrameSize(500, 500), FrameSize(384, 384), FrameSize(256, 256)),
+            pictureSizes(500, 500, PORTRAIT_EDGE_PX)
+        )
     }
 
     @Test
@@ -93,11 +96,11 @@ class PictureSizingTest {
         val tried = mutableListOf<Pair<FrameSize, Int>>()
         val jpeg = fitPictureJpeg(1024, 1024, PORTRAIT_EDGE_PX) { size, quality ->
             tried += size to quality
-            ByteArray(if (size.width == 576 && quality == 85) 1 else MAX_PICTURE_JPEG_BYTES + 1)
+            ByteArray(if (size.width == 384 && quality == 85) 1 else MAX_PICTURE_JPEG_BYTES + 1)
         }
         assertEquals(1, jpeg?.size)
         assertEquals(6, tried.size)
-        assertEquals(FrameSize(576, 576) to 85, tried.last())
+        assertEquals(FrameSize(384, 384) to 85, tried.last())
     }
 
     @Test

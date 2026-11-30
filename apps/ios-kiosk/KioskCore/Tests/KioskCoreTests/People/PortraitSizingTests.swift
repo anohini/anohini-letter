@@ -13,7 +13,7 @@ struct PortraitSizingTests {
         #expect(maxPortraitBase64Chars == 900_000)
         #expect(base64Length(maxPortraitJpegBytes) <= maxPortraitBase64Chars)
         #expect(facePhotoEdgePx == 768)
-        #expect(portraitEdgePx == 768)
+        #expect(portraitEdgePx == 512)
     }
 
     @Test("base64 takes four characters per three bytes, padded")

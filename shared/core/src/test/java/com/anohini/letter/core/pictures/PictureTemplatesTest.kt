@@ -69,13 +69,17 @@ class PictureTemplatesTest {
                 "Never anime, manga or cartoon colouring: no flat fills, no hard shading, no digital " +
                 "gradients or gloss. The style is original to Anohini; do not imitate any living artist or any " +
                 "existing character.",
-            "Draw a head-and-shoulders portrait of only one person, facing the viewer, centred and small, " +
-                "with wide empty paper all around: the person fills about half the picture's width. The shoulders " +
-                "are small and simple and end softly at the chest, with no line across the bottom. Show who they " +
-                "are only through the hairstyle, hair colour, glasses if any and the colours and pattern of their " +
+            "Draw a head-and-shoulders portrait of only one person, facing the viewer, centred left to right " +
+                "and always framed the same way on the square picture: the top of the hair about 14% down from " +
+                "the top edge; the chin about 58% down; the face, cheek to cheek without the hair, about 38% of " +
+                "the picture's width, and the head with its hair about 50%; a short neck; the shoulders start " +
+                "about 64% down and span about 72% of the width; the upper chest ends about 88% down in a soft " +
+                "watercolour edge, with no line across the bottom and empty paper below it. Show who they are " +
+                "only through the hairstyle, hair colour, glasses if any and the colours and pattern of their " +
                 "clothes; the face itself is the simple face of the style, with no detail taken from the face in " +
                 "the photo. If the photo shows several people, draw only the one in the middle. Nothing else from " +
-                "the photo: no room, no other people, no text, no logos; the background is the plain cream paper, #F3EEE4, edge to edge.",
+                "the photo: no room, no other people, no text, no logos; the background is the plain cream paper, " +
+                "#F3EEE4, edge to edge.",
             "Expression: calm and content. Never show tiredness, sadness, pain, worry or any other mood, " +
                 "and no cues of age or health such as wrinkles drawn as detail, a stoop, a cane, a wheelchair or medicine."
         ).joinToString("\n")

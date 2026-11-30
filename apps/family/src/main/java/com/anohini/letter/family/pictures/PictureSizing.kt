@@ -19,7 +19,7 @@ const val MAX_PICTURE_BASE64_CHARS = 900_000
 const val MAX_PICTURE_JPEG_BYTES = MAX_PICTURE_BASE64_CHARS / 4 * 3
 
 /** A portrait is shown small and sent with every daily picture it is in: kept modest. */
-const val PORTRAIT_EDGE_PX = 768
+const val PORTRAIT_EDGE_PX = 512
 
 /** A day's picture is shown across the letter and full screen. */
 const val SCENE_EDGE_PX = 1024

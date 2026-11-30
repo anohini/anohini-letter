@@ -13,7 +13,7 @@ public let maxPictureBase64Chars = 900_000
 public let maxPictureJpegBytes = maxPictureBase64Chars / 4 * 3
 
 /// A portrait is shown small and sent with every daily picture it is in: kept modest.
-public let portraitEdgePx = 768
+public let portraitEdgePx = 512
 
 /// A day's picture is shown across the letter and full screen.
 public let sceneEdgePx = 1024
