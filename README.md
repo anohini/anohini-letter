@@ -51,7 +51,7 @@ It is not part of the product.
    ([`LateWakeUpRule.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/notice/LateWakeUpRule.kt)).
 4. **Family.** Each home gets a felt card. It shows today's letter with its route badge,
    **Ano's picture-diary illustration** of the letter (drawn in the cloud from words and the
-   person's consented character, never from the camera), the wake-up time, and "Call Mom".
+   portraits of the people it names, never from the camera), the wake-up time, and "Call Mom".
    Opening a card shows the day's notable moments, the photo on her frame now, and the
    weekly digest. A notice appears as a red strip with a call button.
 5. **Back home.** The family sends a photo with up to 80 characters of words. Ano carries it
@@ -63,11 +63,15 @@ being written, posts the morning letter into her mailbox, and Nihi the postal ca
 collect it. The kiosk never shows Ano's notes about the person. It shows only words meant
 for her: family words, a greeting, and "Ano told your family."
 
-**Registered faces (Android kiosk, optional).** With the person's OK, up to 4 household
-members can be registered on the kiosk ("People" in the menu). Each one is a name plus one
-camera shot, cropped to a 256 px face by ML Kit face detection on the device. The on-device
-model then names them in captions ("Mom seems to be ..."). The face crops never leave the
-kiosk. Face naming is off on iOS.
+**A home's people.** Each home keeps one list of up to 4 people, shared by the kiosk and the
+family phones. A person is added on the kiosk ("People" in the menu: a name and one live
+camera shot) or in the family app (the home's settings: a name and a photo taken or chosen).
+Consent is given at the photo, and both screens say so in small text. The photo is used
+twice. The Android kiosk crops it to a 256 px face with ML Kit face detection on the device,
+and the on-device model then names that person in captions ("Mom seems to be ..."). Face
+naming is off on iOS. Ano also draws the person's portrait from the photo in the cloud, and
+that portrait is how they appear in Ano's daily pictures. A person card shows the photo
+beside the portrait, with "Draw again" and "Forget" (kiosk) or "Remove" (family).
 
 ## Hybrid inference with Firebase AI Logic
 
@@ -85,9 +89,9 @@ the family sees that route.
 | 2 | Match registered faces (Android kiosk) | Kiosk only | The same on-device model gets a collage: the frame on top, a strip of labelled face tiles below. It is asked only which of these people are in the top photo. The caption is then written from the plain frame, with the matched names given as text | None. If matching fails, the caption has no names | Nothing. The cloud tier always gets the plain frame and the standard prompt, never faces or names | [`FaceCollage.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FaceCollage.kt), [`FaceMatch.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FaceMatch.kt) |
 | 3 | NEW/SAME change check (Android kiosk) | Kiosk | Same tiers as captions, text only: the last caption sent vs the new one | Cloud tier. If the check fails, the caption is sent anyway (fail-open) | Cloud tier only: the two caption texts, with every registered name replaced by "someone". Two captions that differ only in which registered person they name count as NEW without asking any model | [`FirebaseTextModel.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/FirebaseTextModel.kt), [`ChangeCheck.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/pipeline/ChangeCheck.kt) |
 | 4 | Daily letter (both kiosks) | Kiosk | Android: same tiers. iOS: Apple's on-device model where available. Text only, the day's notes in | Cloud `gemini-2.5-flash` | Only the finished letter, never the notes. Cloud fallback: the notes, with every registered name replaced by "someone" | [`FirebaseLetterAuthor.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/FirebaseLetterAuthor.kt), [`ModelAuthors.swift`](apps/ios-kiosk/KioskCore/Sources/KioskCore/Letter/ModelAuthors.swift) |
-| 5 | Scene for Ano's picture (both kiosks) | Kiosk | Same route as the letter. The finished letter goes in. Out comes strict JSON: `place`, `activity`, `objects` (0-3), `timeOfDay`. Plain code then checks it against the letter and the privacy rules | Cloud `gemini-2.5-flash`. An invalid answer means no scene, never a retry in the cloud | The scene (four short fields) goes with the letter | [`FirebaseSceneAuthor.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/FirebaseSceneAuthor.kt), [`SceneText.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/SceneText.kt) |
-| 6 | The person's character (family apps) | Cloud | `gemini-2.5-flash-image` through Firebase AI Logic (`ONLY_IN_CLOUD` on Android), image in, image out | None (on-device models produce text only) | Done once, after the family ticks a consent line: one photo the family picks, resized, without EXIF. The photo is not stored. Only the drawing the family confirms is stored | [`CharacterFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/CharacterFlow.kt), [`GeminiPicturePainter.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/GeminiPicturePainter.kt), [`GeminiPicturePainter.swift`](apps/ios-family/LetterFamily/Pictures/GeminiPicturePainter.swift) |
-| 7 | Ano's daily picture (family apps) | Cloud | `gemini-2.5-flash-image`: a fixed style template, the checked scene, and the character drawing | None. That day has no picture | The template, the scene fields and the character. No letter text, no notes, no camera image | [`DailyPictureFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/DailyPictureFlow.kt), [`PicturePrompt.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/PicturePrompt.kt) |
+| 5 | Scene for Ano's picture (both kiosks) | Kiosk | Same route as the letter. The finished letter goes in. Out comes strict JSON: `place`, `activity`, `objects` (0-3), `timeOfDay`, and from the Android on-device tiers only, `people` (0-3 registered names in the moment). Plain code then checks it against the letter, the registered names and the privacy rules | Cloud `gemini-2.5-flash`, which gets the letter with every registered name replaced by "someone"; its scene never has people. An invalid answer means no scene, never a retry in the cloud | The scene (four short fields, plus up to 3 registered names) goes with the letter | [`FirebaseSceneAuthor.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/FirebaseSceneAuthor.kt), [`SceneText.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/letter/SceneText.kt) |
+| 6 | A person's portrait (kiosk and family apps) | Cloud | `gemini-2.5-flash-image` through Firebase AI Logic (`ONLY_IN_CLOUD` on Android), image in, image out, square. Drawn when a person is added (on the kiosk or a family phone), at kiosk start for anyone without one, and on "Draw again" | None (on-device models produce text only). The card says "Couldn't draw the picture now." and "Draw again" stays | The photo the person agreed to (upright, no EXIF, long edge at most 768 px) and the fixed character template. Never the name. The photo is stored for the home in `people/{id}` and the drawing in `portraits/{id}` | [`PeopleSync.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/people/PeopleSync.kt), [`GeminiPortraitPainter.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/pictures/GeminiPortraitPainter.kt), [`PeopleFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/people/PeopleFlow.kt), [`GeminiPicturePainter.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/GeminiPicturePainter.kt), [`GeminiPicturePainter.swift`](apps/ios-family/LetterFamily/Pictures/GeminiPicturePainter.swift), [`GeminiPortraitPainter.swift`](apps/ios-kiosk/LetterHome/People/GeminiPortraitPainter.swift) |
+| 7 | Ano's daily picture (family apps) | Cloud | `gemini-2.5-flash-image`: the portraits of the people the scene names (0-3, in its order), then a fixed style template and the checked scene. A scene naming nobody is drawn with no people | None. That day has no picture | The template, the scene fields and those portraits. No names, no letter text, no notes, no camera image | [`DailyPictureFlow.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/DailyPictureFlow.kt), [`PicturePrompt.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/PicturePrompt.kt) |
 | 8 | Weekly digest (family apps) | Cloud | `gemini-2.5-flash` (`ONLY_IN_CLOUD` on Android), on request. A week of notes is long context | None | The week's captions that were already sent to the family (text) | [`GeminiDigestWriter.kt`](apps/family/src/main/java/com/anohini/letter/family/digest/GeminiDigestWriter.kt), [`GeminiDigestWriter.swift`](apps/ios-family/LetterFamily/Digest/GeminiDigestWriter.swift) |
 | 9 | Caption a camera frame (iOS kiosk) | Kiosk | On iOS 27+, when Apple Intelligence is available and the model accepts images: Apple's on-device model through the Foundation Models framework (`LanguageModelSession`, frame as an image attachment) | Gemini `gemini-2.5-flash` through Firebase AI Logic's `GeminiLanguageModel`, behind the same Foundation Models session API. On iOS 18-26: Firebase AI Logic `GenerativeModel`. A failing on-device model is skipped for 30 minutes | As on Android | [`CaptionRoute.swift`](apps/ios-kiosk/KioskCore/Sources/KioskCore/Caption/CaptionRoute.swift), [`FoundationModelsCalls.swift`](apps/ios-kiosk/LetterHome/Caption/FoundationModelsCalls.swift), [`GeminiDirectCalls.swift`](apps/ios-kiosk/LetterHome/Caption/GeminiDirectCalls.swift) |
 | 10 | Change check (iOS kiosk) | Kiosk | With Apple's on-device model: the text NEW/SAME check (on-device first, then Gemini). Without it: Apple Vision on the phone, before any caption. Vision compares this frame with the frame of the last sent caption: feature-print distance, people count and posture | Cloud tier for the text check only. Vision never needs one | With Vision, a frame goes to the cloud only when the scene has changed. Only the last feature print and counts are kept, in memory | [`VisionSceneGate.swift`](apps/ios-kiosk/LetterHome/Caption/VisionSceneGate.swift), [`FirebaseTextModel.swift`](apps/ios-kiosk/LetterHome/Caption/FirebaseTextModel.swift) |
@@ -144,6 +148,8 @@ four apps:
 - On the on-device route, a frame never leaves the terminal.
 - On the cloud route (terminals without on-device AI), the downscaled frame goes to Gemini
   for that single caption and is then dropped.
+- The one camera shot that is kept is the kiosk's "Add a person" shot, taken with the
+  person's OK. It becomes that person's face photo, as described in the privacy design below.
 
 ### Why this split
 
@@ -164,8 +170,8 @@ four apps:
 
 From the promises in [`docs/experience.md`](docs/experience.md), as built:
 
-- **No image is kept and the route is always shown.** Gold means on the device, silver means
-  the cloud.
+- **No camera image is kept and the route is always shown.** Gold means on the device,
+  silver means the cloud.
 - **Notes stay on the terminal.** All of the day's notes live only on the kiosk, excluded
   from backups. Only notable moments and the finished letter are uploaded, and the notes are
   deleted once the letter is written.
@@ -176,10 +182,19 @@ From the promises in [`docs/experience.md`](docs/experience.md), as built:
   drops any caption that still names one, and no other tier is asked about that frame.
 - **No worrying words.** Ano never makes medical, safety, mood or facial-expression
   judgments. She describes softly ("seems to").
-- **Faces stay home.** Registered faces stay on the kiosk, are used only by the on-device
-  model, and are never sent to the cloud or the family.
-- **Pictures come from words.** Ano's pictures are drawn from words. The likeness comes from
-  a character made once with consent, never from the camera.
+- **A face photo only with the person's OK.** The owner's line: face images are fine; what
+  must never happen is a photo taken without the person's OK going to the cloud. So the OK is
+  given at the photo itself. On the kiosk, taking the "Add a person" shot means the person
+  agrees, and the screen says so. On a family phone, the screen asks to use a photo only with
+  the person's OK. That photo is kept for the home (Firestore `people/{id}`, shared by the
+  kiosk and the family phones) and goes to the cloud only to draw the person's portrait.
+  Matching faces against camera frames happens only on the kiosk's on-device model; the
+  caption's cloud tier never gets the registered faces.
+- **Names never reach a cloud model.** Cloud text tiers get "someone" in place of every
+  registered name. The image model gets portraits, never names.
+- **Pictures come from words.** Ano's pictures are drawn from words and the portraits of the
+  people the scene names, never from the camera. A scene that names nobody is drawn with no
+  people.
 - **Households are closed.** Anonymous Auth plus a 6-digit pairing code (valid 10 minutes).
   Firestore rules let only household members read, and only the household's kiosk write
   captions and letters ([`firebase/firestore.rules`](firebase/firestore.rules), tested in
@@ -292,8 +307,7 @@ console under App Check > Apps > Manage debug tokens, for that app:
 1. Start the kiosk and allow the camera. It signs in anonymously, creates a household, and
    shows a 6-digit code under the clock ("Pair a family phone").
 2. In the family app, enter the code, choose who lives there (Mom, Dad, ...), optionally
-   add a phone number for Call, and tap "Pair with Mom's home". The app then offers to make
-   the picture character, which you can also do later.
+   add a phone number for Call, and tap "Pair with Mom's home". The home's card appears.
 3. To pair more phones, use the kiosk menu (top right) > "Show pairing code". One family
    phone can pair with several homes ("+").
 
@@ -352,10 +366,12 @@ A short path through the whole loop:
 
 1. Pair the phones.
 2. Tap "Caption now" a few times as people move.
-3. In the family app, make the character (open the home, then "...", then the character).
+3. Add a person: on the kiosk, menu > "People" > "Add a person" (name, then the shot), or
+   in the family app, open the home, then "...", then "Add a person". Ano draws the
+   portrait in the cloud, and the person card shows it beside the photo.
 4. On the kiosk, tap "Write the letter now", then "Send the letter now". The letter
-   arrives with its route badge. When the letter has a scene and a character exists, the
-   family phone draws Ano's picture in the cloud.
+   arrives with its route badge. When the letter has a scene, the family phone draws Ano's
+   picture in the cloud, with the people the scene names drawn from their portraits.
 5. Send a photo with a few words from the family app. Ano hangs it on her wall.
 
 ## Built during the hackathon

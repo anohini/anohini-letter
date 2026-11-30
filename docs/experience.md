@@ -39,7 +39,7 @@ the family can change later.
 
 ### On-device first
 
-Ano's thinking happens on the home terminal. Images never leave it, and in
+Ano's thinking happens on the home terminal. Camera frames of the room never leave it, and in
 the daily letter not even the day's notes leave it: only the finished letter
 does. The cloud is a fallback for terminals without on-device AI, disclosed
 per message with the route badge.
@@ -90,7 +90,7 @@ daughter-in-law the default carer.
    judgments; Ano describes what happened, softly ("seems to").
 4. No obligations: no per-person read receipts, no reminders to send.
 5. End in conversation: every letter leaves something to talk about.
-6. No image is kept, and the route is always shown (gold = on-device,
+6. No camera frame of the room is kept, and the route is always shown (gold = on-device,
    silver = cloud).
 7. Do not load everything onto one person.
 
@@ -194,18 +194,23 @@ the letter; the picture only warms it.
 - **Drawn from words, never from the camera.** The on-device model reads the
   finished letter and writes the scene as structured output (place, what
   Teruko is doing, up to three objects, time of day; for example sofa /
-  resting with tea / cup, cushion / afternoon). The app checks it (no bath,
-  dressing or bedroom; otherwise no picture) and builds the image prompt
-  from a fixed template: the house style, the calm-expression rule, and the
-  scene. Only that prompt goes to the cloud image model, together with
-  Teruko's illustrated character. No camera image is used or sent.
+  resting with tea / cup, cushion / afternoon), and, on the device only,
+  which of the home's people the moment is about. The app checks it (no
+  bath, dressing or bedroom; otherwise no picture) and builds the image
+  prompt from a fixed template: the house style, the calm-expression rule,
+  and the scene. Only that prompt goes to the cloud image model, together
+  with the portraits of the people in the moment. No camera image is used
+  or sent, and no name.
   Why the template: the style and the promises stay the same every day, and
   the small on-device model only has to describe the scene.
 - **Cloud, shown as cloud.** On-device models produce text only, so the
   picture is generated in the cloud and carries the silver route badge.
-- **Likeness without photos.** Once, with Teruko's consent, the family
-  creates her illustrated character from one photo; the family confirms it.
-  Daily pictures use the character, never the photo again.
+- **Likeness from a photo given with an OK** (owner, 2026-11-30; replaces
+  "likeness without photos", a character made once from one photo that was
+  never kept). Each person of the home gives one photo of themselves, and
+  Ano draws their portrait from it. Face photos are fine; what must never
+  happen is a photo taken without the person's OK going to the cloud. So
+  the OK is given at the photo, and the screen says so in small words.
 - **Same promises.** Calm, content expressions only; no mood, health or
   tiredness drawn; only scenes the letter mentions; never bath, dressing or
   bedroom.
@@ -213,25 +218,48 @@ the letter; the picture only warms it.
   marker colouring, round face with dot eyes and pink cheeks, plenty of
   white paper. Original to Anohini; no living artist's style is copied.
 
-As built in the family app (2026-11-29, owner: build it now, with the
-character):
+As built (owner, 2026-11-30: one list of people per home, each with a
+portrait; replaces the single picture character of 2026-11-29, which the
+family made once in the "All notes" fold and stored as `character/main`):
 
-- **Character, once.** "Picture" in the "All notes" fold: a consent line the
-  family ticks ("The person at home agreed to have a picture character made
-  from one photo."; the app knows no name), one photo from the system picker
-  (resized, no EXIF), sent once to the cloud image model with the character
-  template, then Use / Try again / Cancel. Only the used character is stored
-  (`character/main`, with `consent: true`); the photo is never stored. Change
-  and Remove stay in the fold; pictures already drawn stay.
-- **Daily picture.** When the newest letter has a scene, its day has no
-  picture and a character exists, a family phone sends the template, the
-  checked scene fields and the character (nothing else) to Gemini through
-  Firebase AI Logic and stores the result in `illustrations/{day}` (first
-  phone wins; a later one shows that picture). The family app checks the
-  scene again (private, health and mood words; when in doubt, no picture).
-- **No character, no picture.** No stand-in figure is drawn: the first
-  picture of a day can never be replaced, so a day drawn without her would
-  stay that way.
+- **One list for the home.** Teruko's home has one list of up to four
+  people, shared by the home terminal and every family phone: a name, the
+  photo the person agreed to, and Ano's portrait of them. On the terminal
+  it is "People" in the menu; on a family phone it is "People at Mom's
+  home" in the home's settings ("Ano names them in the notes and draws them
+  in the letters."), with who added each person.
+- **Added at home.** On the terminal, "Add a person": a name and one shot
+  with the live camera. Taking the photo is the person's OK, and the small
+  line under the buttons says so: "Taking the photo means this person
+  agrees: it is shared with the family's phones, and sent to the cloud so
+  Ano can draw them." Teruko can be added right there in her room, with no
+  phone involved.
+- **Added from a phone.** Miho types a name, takes a photo or chooses one,
+  and taps "Send and draw Teruko". The small line under the photo buttons:
+  "Use a photo only with this person's OK. Sending it shares it with Mom's
+  terminal, and the cloud draws them from it."
+- **One photo, two uses.** Wherever a person is added, the Android terminal
+  learns the face on the device and names the person in Ano's notes
+  ("Teruko seems to be ..."; the iOS terminal has no face naming), and Ano
+  draws the portrait from the photo in the cloud. A terminal that starts
+  (or pairs) shares its people and draws any portrait still missing.
+- **The person card.** After adding someone, and whenever a person is
+  tapped: the name, then the photo and "Ano's picture" side by side, with
+  no route patch. "Draw again" under the portrait sends the stored photo to
+  the cloud once more; "Forget Teruko" (terminal) or "Remove Teruko"
+  (family) under the photo asks first, then takes her photo and picture off
+  the home, on the terminal and on every phone. "Done" closes it.
+- **Daily picture.** When the newest letter has a scene and its day has no
+  picture, a family phone sends the template, the checked scene fields and
+  the portraits of the people the scene names (up to three; nothing else)
+  to Gemini through Firebase AI Logic and stores the result in
+  `illustrations/{day}` (first phone wins; a later one shows that picture).
+  The family app checks the scene again (private, health and mood words;
+  when in doubt, no picture). The image model gets the portraits, never
+  the names.
+- **Nobody named, nobody drawn.** A scene that names nobody, or nobody with
+  a portrait, is drawn with no people at all: the place and the objects
+  only. No stand-in figure is ever drawn in someone's place.
 - **Shown** above the letter's text on paper in a felt frame, with the silver
   "ON CLOUD" patch; a tap opens it large.
 

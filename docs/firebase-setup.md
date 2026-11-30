@@ -67,9 +67,10 @@ Data model (enforced by `firebase/firestore.rules`):
 | `households/{householdId}` | `kioskUid`, `createdAt` |
 | `households/{householdId}/members/{uid}` | `role` (`kiosk` / `family`), `joinedAt`, `code` (family only) |
 | `households/{householdId}/captions/{captionId}` | `text` (1-280 chars), `source` (`ON_DEVICE` / `IN_CLOUD`), `capturedAt`, `createdAt` (server time). Text only. |
-| `households/{householdId}/letters/{day}` | Ano's daily letter, one per day; `day` is `yyyy-MM-dd` (local) and the document id. `text` (1-1000 chars), `day`, `writtenAt`, `sentAt` (server time), `upAt` (the morning time, or null when it went out at 09:00 without a morning), `source` (`ON_DEVICE` / `IN_CLOUD`), `scene` (optional: null, or a map of exactly `place` (1-40 chars), `activity` (1-40 chars), `objects` (list of 0-3 strings, 1-40 chars each) and `timeOfDay` (`morning` / `afternoon` / `evening` / `night`): the moment Ano's illustration draws, written on the kiosk from the finished letter). The kiosk always writes every field (`scene` null when there is no picture). Only the household's kiosk creates or updates (a resend overwrites); members read; no delete. Text only: the day's notes stay on the kiosk. |
-| `households/{householdId}/character/main` | The person's illustrated character, made once by the family with the person's consent. `image` (base64 JPEG string, 1-900000 chars), `createdAt` (server time), `createdBy` (the writer's uid), `consent` (must be `true`). Exactly these fields. Family members create, re-make (update) and delete; members (the kiosk too) get; no list; only the `main` document. |
-| `households/{householdId}/illustrations/{day}` | Ano's illustration of one letter day, shared by every family phone; `day` is `yyyy-MM-dd` and the document id. `image` (base64 JPEG string, 1-900000 chars), `day`, `createdAt` (server time), `createdBy` (the writer's uid), `source` (`IN_CLOUD` only), `model` (1-60 chars). Exactly these fields. Family members create; the first writer wins (no update); members get and list; no delete. |
+| `households/{householdId}/letters/{day}` | Ano's daily letter, one per day; `day` is `yyyy-MM-dd` (local) and the document id. `text` (1-1000 chars), `day`, `writtenAt`, `sentAt` (server time), `upAt` (the morning time, or null when it went out at 09:00 without a morning), `source` (`ON_DEVICE` / `IN_CLOUD`), `scene` (optional: null, or a map of exactly `place` (1-40 chars), `activity` (1-40 chars), `objects` (list of 0-3 strings, 1-40 chars each) and `timeOfDay` (`morning` / `afternoon` / `evening` / `night`), and optionally `people` (list of 0-3 registered names, 1-20 chars each; written only by the Android kiosk from an on-device answer, absent means nobody): the moment Ano's illustration draws, written on the kiosk from the finished letter). The kiosk always writes every field (`scene` null when there is no picture). Only the household's kiosk creates or updates (a resend overwrites); members read; no delete. Text only: the day's notes stay on the kiosk. |
+| `households/{householdId}/people/{personId}` | One of the home's people, one list shared by the kiosk and the family phones (the apps keep at most 4; the rules do not count); `personId` is a Firestore auto ID. `name` (1-20 chars, as typed), `face` (the photo the person agreed to: base64 JPEG string, 1-300000 chars, upright, no EXIF, long edge at most 768 px), `addedAt` (server time), `addedBy` (the writer's uid), `consent` (must be `true`). Exactly these fields. Family members or the household's kiosk create, update (same shape, a new face; the name may not change) and delete; members get and list. The kiosk uses the face for on-device face naming, and both sides send it to the cloud image model to draw the portrait. The name never goes to a cloud AI model. |
+| `households/{householdId}/portraits/{personId}` | Ano's illustrated character of that person, drawn in the cloud from the person's face; the same ID as the person. `image` (base64 JPEG string, 1:1, 1-900000 chars), `createdAt` (server time), `createdBy` (the writer's uid), `model` (1-100 chars, the image model). Exactly these fields. Family members or the household's kiosk create, redraw (update) and delete; members get and list. |
+| `households/{householdId}/illustrations/{day}` | Ano's illustration of one letter day, drawn from the scene and the portraits of the people it names, shared by every family phone; `day` is `yyyy-MM-dd` and the document id. `image` (base64 JPEG string, 1-900000 chars), `day`, `createdAt` (server time), `createdBy` (the writer's uid), `source` (`IN_CLOUD` only), `model` (1-60 chars). Exactly these fields. Family members create; the first writer wins (no update); members get and list; no delete. |
 | `pairingCodes/{code}` | `householdId`, `createdBy`, `expiresAt` (10 minutes) |
 
 ## 6. Deploy security rules
@@ -77,6 +78,15 @@ Data model (enforced by `firebase/firestore.rules`):
 Production mode denies everything until the rules are deployed; until then the
 kiosk still captions on screen, but its debug line shows sync errors.
 The Firebase CLI is a devDependency in `firebase/`, so no global install is needed.
+Only the owner deploys the rules.
+
+The rules for a home's people and their portraits (`people/{personId}`,
+`portraits/{personId}`, the scene's optional `people`; commit 3e3828e,
+2026-11-30) replace `character/main`, which is now denied. They were not
+deployed when written. Until the owner deploys them, the older deployed rules
+refuse adding a person, saving a portrait, and any letter whose scene carries
+`people` (the old scene check allows exactly four keys). They need to be
+deployed before People is tried on a real household.
 
 ```
 cd firebase

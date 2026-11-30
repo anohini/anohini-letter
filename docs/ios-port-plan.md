@@ -4,8 +4,8 @@ Owner decisions (2026-11-28/29): an iOS kiosk with full feature parity with the
 Android kiosk (`apps/kiosk`), done before the remaining hackathon work; native
 SwiftUI in `apps/ios-kiosk/` (`LetterHome.xcodeproj`, local package `KioskCore`);
 same Firebase project, Firestore schema and rules, so the Android family app pairs
-with the iOS kiosk. Faces are off on iOS (no on-device face matching that keeps
-faces off the cloud).
+with the iOS kiosk. Face naming is off on iOS (no on-device face matching); People and
+portraits are on, as on Android (owner, 2026-11-30).
 
 ## Toolchain
 - Xcode 27.2, Swift 6.4.2, iOS 27.2 simulators (also 17.2, 18.x, 26.x).

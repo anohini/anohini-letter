@@ -96,11 +96,18 @@ Rules:
 
 - Raw images and audio never become a feed and are never stored.
 - Standard mode may process in the cloud on devices without on-device AI;
-  the route is disclosed per caption. Privacy-first mode never lets an
-  image leave the device (supported devices only).
-- Registered household faces (optional, at most 4) stay on the home
-  terminal: they are used only by the on-device model to name people in
-  captions, and never reach the cloud or the family side.
+  the route is disclosed per caption. Privacy-first mode never lets a
+  room camera frame leave the device (supported devices only).
+- A home's people (optional, at most 4; owner, 2026-11-30) are one list
+  shared by the home terminal and the family phones. Each person gives one
+  face photo with their OK, on the terminal (taking the shot is the OK) or
+  on a family phone (a photo used only with the person's OK); the screens
+  say so. The photo is stored for the home and goes to the cloud only to
+  draw the person's portrait, which Ano's daily pictures use. Matching
+  faces against camera frames, to name people in captions, runs only on the
+  terminal's on-device model; the captioning cloud route never gets the
+  registered faces. No name is ever sent to a cloud AI model. Rule: a photo
+  taken without the person's OK never goes to the cloud.
 - Retention period on the family side is configurable.
 
 ## 8. MVP scope (by Dec 1)

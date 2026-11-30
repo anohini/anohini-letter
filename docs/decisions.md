@@ -174,8 +174,16 @@ settled; raise a question with the owner before changing any of them.
     and keeps only a 256 px crop; the source frame is discarded. At most 4
     faces. Names are 1-20 letters (spaces, hyphens, apostrophes allowed); a
     duplicate name replaces the old face.
+    *Amended (2026-11-30) by "A home's people: one list, each with Ano's
+    portrait": a person can also be added on a family phone (a photo taken or
+    chosen); the kiosk downloads it and crops it the same way.*
   - Reference faces are stored only on the kiosk (`noBackupFilesDir/faces`),
     never uploaded, never synced, and excluded from backup and device transfer.
+    *Superseded (2026-11-30) by "A home's people: one list, each with Ano's
+    portrait": the 256 px crops still live only in the kiosk's local face
+    index, but the photo the person agreed to is stored in Firestore
+    (`people/{id}`), shared with the family phones, and sent to the cloud
+    image model to draw the person's portrait.*
   - On-device captioning is two calls on the same on-device model. First a
     separate match step: the camera frame and the labelled reference faces are
     drawn into one image (frame on top, a strip of named face tiles below), and
@@ -188,14 +196,26 @@ settled; raise a question with the owner before changing any of them.
     caption is written without names.
   - The cloud route never gets faces or names: it receives the plain frame and
     the standard prompt, exactly as without registered faces.
+    *Still true for captions. Since 2026-11-30 ("A home's people: one list,
+    each with Ano's portrait") a person's agreed photo goes to the cloud for
+    one other purpose, drawing their portrait; no cloud AI model ever gets a
+    name.*
   - Unregistered or uncertain people stay "someone". Names use soft wording
     ("Mom seems to be ..."). Ages are still never guessed.
   - Registered faces can be deleted from the kiosk menu ("People": a
     person's "x", after "Forget <name>?").
+    *Superseded (2026-11-30): the "x" is gone; "Forget <name>" is on the
+    person's card (still after "Forget <name>?"), and it removes the person
+    here and on the family's phones.*
   - The build flag `FACE_NAMES_ENABLED` turns the feature off; off, or with no
     registered faces, captioning is exactly as before.
   Owner's view: portrait rights are not an issue because no image is
   published or sent.
+  *Superseded (2026-11-30), with "as long as no image leaves the device"
+  above, by the owner's line in "A home's people: one list, each with Ano's
+  portrait": face images are fine; what must never happen is a photo taken
+  without the person's OK going to the cloud. Camera frames are unchanged:
+  they still never leave the device on the on-device route.*
 
 - **Captions never describe clothing, appearance or private scenes** (owner,
   2026-11-29). Real captions from the iPhone kiosk reached the family: "Someone
@@ -340,21 +360,116 @@ settled; raise a question with the owner before changing any of them.
   - Sent with the letter: `households/{id}/letters/{day}` gains `scene`
     (null, or the map of exactly the four fields). The kiosk keeps the
     waiting letter's scene on the device with it until the morning send.
+    *Amended (2026-11-30): the scene may also carry an optional `people`
+    (0-3 registered names), see "A home's people: one list, each with
+    Ano's portrait".*
   - The person's character: `households/{id}/character/main` (`image` as
     a base64 JPEG string, `createdAt`, `createdBy`, `consent` must be
     true), made once by a family member with the person's consent from
     one photo; re-making replaces it. The photo itself is not stored.
     Family members create, update and delete; members (the kiosk too) read.
+    *Superseded (2026-11-30) by "A home's people: one list, each with
+    Ano's portrait": `character/main` is gone (rules removed, no client
+    uses it); every registered person has a portrait in
+    `portraits/{personId}`, drawn from the photo they agreed to, which is
+    kept in `people/{personId}`.*
   - The picture: `households/{id}/illustrations/{day}` (`image` base64
     JPEG, `day`, `createdAt`, `createdBy`, `source` must be `IN_CLOUD`,
     `model`), one per letter day, made in the cloud by a family phone from
     the scene and the character, shared by every family phone. The first
     writer wins (no update); nobody deletes.
+    *Amended (2026-11-30): drawn from the scene and the portraits of the
+    people it names; a scene naming nobody is drawn with no people, so
+    "no character, no picture" no longer applies.*
   Why: words stay the letter and the picture only warms it; the small
   on-device model only describes the scene, while the house style and the
   promises live in a fixed template; no camera image is ever used, and the
   likeness comes from a character made once with consent, never from the
   photo again.
+  *Partly superseded (2026-11-30): the likeness now comes from each
+  person's portrait, and the photo they agreed to is kept and may be sent
+  again ("Draw again"). Still true: no camera image is ever used, and the
+  image model never gets a name.*
+
+- **A home's people: one list, each with Ano's portrait** (owner,
+  2026-11-30; supersedes the picture character of the entry above and the
+  kiosk-only reference faces of "Registered faces may be named in
+  captions"; the UI follows the owner's mockup boards, with the person card
+  added later the same day; details marked "Claude" where not owner-set).
+  The owner's line: face images are fine; what must never happen is a
+  photo taken without the person's OK going to the cloud. Earlier the same
+  day the character was to be drawn on the terminal from the "Add a person"
+  shot, sent to the cloud once and never stored (commit 626ad0e, groundwork
+  only); this replaces that too.
+  - One list per home, shared by the terminal and the family phones, at
+    most 4 people (the kiosk's face collage limit, `MAX_FACES`). A person
+    is added on the terminal ("People" > "Add a person": a name and one
+    live camera shot) or on a family phone (a name and a photo taken or
+    chosen). Either way the face is used for both: the Android terminal's
+    on-device face naming in the notes and the person's portrait. The iOS
+    terminal gets the same People screens but has no face naming.
+  - Consent is given at the photo, and each "Add a person" screen says so
+    in small text. Terminal: "Taking the photo means this person agrees: it
+    is shared with the family's phones, and sent to the cloud so Ano can
+    draw them." Family: "Use a photo only with this person's OK. Sending it
+    shares it with <Home>'s terminal, and the cloud draws them from it."
+    There is no drawing switch: every person gets a portrait.
+  - Firestore (rules in commit 3e3828e; the owner deploys them):
+    `households/{id}/people/{personId}` (a Firestore auto ID) with `name`
+    (1-20 characters, as typed), `face` (the photo the person agreed to:
+    base64 JPEG, upright, no EXIF, long edge at most 768 px, head and
+    shoulders where possible; at most 300000 characters), `addedAt` (server
+    time), `addedBy` (the writer's uid) and `consent` (must be true); an
+    update keeps the name and replaces the face. `portraits/{personId}`
+    (the same ID) with `image` (base64 JPEG, 1:1, at most 900000
+    characters), `createdAt`, `createdBy` and `model`. Members get and
+    list; the family or the household's kiosk write and delete.
+    `character/main` is gone: its rules are removed (denied by default)
+    and no client uses it. Names are stored in Firestore, as the letters
+    already contain them; they are never sent to a cloud AI model.
+  - The portrait is drawn in the cloud with `gemini-2.5-flash-image`
+    through Firebase AI Logic, from the stored face photo and the fixed
+    `characterPrompt()` (`shared/core`, unchanged words), square. "Draw
+    again", on the terminal or a family phone, sends the stored photo once
+    more, with no extra confirmation. At start and when it pairs, the
+    terminal uploads its local people not yet in Firestore, then draws
+    every missing portrait; nothing is uploaded before pairing.
+  - The Android terminal follows the list: for a person added on a phone
+    it downloads the face, ML Kit must find exactly one face (as in
+    registration), and the crop joins the local face index
+    (`noBackupFilesDir/faces`, with a name-to-personId map beside it); a
+    newer face is registered again; a removed person is forgotten. A photo
+    with no detectable face keeps the person for portraits only (logged,
+    not recognised). "Forget <name>" on the terminal, or "Remove <name>" on
+    a phone, deletes the person and the portrait for the whole home.
+  - The day's picture: the letter's scene gains an optional `people` (0-3
+    registered names in the moment). Only an on-device answer may name
+    them; the kiosk keeps only exact (case-insensitive) matches to
+    registered names, at most 3, in the answer's order, and only names the
+    letter mentions (Claude). The cloud tier never gets names, and the iOS
+    kiosk omits the key (absent is nobody). A family phone sends the named
+    people's portraits as images (in that order, skipping anyone without a
+    portrait), then the scene prompt (Android `pictures/PicturePrompt.kt`
+    and iOS `PicturePrompt.swift`, word for word). A scene naming nobody,
+    or nobody with a portrait, is drawn with no people (place and objects
+    only). The image model gets portrait images, never names.
+  - UI: one person card on every app, after "Add a person" and when a
+    person is tapped: the name; two tiles side by side, "Photo" (the stored
+    photo) and "Ano's picture" (the portrait; a spinner and "Ano is drawing
+    <name>..." while it is drawn), with no route patch on this card;
+    "Forget <name>" (terminal) or a red "Remove <name>" (family) under the
+    photo, both asking first; "Draw again" under the portrait; "Done". The
+    terminal's People panel shows each person's portrait (the face crop
+    until one exists) and the line "Only with the person's OK. Shared with
+    the family's phones. Tap a person to see them."; a home's settings in
+    the family app list "People at <Home>'s home" with a gold "Add a
+    person" (gone at 4). No first-run character step and no character row
+    anywhere.
+  Why: the owner's line puts privacy at consent for the photo, not at where
+  the image is kept. One shared list means a person is registered once, and
+  the family sees the same people the terminal names; a portrait per person
+  lets the day's picture show who was there while the cloud still gets no
+  camera image and no name (Claude, from the owner's line).
 
 ## Family side
 
@@ -452,6 +567,11 @@ settled; raise a question with the owner before changing any of them.
   existing name-plus-one-shot flow). "Remember a face" and "Forget faces" are
   gone; only the debug "Import sample faces" stays on the debug page. With
   `FACE_NAMES_ENABLED` off there is no "People" entry.
+  *Amended (2026-11-30) by "A home's people: one list, each with Ano's
+  portrait": each patch shows the person's portrait (the face crop until one
+  exists) and opens the person's card, where "Forget <name>" now lives (the
+  "x" is gone); the line is now "Only with the person's OK. Shared with the
+  family's phones. Tap a person to see them."*
 - **The wall photo survives a restart** (owner, 2026-11-28). The kiosk
   remembers on the device which photo hangs (its id only). After a restart,
   if the family still has that photo, it is on the wall from the start (it

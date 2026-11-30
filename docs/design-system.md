@@ -188,14 +188,21 @@ One scroll, no headings (`docs/experience.md` section 8):
   A tap opens it large over TODAY (`PictureViewer`: the same paper ground, pinch
   zoom and Back as the frame's photo, the patch in the corner). TalkBack:
   "Ano's picture of the day", patch "Drawn in the cloud".
-- **Picture character** (`CharacterCard`, in the fold after the digest): an
-  ivory felt card, Warm Gold stitch until a cloud-drawn character is on it, then
-  the cloud's thread. "Picture" pill (face icon) with the silver patch; the
-  consent checkbox (Deep Indigo when ticked) and line, "The photo is used once
-  and not kept." in quiet ink, "Pick a photo" (main pill, enabled once ticked)
-  and "Cancel"; "Drawing..." with the progress ring; the proposal (176 dp on
-  paper in a light felt frame) with "Use" (main), "Try again", "Cancel". Once
-  kept: the character small (72 dp) with "Change" and "Remove".
+- **A home's people** (owner, 2026-11-30; replaces the picture character card
+  `CharacterCard` that sat in the fold after the digest). Not on TODAY: in a
+  home's settings sheet, `PeopleSection` ("People at Mom's home", one quiet
+  line, one row per person with the round portrait `PersonCircle` (56 dp, in a
+  Deep Indigo felt ring; the face photo until a portrait exists, a small cloud
+  ring while this phone draws it), the name and who added them, a chevron; the
+  gold "Add a person" pill, gone at 4, and "Up to 4 people." under it). Both
+  open the tall felt `PeopleSheet`: `AddPersonContent` (name field, the photo
+  in a 220 x 260 gold-stitched frame, "Take a photo" and "Choose a photo" as
+  paper pills, the small consent line, gold "Send and draw <Name>") and
+  `PersonCardContent`, the person card: "Photo" and "Ano's picture" as two
+  square raised-paper tiles of at most 160 dp with the gold dashed stitch
+  (`GoldStitchedTile`) and no route patch, a red "Remove <Name>" under the
+  photo and "Draw again" under the picture (paper pills), the card's line and
+  note, and the gold "Done".
 - **Moment chips** (`MomentChip`): ivory felt, 18 dp corners, 2 dp lift,
   stitched in the note's route thread: time, note, and the **route dot**
   (`RouteDot`: a 12 dp disc in `routeThreadColor`, ringed in Deep Indigo at
