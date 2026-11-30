@@ -18,13 +18,13 @@ struct PortraitStyleTests {
         #expect(properties[kCGImagePropertyPixelHeight] as? Int == 512)
     }
 
-    @Test("a portrait request is [style reference, face], then the character prompt, 1:1")
+    @Test("a portrait request is [face, style reference], then the character prompt, 1:1")
     func order() {
         let reference = fakeJpeg(0x5A)
         let face = fakeJpeg(7)
         let request = portraitPaintRequest(styleReference: reference, face: face)
         #expect(request.kind == .portrait)
-        #expect(request.references == [reference, face])
+        #expect(request.references == [face, reference])
         #expect(request.prompt == characterPrompt())
     }
 }

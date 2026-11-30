@@ -15,8 +15,8 @@ public let bundledPortraitStyleReference: Data? = Bundle.module
     .url(forResource: "portrait_style_reference", withExtension: "jpg")
     .flatMap { try? Data(contentsOf: $0) }
 
-/// The images sent with `characterPrompt()`, in order: the style reference first, then the
-/// person's face photo.
+/// The images sent with `characterPrompt()`, in order: the person's face photo first, then
+/// the style reference.
 public func portraitImages(styleReference: Data, face: Data) -> [Data] {
-    [styleReference, face]
+    [face, styleReference]
 }

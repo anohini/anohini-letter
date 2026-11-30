@@ -10,7 +10,7 @@ private let jpegMime = "image/jpeg"
 
 /// Draws the portraits and the daily pictures with Gemini through Firebase AI Logic, in the
 /// cloud (on-device models produce text only): the reference JPEGs in their order (for a
-/// portrait the style reference, then the person's face; for a day the portraits of the
+/// portrait the person's face, then the style reference; for a day the portraits of the
 /// people in its scene, or none) and the template prompt in, the first drawn image out, fitted as a JPEG for Firestore (`fitDrawing`). A refusal
 /// (blocked prompt or stopped answer) is "no image", not an error. Android: `GeminiPicturePainter.kt`.
 struct GeminiPicturePainter: PicturePainter {

@@ -99,8 +99,8 @@ class PeopleActionsTest {
         assertEquals(PictureKind.PORTRAIT, sent.kind)
         assertEquals(characterPrompt(), sent.prompt)
         assertEquals(2, sent.references.size)
-        assertArrayEquals(FakeStyleReference.STYLE, sent.references[0])
-        assertArrayEquals(fakes.faceEncoder.result.jpeg, sent.references[1])
+        assertArrayEquals(fakes.faceEncoder.result.jpeg, sent.references[0])
+        assertArrayEquals(FakeStyleReference.STYLE, sent.references[1])
         val card = vm.home().card("p-new", ready.uid)!!
         assertEquals("Added by you", card.addedLine)
         assertEquals(Portrait("p-new", painter.reply!!, "test-image-model"), card.portrait)
@@ -187,8 +187,8 @@ class PeopleActionsTest {
         runCurrent()
         val references = painter.requests.single().references
         assertEquals(2, references.size)
-        assertArrayEquals(FakeStyleReference.STYLE, references[0])
-        assertArrayEquals(teruko.face, references[1])
+        assertArrayEquals(teruko.face, references[0])
+        assertArrayEquals(FakeStyleReference.STYLE, references[1])
         assertEquals("p1", people.savedPortraits.single().second.personId)
     }
 

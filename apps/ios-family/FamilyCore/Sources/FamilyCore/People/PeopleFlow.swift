@@ -70,7 +70,7 @@ public struct PeopleFlow: Sendable {
         }
     }
 
-    /// Sends the style reference, then the person's stored face, with the portrait template
+    /// Sends the person's stored face, then the style reference, with the portrait template
     /// (1:1) and stores the drawing as `portraits/{id}` (replacing an older one).
     public func drawPortrait(householdId: String, person: Person) async -> PortraitDrawOutcome {
         guard let styleReference else { return .failed(.other) }

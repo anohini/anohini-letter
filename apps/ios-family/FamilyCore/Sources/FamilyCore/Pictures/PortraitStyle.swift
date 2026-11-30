@@ -15,8 +15,8 @@ public let bundledPortraitStyleReference: Data? = Bundle.module
     .url(forResource: "portrait_style_reference", withExtension: "jpg")
     .flatMap { try? Data(contentsOf: $0) }
 
-/// What goes to the image model for a portrait: the style reference first, then the
-/// person's face photo, then `characterPrompt()` (1:1). Never a name.
+/// What goes to the image model for a portrait: the person's face photo first,
+/// then the style reference, then `characterPrompt()` (1:1). Never a name.
 public func portraitPaintRequest(styleReference: Data, face: Data) -> PaintRequest {
-    PaintRequest(kind: .portrait, prompt: characterPrompt(), references: [styleReference, face])
+    PaintRequest(kind: .portrait, prompt: characterPrompt(), references: [face, styleReference])
 }

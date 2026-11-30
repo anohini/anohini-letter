@@ -9,8 +9,8 @@ let portraitModelName = "gemini-2.5-flash-image"
 private let jpegMime = "image/jpeg"
 
 /// Draws a person's portrait with Gemini through Firebase AI Logic, in the cloud (on-device
-/// models produce text only): the images in their order (the style reference, then the face
-/// photo) and `characterPrompt()` in (the images first, as Gemini recommends; never a name),
+/// models produce text only): the images in their order (the face photo, then the style
+/// reference) and `characterPrompt()` in (the images first, as Gemini recommends; never a name),
 /// 1:1, the first drawn image out, fitted as the stored JPEG (`fitDrawing`). A refusal
 /// (blocked prompt or stopped answer) or a reply without an image is "no image", not an
 /// error. Never retries. iOS family: `GeminiPicturePainter.swift`.

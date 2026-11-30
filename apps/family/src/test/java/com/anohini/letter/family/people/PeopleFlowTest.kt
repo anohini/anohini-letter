@@ -71,17 +71,17 @@ class PeopleFlowTest {
         assertEquals(PictureKind.PORTRAIT, sent.kind)
         assertEquals(characterPrompt(), sent.prompt)
         assertEquals(2, sent.references.size)
-        assertArrayEquals(FakeStyleReference.STYLE, sent.references[0])
-        assertArrayEquals(face, sent.references[1])
+        assertArrayEquals(face, sent.references[0])
+        assertArrayEquals(FakeStyleReference.STYLE, sent.references[1])
         val expected = Portrait("p1", painter.reply!!, "test-image-model")
         assertEquals(PortraitOutcome.Drawn(expected), outcome)
         assertEquals(listOf("h1" to expected), repository.savedPortraits)
     }
 
     @Test
-    fun `the style reference goes first, then the face`() = runTest {
+    fun `the face goes first, then the style reference`() = runTest {
         flow.drawPortrait("h1", "p1", face)
-        assertEquals(listOf(FakeStyleReference.STYLE.toList(), face.toList()), painter.requests.single().references.map { it.toList() })
+        assertEquals(listOf(face.toList(), FakeStyleReference.STYLE.toList()), painter.requests.single().references.map { it.toList() })
     }
 
     @Test

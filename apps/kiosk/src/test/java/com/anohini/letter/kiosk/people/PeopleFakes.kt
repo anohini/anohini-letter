@@ -136,9 +136,9 @@ class FakePortraitPainter(var reply: ByteArray? = DRAWING, var error: Exception?
     val references = mutableListOf<List<ByteArray>>()
     var gate: CompletableDeferred<Unit>? = null
 
-    /** The face photo of each request: the image after the style reference. */
+    /** The face photo of each request: the first image, before the style reference. */
     val photos: List<ByteArray>
-        get() = references.map { it.last() }
+        get() = references.map { it.first() }
 
     override suspend fun paint(prompt: String, references: List<ByteArray>): ByteArray? {
         prompts += prompt

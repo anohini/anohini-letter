@@ -28,7 +28,7 @@ interface PortraitPainter {
 
     /**
      * Draws the portrait from [references] (JPEGs, sent in this order before [prompt]: the
-     * style reference, then the person's face photo) with [prompt], in one call: a JPEG
+     * person's face photo, then the style reference) with [prompt], in one call: a JPEG
      * within [MAX_PICTURE_JPEG_BYTES], or null when the model drew nothing. Throws only
      * [PictureFailure]. Never retries and never keeps [references].
      */

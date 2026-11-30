@@ -442,8 +442,10 @@ settled; raise a question with the owner before changing any of them.
     anime-like portraits (bold black outlines, solid black hair), faces
     varied in detail, and backgrounds varied between white and cream.*
     *Amended (2026-11-30, owner): every portrait request also carries one
-    fixed style-reference drawing, sent first, then the face photo, then
-    `characterPrompt()`, which now names the two images, frames the person
+    fixed style-reference drawing, sent after the face photo and before
+    `characterPrompt()` (the photo goes first: the image model redraws the
+    first image, so with the sheet first it redrew the sheet's people),
+    which now names the two images, frames the person
     as in the reference and takes the hair only from the photo, never a
     hairstyle or clothes from the reference. The reference is a two-person
     sheet (1024x512, two portraits side by side in the same style with

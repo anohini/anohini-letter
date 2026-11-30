@@ -41,19 +41,19 @@ class PictureTemplatesTest {
     }
 
     @Test
-    fun `the character prompt names the style reference first and the photo second`() {
+    fun `the character prompt names the photo first and the style reference second`() {
         val prompt = characterPrompt()
-        assertTrue(prompt.startsWith("Make an illustrated character of the person in the photo (the second attached image)"))
-        assertTrue(prompt.contains("The first attached image is the style reference: two portraits of two other people"))
+        assertTrue(prompt.startsWith("Turn the person in the first attached image, a photo, into an illustrated character"))
+        assertTrue(prompt.contains("The second attached image is only a style reference: two portraits of two other people"))
         assertTrue(prompt.contains("as in the style reference"))
     }
 
     @Test
     fun `the hair comes only from the photo, never from the reference sheet`() {
         val prompt = characterPrompt()
-        assertTrue(prompt.contains("Take the hair only from the photo"))
+        assertTrue(prompt.contains("Keep the person from the photo: their hair"))
         assertTrue(prompt.contains("so short hair stays short"))
-        assertTrue(prompt.contains("never copy a hairstyle, clothes or pattern from the style reference"))
+        assertTrue(prompt.contains("Never draw the people of the style reference, and never copy their hair, clothes or patterns"))
     }
 
     @Test
@@ -73,13 +73,15 @@ class PictureTemplatesTest {
     @Test
     fun `the character prompt is word for word the iOS family app's`() {
         val expected = listOf(
-            "Make an illustrated character of the person in the photo (the second attached image), for a family's " +
-                "picture diary. The first attached image is the style reference: two portraits of two other people, " +
-                "side by side, each on its own square. Draw exactly in their style, framing and size on the paper, " +
-                "with the same line, the same watercolour, the same cream paper, the same very simple face (two dot " +
-                "eyes, a small smile, pink cheeks) and the same small amount of detail. Take the hair only from the " +
-                "photo: the same length, parting, fringe, volume and outline, so short hair stays short and the ears " +
-                "show if they show in the photo; never copy a hairstyle, clothes or pattern from the style reference.",
+            "Turn the person in the first attached image, a photo, into an illustrated character for a " +
+                "family's picture diary. The second attached image is only a style reference: two portraits of " +
+                "two other people, side by side. Draw the person from the photo exactly in that style, framing " +
+                "and size on the paper, with the same line, the same watercolour, the same cream paper, the same " +
+                "very simple face (two dot eyes, a small smile, pink cheeks) and the same small amount of detail. " +
+                "Keep the person from the photo: their hair (the same length, parting, fringe, volume and " +
+                "outline, so short hair stays short and the ears show if they show in the photo), glasses and " +
+                "clothes come only from the photo. Never draw the people of the style reference, and never copy " +
+                "their hair, clothes or patterns.",
             "Style: a simple, gentle hand-drawn illustration for a picture diary, in fine pen line and soft " +
                 "transparent watercolour on cream watercolour paper. Line: one thin, even, slightly wobbly " +
                 "hand-drawn pen line in dark grey-brown; never thick, bold or pure black outlines, never sketchy " +

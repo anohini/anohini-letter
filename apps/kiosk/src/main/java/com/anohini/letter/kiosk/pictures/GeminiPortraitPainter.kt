@@ -33,8 +33,8 @@ private const val JPEG_MIME = "image/jpeg"
 /**
  * Draws a person's portrait with Gemini through Firebase AI Logic, cloud only (on-device
  * models produce text only), square (1:1), as the family app's `GeminiPicturePainter`
- * draws it: the reference images in their order (the style reference, then the face
- * photo), then the prompt, in one call (no retry), the first drawn image out, fitted as a
+ * draws it: the reference images in their order (the face photo, then the style
+ * reference), then the prompt, in one call (no retry), the first drawn image out, fitted as a
  * JPEG for Firestore. A refusal (blocked prompt or image) is "no image", not an error; any
  * other failure is a [PictureFailure].
  */

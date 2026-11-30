@@ -112,8 +112,8 @@ final class FakePainter: PortraitPainter {
 
     var calls: Int { prompts.count }
 
-    /// Each call's last image: the face photo.
-    var faces: [Data] { images.compactMap(\.last) }
+    /// Each call's first image: the face photo.
+    var faces: [Data] { images.compactMap(\.first) }
 
     func paint(prompt: String, images: [Data]) async throws -> Data? {
         prompts.append(prompt)

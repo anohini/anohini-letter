@@ -80,24 +80,24 @@ class PeopleSyncTest {
     }
 
     @Test
-    fun `a portrait request carries the style reference first, then the face photo`() = runTest {
+    fun `a portrait request carries the face photo first, then the style reference`() = runTest {
         val sync = started()
         faces.faces = listOf("Hana" to byteArrayOf(5))
         sync.added("Hana", shot)
         runCurrent()
-        assertImages(listOf(FakeStyleReference.STYLE, shot), painter.references.single())
+        assertImages(listOf(shot, FakeStyleReference.STYLE), painter.references.single())
     }
 
     @Test
-    fun `Draw again and the backfill send the style reference first too`() = runTest {
+    fun `Draw again and the backfill send the face photo first too`() = runTest {
         repository.list(RemotePerson("idKen", "Ken", base64Of(ONE_FACE), 10L))
         val sync = started()
-        assertImages(listOf(FakeStyleReference.STYLE, ONE_FACE), painter.references.single())
+        assertImages(listOf(ONE_FACE, FakeStyleReference.STYLE), painter.references.single())
 
         sync.drawAgain("Ken")
         runCurrent()
         assertEquals(2, painter.references.size)
-        assertImages(listOf(FakeStyleReference.STYLE, ONE_FACE), painter.references.last())
+        assertImages(listOf(ONE_FACE, FakeStyleReference.STYLE), painter.references.last())
     }
 
     @Test
@@ -114,7 +114,7 @@ class PeopleSyncTest {
         style.error = null
         sync.drawAgain("Hana")
         runCurrent()
-        assertImages(listOf(FakeStyleReference.STYLE, shot), painter.references.single())
+        assertImages(listOf(shot, FakeStyleReference.STYLE), painter.references.single())
         assertEquals(emptySet<String>(), sync.state.value.failed)
     }
 

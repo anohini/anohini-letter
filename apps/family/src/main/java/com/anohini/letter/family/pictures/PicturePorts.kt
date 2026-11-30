@@ -15,8 +15,8 @@ enum class PictureKind { PORTRAIT, SCENE }
 
 /**
  * Everything that goes to the image model: the fixed-template prompt and the reference
- * images (JPEGs), sent in order before the words. For a portrait they are the fixed style
- * reference ([StyleReference]) and then the person's face photo; for a day they are the
+ * images (JPEGs), sent in order before the words. For a portrait they are the person's face
+ * photo and then the fixed style reference ([StyleReference]); for a day they are the
  * portraits of the people in the scene, in order (none when the scene names nobody), and
  * never the style reference. No names, no letter text, no notes, no camera image.
  */

@@ -47,12 +47,12 @@ class PeopleFlow(
         }
 
     /**
-     * The portrait from the person's stored [face]: only the style reference (first), the
-     * photo (second) and the fixed template go to the model.
+     * The portrait from the person's stored [face]: only the photo (first), the style
+     * reference (second) and the fixed template go to the model.
      */
     suspend fun drawPortrait(householdId: String, personId: String, face: ByteArray): PortraitOutcome =
         try {
-            val references = listOf(styleReference.jpeg(), face)
+            val references = listOf(face, styleReference.jpeg())
             val jpeg = painter.paint(PaintRequest(PictureKind.PORTRAIT, characterPrompt(), references))
             if (jpeg == null) {
                 PortraitOutcome.NoImage

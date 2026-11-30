@@ -39,13 +39,15 @@ const val CALM_RULE =
         "and no cues of age or health such as wrinkles drawn as detail, a stoop, a cane, a wheelchair or medicine."
 
 private const val CHARACTER_TASK =
-    "Make an illustrated character of the person in the photo (the second attached image), for a family's " +
-        "picture diary. The first attached image is the style reference: two portraits of two other people, " +
-        "side by side, each on its own square. Draw exactly in their style, framing and size on the paper, " +
-        "with the same line, the same watercolour, the same cream paper, the same very simple face (two dot " +
-        "eyes, a small smile, pink cheeks) and the same small amount of detail. Take the hair only from the " +
-        "photo: the same length, parting, fringe, volume and outline, so short hair stays short and the ears " +
-        "show if they show in the photo; never copy a hairstyle, clothes or pattern from the style reference."
+    "Turn the person in the first attached image, a photo, into an illustrated character for a " +
+        "family's picture diary. The second attached image is only a style reference: two portraits of " +
+        "two other people, side by side. Draw the person from the photo exactly in that style, framing " +
+        "and size on the paper, with the same line, the same watercolour, the same cream paper, the same " +
+        "very simple face (two dot eyes, a small smile, pink cheeks) and the same small amount of detail. " +
+        "Keep the person from the photo: their hair (the same length, parting, fringe, volume and " +
+        "outline, so short hair stays short and the ears show if they show in the photo), glasses and " +
+        "clothes come only from the photo. Never draw the people of the style reference, and never copy " +
+        "their hair, clothes or patterns."
 
 private const val CHARACTER_RULES =
     "Draw a head-and-shoulders portrait of only one person, facing the viewer, centred left to right " +

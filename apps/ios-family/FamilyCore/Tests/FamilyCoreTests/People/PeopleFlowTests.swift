@@ -69,7 +69,7 @@ struct PeopleFlowTests {
         #expect(sent.count == 1)
         #expect(sent.first?.kind == .portrait)
         #expect(sent.first?.prompt == characterPrompt())
-        #expect(sent.first?.references == [styleReference, ken.face])
+        #expect(sent.first?.references == [ken.face, styleReference])
         #expect(sent.first?.prompt.contains("Ken") == false)
         let expected = Portrait(personId: "p-ken", jpeg: painter.reply!, model: "test-image-model")
         #expect(outcome == .drawn(expected))
@@ -83,7 +83,7 @@ struct PeopleFlowTests {
         _ = await flow.drawPortrait(householdId: "h1", person: ken)
         painter.reply = fakeJpeg(8)
         _ = await flow.drawPortrait(householdId: "h1", person: ken)
-        #expect(painter.requests.map(\.references) == [[styleReference, ken.face], [styleReference, ken.face]])
+        #expect(painter.requests.map(\.references) == [[ken.face, styleReference], [ken.face, styleReference]])
         #expect(repository.portraits.map(\.1.jpeg) == [Data([0xFF, 0xD8, 7, 7]), fakeJpeg(8)])
     }
 
