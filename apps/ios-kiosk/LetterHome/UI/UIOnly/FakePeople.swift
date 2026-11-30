@@ -139,7 +139,7 @@ struct FakeLook {
         return image.jpegData(compressionQuality: 0.85) ?? Data()
     }
 
-    /// The boards' portrait drawing: a round face with dot eyes and pink cheeks on white paper.
+    /// The boards' portrait drawing, a stand-in for Ano's watercolour portrait: a round face with dot eyes and pink cheeks on cream paper.
     var portrait: Data {
         let size = CGSize(width: 448, height: 448)
         let scale: CGFloat = 8

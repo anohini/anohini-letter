@@ -11,9 +11,25 @@ package com.anohini.letter.core.pictures
 
 /** Anohini's picture-diary style, original to Anohini. */
 const val HOUSE_STYLE =
-    "Style: a warm picture-diary drawing with a thin hand-drawn ink line and soft marker colouring, " +
-        "a round face with dot eyes and pink cheeks, and plenty of white paper around the drawing. " +
-        "The style is original to Anohini; do not imitate any living artist or any existing character."
+    "Style: a simple, gentle hand-drawn illustration for a picture diary, in fine pen line and soft " +
+        "transparent watercolour on cream watercolour paper. Line: one thin, even, slightly wobbly " +
+        "hand-drawn pen line in dark grey-brown; never thick, bold or pure black outlines, never sketchy " +
+        "or hatched. Colour: pale watercolour washes inside the lines, a little uneven and fading at the " +
+        "edges, with the paper showing through, in muted, soft colours; skin is a very pale warm " +
+        "peach-cream, a little deeper than the paper; hair is a soft wash of its own colour with a few darker strand lines, " +
+        "and black hair becomes dark grey-brown, never filled solid black; clothes are plain or simply " +
+        "patterned, in pale colours. Faces: every face is drawn the same very simple way: a round face " +
+        "with a soft chin and simple C-shaped ears, two small solid dot eyes (no eye whites, irises, " +
+        "eyelids or eyelashes), a tiny hooked line for the nose, a small curved line for a smile, and " +
+        "round, soft pink watercolour cheeks, with no other lines or shading on the face; glasses, if " +
+        "any, are thin simple frames around the dot eyes. People: a large round head on a small, simple " +
+        "body. Simplicity: few lines and little detail; backgrounds only as much as the scene needs, " +
+        "drawn just as lightly; no shadows; plenty of empty paper around the drawing, with no frame or " +
+        "border. Paper: the whole picture is on one flat, even cream paper colour, #F3EEE4, edge to edge; " +
+        "never pure white, grey or any other colour, and no vignette, border or shadow at the edges. " +
+        "Never anime, manga or cartoon colouring: no flat fills, no hard shading, no digital " +
+        "gradients or gloss. The style is original to Anohini; do not imitate any living artist or any " +
+        "existing character."
 
 /** Calm, content expressions only; never mood, age or health. */
 const val CALM_RULE =
@@ -24,10 +40,13 @@ private const val CHARACTER_TASK =
     "Make an illustrated character of the person in the attached photo, for a family's picture diary."
 
 private const val CHARACTER_RULES =
-    "Draw a head-and-shoulders portrait of only one person, facing the viewer, on a plain white background. " +
-        "Keep a gentle likeness (hairstyle, hair colour, glasses if any, the colours they usually wear) " +
-        "but simplify everything into the style. If the photo shows several people, draw only the one in the middle. " +
-        "Nothing else from the photo: no room, no other people, no text, no logos."
+    "Draw a head-and-shoulders portrait of only one person, facing the viewer, centred and small, " +
+        "with wide empty paper all around: the person fills about half the picture's width. The shoulders " +
+        "are small and simple and end softly at the chest, with no line across the bottom. Show who they " +
+        "are only through the hairstyle, hair colour, glasses if any and the colours and pattern of their " +
+        "clothes; the face itself is the simple face of the style, with no detail taken from the face in " +
+        "the photo. If the photo shows several people, draw only the one in the middle. Nothing else from " +
+        "the photo: no room, no other people, no text, no logos; the background is the plain cream paper, #F3EEE4, edge to edge."
 
 /** The prompt sent with the one photo, once, to make the character. */
 fun characterPrompt(): String =

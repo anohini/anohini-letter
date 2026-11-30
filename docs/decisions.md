@@ -434,6 +434,13 @@ settled; raise a question with the owner before changing any of them.
     more, with no extra confirmation. At start and when it pairs, the
     terminal uploads its local people not yet in Firestore, then draws
     every missing portrait; nothing is uploaded before pairing.
+    *Amended (2026-11-30, owner): one look for every picture Ano draws,
+    portraits and the day's pictures: the house style is now a fine pen
+    line with soft, transparent watercolour on cream paper (`#F3EEE4`),
+    with the same simple dot-eye face for everyone (likeness only from
+    hair, glasses and clothes). The ink-and-marker look drifted into
+    anime-like portraits (bold black outlines, solid black hair), faces
+    varied in detail, and backgrounds varied between white and cream.*
   - The Android terminal follows the list: for a person added on a phone
     it downloads the face, ML Kit must find exactly one face (as in
     registration), and the crop joins the local face index
