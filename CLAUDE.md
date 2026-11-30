@@ -22,6 +22,7 @@ the family reads a text timeline and sends photos back to the home frame.
 6. `docs/schedule.md` - calendar-aware schedule to the Dec 1, 07:00 JST deadline
 7. `docs/firebase-setup.md` - Firebase project state and setup checklist
 8. `docs/design-system.md` - brand tokens and shared components
+9. `docs/final-sprint.md` - **the active work order for Nov 26-30 (owner approved the final push)**
 
 ## Repository layout
 
@@ -91,6 +92,27 @@ On-device inference only works on real supported hardware in the foreground
 - Brand source of truth is the sibling repo `~/src/github.com/anohini/anohini-docs`
   (`docs/BRAND.md`, `images/logo/assets/`). Do not invent new brand colors.
 - Commit and push as work progresses, in small, working increments.
+
+## Terminology (owner, 2026-12-01)
+
+Use these words the same way in UI strings, docs, the demo film and Devpost text.
+
+| Term | Means | Do not call it |
+| --- | --- | --- |
+| **note** | One sentence Ano writes about a camera frame during the day ("Miyuki seems to be ..."), with its route patch. Notes stay on the terminal. | letter, report, caption (in user-facing text) |
+| **letter** (Ano's letter) | The one message a day: at night the day's notes become a few sentences (written on the device when it can) plus Ano's picture (always drawn in the cloud). Delivered to the Family app in the morning. | picture diary (except once, below), report, summary |
+| **Ano's picture** | The illustration in a letter, drawn by Gemini in the cloud from the letter's words and the people's portraits, never from a camera frame. | photo |
+| **portrait** | Ano's drawing of one person, made once from their registered photo. | avatar |
+| **Home app** / **Family app** | The kiosk app in the parent's home / the app on the family's phones, in the film, docs and Devpost text (app labels: LetterHome / Letter; in-app text says "home terminal"). | - |
+| **ON DEVICE** / **ON CLOUD** | The route patch on every note and letter (gold / silver embroidered patch images). A letter's words carry their own route; its picture is always ON CLOUD. | badge colors only |
+
+- "Picture diary" may appear **once** in a piece, as the definition of a letter
+  ("Ano's letter is a picture diary of Miyuki's day."); everywhere else say
+  "letter".
+- Demo family (film, docs, screenshots): **Miyuki** (the grandmother, lives
+  alone, has the Home app), **Yuka** (her daughter) and **Kanata** (her
+  grandson), both with the Family app. Use their names in narration; "Mom" only
+  inside dialogue.
 
 ## Current state (2026-11-18)
 
