@@ -1,35 +1,75 @@
 # Anohini Letter
 
-**Words, not video.** Home monitoring that sends families sentences instead of camera feeds.
+**In touch, not in sight.** Home monitoring that sends a family words, not camera video.
 
-An older parent who lives alone will not accept a camera that watches her. Anohini Letter
-puts **Ano**, an AI that lives in a small home terminal, between her and her family. The
-camera is Ano's eyes. When something moves, Ano writes one gentle sentence about what seems
-to be happening and the image is discarded. At night Ano writes a short letter about the day
-on the device. When the room wakes up in the morning, the family receives that letter, with
-one small thing worth talking about. The family reads it, calls, and sends photos back. Ano
-hangs those photos on the wall of her room on the home screen.
+![In touch, not in sight: the camera image stays home, and one letter a day goes to the family](docs/images/readme-concept.jpg)
+
+An older parent who lives alone will not accept a camera that watches her, and her family
+does not want to watch one. Anohini Letter puts **Ano**, an AI that lives in a small home
+terminal, between them. The camera is Ano's eyes. When something moves, the phone's own AI
+reads one frame and writes one gentle sentence about what seems to be happening, and the
+image is discarded. At night Ano writes a short letter about the day on the device. When the
+room wakes up in the morning, the family receives that letter, with one small thing worth
+talking about and Ano's picture-diary drawing of the day. The family reads it, calls, and
+sends photos back. Ano hangs those photos on the wall of her room on the home screen.
 
 - Demo video: [VIDEO URL]
 - Devpost: [DEVPOST URL]
 
-Built for Google #BuildHybridAI 2026 with **Firebase AI Logic hybrid inference**, on Android and iOS.
+Built for Google #BuildHybridAI 2026 with **Firebase AI Logic hybrid inference**: two apps,
+the Home app and the Family app, each native on Android and iOS.
 
-## What it does
+## For judges
 
-Four apps share one Firebase project, one Firestore schema and one set of security rules, so
-either family app pairs with either kiosk.
+### The four criteria, and where to look
 
-| App | Platform | Path | Role |
-| --- | --- | --- | --- |
-| LetterHome (kiosk) | Android | [`apps/kiosk`](apps/kiosk) | The home terminal: Ano's room (a video), the camera pipeline, on-device captions, the daily letter, face naming |
-| LetterHome for iOS (kiosk) | iOS | [`apps/ios-kiosk`](apps/ios-kiosk) | The same terminal on iPhone: Apple's on-device model through Foundation Models, with Gemini in the cloud |
-| Letter (family) | Android | [`apps/family`](apps/family) | Several homes at a glance, Ano's letters and pictures, Call, sending photos, the weekly digest |
-| Letter for iOS (family) | iOS | [`apps/ios-family`](apps/ios-family) | The same family app on iPhone |
+| Criterion | In short | Where to look |
+| --- | --- | --- |
+| Technological Implementation | Camera frames are read on the device whenever it has an on-device model: Gemini Nano through Firebase AI Logic's on-device API on Android, Apple's on-device model on iOS. The cloud is an automatic fallback. Each result records where it ran, and the family sees that route on every sentence. Every AI call is placed on the device or in the cloud for a stated reason. App Check runs in all four apps | [Hybrid inference](#hybrid-inference-with-firebase-ai-logic), [Every AI call](#every-ai-call), [The route badge](#the-route-badge) |
+| Design | A complete loop, not a demo of one call: pairing, notes during the day, a letter at night, delivery in the morning, Ano's picture, a call, and photos back to the home screen. The parent operates nothing. Ano's room is a video in felt and embroidery, so the terminal reads as a picture frame, not a camera. The same experience on Android and iOS | [How it works](#how-it-works), [System architecture](#system-architecture) |
+| Potential Impact | For a parent living alone, a monitoring camera fails because she refuses to be watched. Words instead of video make monitoring acceptable to her, and the letter gives the family a reason to call. Phones without on-device AI still work through the cloud, and the badge says so | [The idea](#the-idea), [Privacy design](#privacy-design) |
+| Quality of the Idea | On-device AI is used for privacy, through an AI mediator: the image of her day stays home whenever the device can manage it. Ano's pictures are drawn from words and consented portraits, never from the camera. Names never reach a cloud model | [The idea](#the-idea), [Why this split](#why-this-split) |
 
-There is also [`apps/verify`](apps/verify), a minimal Android app that proved on-device
-captioning on the Pixel 10 Pro, offline too ([`docs/verification.md`](docs/verification.md)).
-It is not part of the product.
+### Submission requirements
+
+| Requirement | Where |
+| --- | --- |
+| Firebase AI Logic, called at runtime | Android: [`HybridModel.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/HybridModel.kt) builds the on-device and cloud `GenerativeModel`s. iOS: [`GeminiDirectCalls.swift`](apps/ios-kiosk/LetterHome/Caption/GeminiDirectCalls.swift). Image generation: [`GeminiPicturePainter.kt`](apps/family/src/main/java/com/anohini/letter/family/pictures/GeminiPicturePainter.kt) |
+| Android with Gemini Nano through Firebase AI Logic | `OnDeviceConfig(mode = ONLY_ON_DEVICE)` in the Android kiosk, verified on a Pixel 10 Pro, offline too ([`docs/verification.md`](docs/verification.md)) |
+| iOS with Apple's Foundation Models and Firebase AI Logic | The iOS kiosk uses Apple's on-device model where it is available, and Gemini through Firebase AI Logic otherwise ([call 9](#every-ai-call)) |
+| App Check | All four apps, before any Firebase call ([App Check](#app-check)) |
+| Open-source license | Apache-2.0 ([`LICENSE`](LICENSE)) |
+| Demo video in English, 3 minutes or less | [VIDEO URL] |
+| What was built during the period | [Built during the hackathon](#built-during-the-hackathon) |
+
+## The idea
+
+**The problem.** Monitoring cameras fail socially. The parent does not want to be watched,
+and the family does not want to watch. So the camera is refused, and the family is left
+worrying about whether she is up and how her day went.
+
+**An AI in between.** Anohini Letter puts Ano between them. Ano lives in a home terminal, a
+phone on a stand in the living room, and the camera is only her eyes. What the family gets
+is what Ano writes: a few kind words, never the image. On-device AI makes this possible. The
+image of the parent's day is read by the phone's own model and stays in the room whenever
+the hardware allows.
+
+**A letter, not a feed.** One letter a day, written at night and delivered in the morning,
+ends with one small thing worth talking about. It is not a feed to check but a reason to
+call, and the product is meant to end in that call, or a visit.
+
+**Who it is for.**
+
+- **The parent living alone.** An older adult who will not accept a camera that watches her.
+  She operates nothing. She sees family photos and words, a greeting, and "Ano told your
+  family." after a note goes out, never Ano's notes about her.
+- **The family.** Adult children and grandchildren living elsewhere. They want to know in a
+  few seconds that she is up and how her day went, and they want a reason to call. There are
+  no read receipts and no reminders to send, call or open the app.
+
+## How it works
+
+![A day with Ano: notes on the device, one letter at night, sent when the room wakes, the family reads and calls, and photos go back to Ano's wall](docs/images/readme-day.jpg)
 
 ### A day with Ano
 
@@ -50,10 +90,12 @@ It is not part of the product.
    a **late wake-up notice**. That notice is a fixed rule, not an AI judgment
    ([`LateWakeUpRule.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/notice/LateWakeUpRule.kt)).
 4. **Family.** Each home gets a felt card. It shows today's letter with its route badge,
-   **Ano's picture-diary illustration** of the letter (drawn in the cloud from words and the
-   portraits of the people it names, never from the camera), the wake-up time, and "Call Mom".
-   Opening a card shows the day's notable moments, the photo on her frame now, and the
-   weekly digest. A notice appears as a red strip with a call button.
+   **Ano's picture-diary illustration** of the letter, the wake-up time, and "Call Mom". The
+   first family phone that opens the new letter has Gemini draw the picture in the cloud,
+   from the scene's words and the portraits of the people it names, never from the camera.
+   Every family phone then shows the same picture. Opening a card shows the day's notable
+   moments, the photo on her frame now, and the weekly digest. A notice appears as a red
+   strip with a call button.
 5. **Back home.** The family sends a photo with up to 80 characters of words. Ano carries it
    in and hangs it on the wall frame in her room, with the words on a felt card. Every 5 to
    10 minutes she swaps it for the next photo.
@@ -73,13 +115,58 @@ naming is off on iOS. Ano also draws the person's portrait from the photo in the
 that portrait is how they appear in Ano's daily pictures. A person card shows the photo
 beside the portrait, with "Draw again" and "Forget" (kiosk) or "Remove" (family).
 
+## System architecture
+
+![System architecture: the Home app sends words only to Firebase; the Family app reads letters and sends photos; Gemini in the cloud draws pictures and writes the digest](docs/images/readme-architecture.jpg)
+
+Four apps share one Firebase project, one Firestore schema and one set of security rules, so
+either family app pairs with either kiosk.
+
+| App | Platform | Path | Role |
+| --- | --- | --- | --- |
+| LetterHome (kiosk) | Android | [`apps/kiosk`](apps/kiosk) | The home terminal: Ano's room (a video), the camera pipeline, on-device captions, the daily letter, face naming |
+| LetterHome for iOS (kiosk) | iOS | [`apps/ios-kiosk`](apps/ios-kiosk) | The same terminal on iPhone: Apple's on-device model through Foundation Models, with Gemini in the cloud |
+| Letter (family) | Android | [`apps/family`](apps/family) | Several homes at a glance, Ano's letters and pictures, Call, sending photos, the weekly digest |
+| Letter for iOS (family) | iOS | [`apps/ios-family`](apps/ios-family) | The same family app on iPhone |
+
+There is also [`apps/verify`](apps/verify), a minimal Android app that proved on-device
+captioning on the Pixel 10 Pro, offline too ([`docs/verification.md`](docs/verification.md)).
+It is not part of the product.
+
+What a home shares, under `households/{householdId}/` in Firestore
+([`firebase/firestore.rules`](firebase/firestore.rules)):
+
+| Collection | Written by | What it holds |
+| --- | --- | --- |
+| `captions` | The kiosk | Notable moments: one sentence, its time and route. Never an image |
+| `letters` | The kiosk | One letter a day: text, route, wake-up time and the scene for Ano's picture |
+| `notices` | The kiosk | The late wake-up notice |
+| `photos` | Family phones | Family photos with words, for Ano's wall |
+| `people`, `portraits` | The kiosk or a family phone | A home's people: the photo given with the person's OK, and Ano's portrait of them |
+| `illustrations` | A family phone | Ano's picture for a letter, drawn in the cloud |
+| `digests` | A family phone | The weekly digest, written in the cloud |
+
 ## Hybrid inference with Firebase AI Logic
+
+![Hybrid inference: a camera frame goes to the on-device model when there is one, otherwise to Gemini 2.5 Flash in the cloud; either way one sentence comes out, the frame is discarded, and the family sees the route](docs/images/readme-hybrid.jpg)
 
 The routing rule is simple. Anything that sees a camera image runs on the home terminal
 whenever the terminal can do it. The cloud handles only two kinds of work: what on-device
 models cannot do (drawing pictures, reading a week of long context), and the captions of
 terminals that have no on-device model. Every result records which side produced it, and
 the family sees that route.
+
+### At a glance
+
+| Work | Where | Model | Why |
+| --- | --- | --- | --- |
+| Motion detection | Device, no AI | None | Always-on work must not depend on AI quotas |
+| Caption a camera frame | Device first, cloud fallback | Gemini Nano (PREVIEW, then STABLE) or Apple's on-device model; cloud `gemini-2.5-flash` | The image stays in the room whenever the hardware allows |
+| Match registered faces (Android) | Device only | Gemini Nano on a collage of the frame and labelled faces | Faces and names never go to the cloud for captions |
+| NEW/SAME change check | Device first, cloud fallback | Same tiers, text only (iOS without an on-device model: Apple Vision) | Fewer sends. On iOS, a frame goes to the cloud only when the scene changed |
+| Daily letter and its scene | Device first, cloud fallback | Same tiers, text only. The cloud gets "someone" for every name | The day's notes never leave the terminal, only the letter |
+| Portraits and Ano's daily picture | Cloud | `gemini-2.5-flash-image` | On-device models produce text only |
+| Weekly digest | Cloud | `gemini-2.5-flash` | A week of notes is long context (on-device requests are about 4,000 tokens) |
 
 ### Every AI call
 
@@ -217,7 +304,7 @@ From the promises in [`docs/experience.md`](docs/experience.md), as built:
 | [`shared/core`](shared/core) | Domain models shared by the Android apps |
 | [`firebase`](firebase) | Firestore security rules and their emulator tests |
 | [`branding`](branding) | Anohini symbol and wordmark (from the team's `anohini-docs` repo) |
-| [`docs`](docs) | Product spec, experience design, decision log, hackathon facts, Firebase setup, design system, iOS port plan |
+| [`docs`](docs) | Product spec, experience design, decision log, hackathon facts, Firebase setup, design system, iOS port plan, the README's diagrams |
 
 ## Build and run
 
@@ -348,7 +435,8 @@ from release builds:
 - Shorter intervals: captions every 1 minute instead of 5, sends at least 1 minute apart
   instead of 10, a heartbeat every 5 minutes instead of 60, and a 1-minute dark settle
   before the letter instead of 10.
-- No 19:00 or next-morning rule for the letter.
+- The letter keeps its 19:00 and next-morning rules. To try it at any hour, use "Write the
+  letter now" and "Send the letter now" below.
 - A tap on Ano's room captions immediately.
 
 The kiosk menu (top right) has a **Debug** page:
@@ -356,7 +444,7 @@ The kiosk menu (top right) has a **Debug** page:
 | Entry | What it does |
 | --- | --- |
 | Caption now | Captions the current frame right away. The route patch under the clock shows where it was written. A note that passes the send policy reaches the family app with its badge |
-| Night now / Morning now | Switches Ano's room to night or morning, as if the lights went off or on. In debug builds the letter follows: about a minute after Night now Ano writes it, and Morning now sends it |
+| Night now / Morning now | Switches Ano's room to night or morning, as if the lights went off or on. The letter follows its usual rules: a night after 19:00 writes it, and a morning on a later day sends it |
 | Write the letter now / Send the letter now | Writes the letter from today's notes so far, or sends the waiting letter as if it were morning |
 | Clock: 7:05 / Clock: now | Android only. Shows the room clock at 7:05, which is also the morning time reported with the letter, for filming a morning. Nothing else changes |
 | Hang or swap the photo now, Post a letter (no note sent), Nihi comes now | Ano's room motions on demand |
@@ -387,10 +475,21 @@ A short path through the whole loop:
 - **Ano's art and clips.** Ano and Nihi, the room keyframes and the app icon art were made
   during the period (kept in `anohini-docs`) with AI image-generation models. Ano's room
   video clips were generated from those keyframes with Kling, then imported with
-  [`apps/kiosk/scripts/import-ano-clips.sh`](apps/kiosk/scripts/import-ano-clips.sh).
+  [`apps/kiosk/scripts/import-ano-clips.sh`](apps/kiosk/scripts/import-ano-clips.sh). The
+  README's diagrams were made with an AI image-generation model (through Codex).
 - **AI coding assistants.** AI coding assistants (Claude Code, Codex) were used to write
   the code, under the owner's direction. Product decisions are recorded in
   [`docs/decisions.md`](docs/decisions.md).
+
+### Known limits
+
+- Release builds (Play Integrity, App Attest, screen pinning) have not been tried on a
+  device. The debug builds above are the ones to try.
+- The iOS on-device route is built but not tested on a device. The test iPhone 12 Pro has
+  no Apple Intelligence, so its captions take the cloud route.
+- The late wake-up notice has not yet been seen firing on a device. Face-naming accuracy
+  and the motion thresholds have not been measured.
+- There are no push notifications. The family sees a new letter when they open the app.
 
 ## License
 
