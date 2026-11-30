@@ -436,11 +436,17 @@ settled; raise a question with the owner before changing any of them.
     every missing portrait; nothing is uploaded before pairing.
     *Amended (2026-11-30, owner): one look for every picture Ano draws,
     portraits and the day's pictures: the house style is now a fine pen
-    line with soft, transparent watercolour on cream paper (`#F3EEE4`),
+    line with soft, transparent watercolour on cream paper (`#FBF8E7`),
     with the same simple dot-eye face for everyone (likeness only from
     hair, glasses and clothes). The ink-and-marker look drifted into
     anime-like portraits (bold black outlines, solid black hair), faces
     varied in detail, and backgrounds varied between white and cream.*
+    *Amended (2026-11-30, owner): portraits are drawn from the photo and the
+    words only. A bundled style-reference sheet was tried and dropped: the
+    image model copied the sheet's people (a short-haired boy came back with
+    the sheet's bob), whichever image went first. The framing numbers and
+    the paper colour were measured from the portrait the owner chose, and
+    the rules now say the hair matters most and comes from the photo.*
   - The Android terminal follows the list: for a person added on a phone
     it downloads the face, ML Kit must find exactly one face (as in
     registration), and the crop joins the local face index
