@@ -36,3 +36,9 @@ xcuserdata/
 
 # Demo video work (footage, renders, edit projects): kept local only
 /videos/
+
+# Kept local only (owner, 2026-12-01): the song (licence not yet confirmed),
+# the demo film's working notes and the concept draft
+/sounds/
+/docs/concept.md
+/docs/demo-video.md

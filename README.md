@@ -9,9 +9,9 @@ does not want to watch one. Anohini Letter puts **Ano**, an AI that lives in a s
 terminal, between them. The camera is Ano's eyes. When something moves, the phone's own AI
 reads one frame and writes one gentle sentence about what seems to be happening, and the
 image is discarded. At night Ano writes a short letter about the day on the device. When the
-room wakes up in the morning, the family receives that letter, with one small thing worth
-talking about and Ano's picture-diary drawing of the day. The family reads it, calls, and
-sends photos back. Ano hangs those photos on the wall of her room on the home screen.
+room wakes up in the morning, the family receives that letter: a few sentences with one
+small thing worth talking about, and Ano's picture of the day. Ano's letter is a picture
+diary of her day. The family reads it, calls, and sends photos back. Ano hangs those photos on the wall of her room on the home screen.
 
 - Demo video: [VIDEO URL]
 - Devpost: [DEVPOST URL]
@@ -74,10 +74,10 @@ call, and the product is meant to end in that call, or a visit.
 ### A day with Ano
 
 1. **Day.** Motion detection on the camera's brightness (no AI) wakes the pipeline. At most
-   once every 5 minutes a frame is captioned, for example "Someone seems to be watering the
-   plants by the window." Then the frame is dropped. Every caption is kept as a note on the
-   kiosk. A caption is sent to the family only when it says something new: an AI NEW/SAME
-   check against the last caption sent, at least 10 minutes after it, plus an hourly
+   once every 5 minutes Ano reads a frame and writes a note, for example "Someone seems to be
+   watering the plants by the window." Then the frame is dropped. Every note is kept on the
+   kiosk. A note is sent to the family only when it says something new: an AI NEW/SAME
+   check against the last note sent, at least 10 minutes after it, plus an hourly
    heartbeat.
 2. **Night.** Night in Ano's room follows the room's light, not the clock. Once the room has
    been dark for 10 minutes after 19:00 (or at 23:30 if it never goes dark), Ano writes one
@@ -90,7 +90,7 @@ call, and the product is meant to end in that call, or a visit.
    a **late wake-up notice**. That notice is a fixed rule, not an AI judgment
    ([`LateWakeUpRule.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/notice/LateWakeUpRule.kt)).
 4. **Family.** Each home gets a felt card. It shows today's letter with its route badge,
-   **Ano's picture-diary illustration** of the letter, the wake-up time, and "Call Mom". The
+   **Ano's picture** in the letter, the wake-up time, and "Call Mom". The
    first family phone that opens the new letter has Gemini draw the picture in the cloud,
    from the scene's words and the portraits of the people it names, never from the camera.
    Every family phone then shows the same picture. Opening a card shows the day's notable
@@ -110,7 +110,7 @@ family phones. A person is added on the kiosk ("People" in the menu: a name and 
 camera shot) or in the family app (the home's settings: a name and a photo taken or chosen).
 Consent is given at the photo, and both screens say so in small text. The photo is used
 twice. The Android kiosk crops it to a 256 px face with ML Kit face detection on the device,
-and the on-device model then names that person in captions ("Mom seems to be ..."). Face
+and the on-device model then names that person in notes ("Miyuki seems to be ..."). Face
 naming is off on iOS. Ano also draws the person's portrait from the photo in the cloud, and
 that portrait is how they appear in Ano's daily pictures. A person card shows the photo
 beside the portrait, with "Draw again" and "Forget" (kiosk) or "Remove" (family).
@@ -262,11 +262,11 @@ From the promises in [`docs/experience.md`](docs/experience.md), as built:
 - **Notes stay on the terminal.** All of the day's notes live only on the kiosk, excluded
   from backups. Only notable moments and the finished letter are uploaded, and the notes are
   deleted once the letter is written.
-- **Private scenes are left out.** Captions describe only what seems to be happening and
+- **Private scenes are left out.** Notes describe only what seems to be happening and
   where. They never mention clothing, appearance, bathing, dressing, the toilet, the bedroom
   or the camera. A filter
   ([`CaptionPrivacy.kt`](apps/kiosk/src/main/java/com/anohini/letter/kiosk/caption/CaptionPrivacy.kt))
-  drops any caption that still names one, and no other tier is asked about that frame.
+  drops any note that still names one, and no other tier is asked about that frame.
 - **No worrying words.** Ano never makes medical, safety, mood or facial-expression
   judgments. She describes softly ("seems to").
 - **A face photo only with the person's OK.** The owner's line: face images are fine; what
@@ -276,7 +276,7 @@ From the promises in [`docs/experience.md`](docs/experience.md), as built:
   the person's OK. That photo is kept for the home (Firestore `people/{id}`, shared by the
   kiosk and the family phones) and goes to the cloud only to draw the person's portrait.
   Matching faces against camera frames happens only on the kiosk's on-device model; the
-  caption's cloud tier never gets the registered faces.
+  cloud tier never gets the registered faces.
 - **Names never reach a cloud model.** Cloud text tiers get "someone" in place of every
   registered name. The image model gets portraits, never names.
 - **Pictures come from words.** Ano's pictures are drawn from words and the portraits of the
@@ -284,7 +284,7 @@ From the promises in [`docs/experience.md`](docs/experience.md), as built:
   people.
 - **Households are closed.** Anonymous Auth plus a 6-digit pairing code (valid 10 minutes).
   Firestore rules let only household members read, and only the household's kiosk write
-  captions and letters ([`firebase/firestore.rules`](firebase/firestore.rules), tested in
+  notes and letters ([`firebase/firestore.rules`](firebase/firestore.rules), tested in
   [`firebase/test`](firebase/test)).
 - **Family data stays on the phone.** Family photos are resized to 1280 px and re-encoded as
   JPEG without EXIF before upload. Home names and phone numbers stay on the family phone,
@@ -437,7 +437,7 @@ from release builds:
   before the letter instead of 10.
 - The letter keeps its 19:00 and next-morning rules. To try it at any hour, use "Write the
   letter now" and "Send the letter now" below.
-- A tap on Ano's room captions immediately.
+- A tap on Ano's room writes a note immediately.
 
 The kiosk menu (top right) has a **Debug** page:
 
