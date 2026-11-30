@@ -24,10 +24,11 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Startup -> pairing -> Home (owner, 2026-11-29: every home at a glance): one card per home,
- * a tap opens its detail, "..." its settings, "Send" the sending screen, "+" pairing (then the
- * character screen). Holds the homes on this phone, one live feed per home, each home's
- * phone number (kept on this phone only) and what is open over Home. [preset] (the debug
- * demo only) opens screens once the homes are read. iOS: `FamilyModel.swift`.
+ * a tap opens its detail, "..." its settings (with the home's people: a person's card, Add a
+ * person), "Send" the sending screen, "+" pairing (then Home). Holds the homes on this phone,
+ * one live feed per home, each home's phone number (kept on this phone only) and what is
+ * open over Home. [preset] (the debug demo only) opens screens once the homes are read.
+ * iOS: `FamilyModel.swift`.
  */
 class FamilyViewModel(
     private val services: FamilyServices,
@@ -43,7 +44,8 @@ class FamilyViewModel(
     private var uid: String? = null
     private var toastJob: Job? = null
 
-    private val pictures = PictureActions(services.pictures, viewModelScope, ready, services.feedRetryDelayMillis, onFailure)
+    private val pictures = PictureActions(services.pictures, ready, services.feedRetryDelayMillis, onFailure)
+    private val people = PeopleActions(services.pictures, viewModelScope, ready, onFailure)
     private val feeds = HomeFeeds(services, viewModelScope, ready, _state, pictures, onFailure)
     private val sending = SendActions(services, viewModelScope, ready, onSent = ::showToast)
     private val photos = PhotoActions(services, viewModelScope, ready, onFailure)
@@ -81,14 +83,10 @@ class FamilyViewModel(
     fun openSettings(householdId: String, focusPhone: Boolean = false) =
         ready.update { it.copy(screens = it.screens.openingSettings(SettingsRequest(householdId, focusPhone))) }
 
-    fun closeSettings() = ready.update { it.copy(screens = it.screens.openingSettings(null)) }
-
-    fun openCharacter(householdId: String) {
-        if (ready.current?.offersPictures != true) return
-        ready.update { it.copy(screens = it.screens.openingCharacter(householdId)) }
+    /** The settings close with what is open over them (a person's card, Add a person). */
+    fun closeSettings() = ready.update {
+        it.copy(screens = it.screens.openingSettings(null).openingPerson(null), addPerson = null)
     }
-
-    fun closeCharacter() = ready.update { it.copy(screens = it.screens.openingCharacter(null)) }
 
     // Homes
 
@@ -160,14 +158,22 @@ class FamilyViewModel(
     fun onWriteDigest(householdId: String) = feeds.writeDigest(householdId)
     fun onRetryDigest(householdId: String) = feeds.retryDigest(householdId)
 
-    // The picture character
+    // A home's people (its settings: the People section, Add a person, a person's card)
 
-    fun onOpenMaker(householdId: String) = pictures.openMaker(householdId)
-    fun onCharacterConsentChanged(householdId: String, agreed: Boolean) = pictures.changeConsent(householdId, agreed)
-    fun onCharacterPhotoPicked(householdId: String, uri: String) = pictures.pickPhoto(householdId, uri)
-    fun onUseCharacter(householdId: String) = pictures.useCharacter(householdId, onSaved = ::closeCharacter)
-    fun onCancelMaker(householdId: String) = pictures.cancelMaker(householdId)
-    fun onRemoveCharacter(householdId: String) = pictures.removeCharacter(householdId)
+    /** "Add a person": the form opens over the settings; refused at four people. */
+    fun onAddPerson(householdId: String) = people.openAdd(householdId)
+    fun onCancelAddPerson() = people.cancelAdd()
+    fun onPersonNameChanged(raw: String) = people.changeName(raw)
+    /** The photo from "Take a photo" or "Choose a photo" (a content URI), resized at once in memory. */
+    fun onPersonPhotoPicked(uri: String) = people.pickPhoto(uri)
+    fun onPersonCameraUnavailable() = people.cameraUnavailable()
+    /** "Send and draw <Name>": then the person's card while the portrait is drawn. */
+    fun onSendPerson() = people.send()
+    fun openPerson(householdId: String, personId: String) = people.openPerson(householdId, personId)
+    fun closePerson() = people.closePerson()
+    fun onDrawPortraitAgain(householdId: String, personId: String) = people.drawAgain(householdId, personId)
+    /** After the card asked: the person and the portrait come off the home; the card closes. */
+    fun onRemovePerson(householdId: String, personId: String) = people.remove(householdId, personId)
 
     private fun start() {
         _state.value = FamilyUiState.Starting
@@ -177,7 +183,8 @@ class FamilyViewModel(
                 uid = result.uid
                 _state.value = FamilyUiState.Ready(
                     photoNote = PhotoNoteDraft().withName(services.senderName.load().orEmpty()),
-                    offersPictures = services.pictures != null
+                    offersPictures = services.pictures != null,
+                    uid = result.uid
                 )
                 homesLock.withLock { setHomes(result.homes, save = false) }
                 preset?.let(::applyPreset)
@@ -190,13 +197,12 @@ class FamilyViewModel(
         }
     }
 
-    /** Paired: the new home joins Home with the number typed for it, and its character screen opens (Later skips it). */
+    /** Paired: the new home joins Home with the number typed for it. */
     private fun addPairedHome(householdId: String, label: String, phone: String?) {
         changeHomes { it.adding(householdId, label) }
         ready.update {
-            val character = householdId.takeIf { _ -> it.offersPictures }
             val numbers = phone?.let { number -> it.phoneNumbers + (householdId to number) } ?: it.phoneNumbers
-            it.copy(screens = it.screens.addingHome(false).openingCharacter(character), phoneNumbers = numbers)
+            it.copy(screens = it.screens.addingHome(false), phoneNumbers = numbers)
         }
     }
 

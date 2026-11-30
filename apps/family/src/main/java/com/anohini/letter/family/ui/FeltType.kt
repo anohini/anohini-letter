@@ -75,6 +75,10 @@ object FeltType {
     /** A felt dialog's title and body. */
     val dialogTitle = felt(20f, 28f, bold = true)
     val dialogBody = felt(17f, 26f)
+    /** The people sheets: the title ("Add a person to Mom's home", a name), the card's line, and the small notes. */
+    val sheetTitle = felt(22f, 30f, bold = true)
+    val sheetLine = felt(15f, 23.25f)
+    val note = felt(12.5f, 18.75f)
 }
 
 object Palette {

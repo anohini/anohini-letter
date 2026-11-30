@@ -5,6 +5,7 @@ import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.letters.LetterScene
 import com.anohini.letter.family.letters.TimeOfDay
+import com.anohini.letter.family.people.PeopleUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,46 +21,49 @@ class PictureStateTest {
     private fun letter(day: LocalDate, scene: LetterScene? = this.scene) =
         DailyLetter(id = day.toString(), day = day, text = "A calm day.", source = CaptionSource.ON_DEVICE, scene = scene)
 
-    private val ready = PictureUiState(
-        character = CharacterImage(jpeg),
-        characterLoaded = true,
-        illustrationsLoaded = true
-    )
+    private val ready = PictureUiState(illustrationsLoaded = true)
+
+    /** The people were not read yet. */
+    private val unread = PeopleUiState()
+    private val read = PeopleUiState(peopleLoaded = true, portraitsLoaded = true)
 
     @Test
-    fun `the newest letter with a scene is drawn once everything is read`() {
-        assertEquals(DrawRequest(today, scene), pictureToDraw(listOf(letter(yesterday), letter(today)), ready))
+    fun `the newest letter with a scene is drawn once the pictures are read`() {
+        assertEquals(DrawRequest(today, scene), pictureToDraw(listOf(letter(yesterday), letter(today)), ready, unread))
     }
 
     @Test
-    fun `nothing is drawn before the pictures and the character are read`() {
-        val letters = listOf(letter(today))
-        assertNull(pictureToDraw(letters, ready.copy(illustrationsLoaded = false)))
-        assertNull(pictureToDraw(letters, ready.copy(characterLoaded = false)))
+    fun `nothing is drawn before the pictures are read`() {
+        assertNull(pictureToDraw(listOf(letter(today)), ready.copy(illustrationsLoaded = false), read))
     }
 
     @Test
-    fun `without a character there is no picture`() {
-        assertNull(pictureToDraw(listOf(letter(today)), ready.copy(character = null)))
+    fun `a scene with people waits for the people and their portraits`() {
+        val withTeruko = scene.copy(people = listOf("Teruko"))
+        val letters = listOf(letter(today, withTeruko))
+        assertNull(pictureToDraw(letters, ready, unread))
+        assertNull(pictureToDraw(letters, ready, unread.copy(peopleLoaded = true)))
+        assertNull(pictureToDraw(letters, ready, unread.copy(portraitsLoaded = true)))
+        assertEquals(DrawRequest(today, withTeruko), pictureToDraw(letters, ready, read))
     }
 
     @Test
     fun `a letter without a scene gets no picture, and older letters are not drawn instead`() {
-        assertNull(pictureToDraw(listOf(letter(yesterday), letter(today, scene = null)), ready))
+        assertNull(pictureToDraw(listOf(letter(yesterday), letter(today, scene = null)), ready, read))
     }
 
     @Test
     fun `a day already drawn, being drawn, or tried is not drawn again`() {
         val letters = listOf(letter(today))
         val drawn = Illustration(today, jpeg, PICTURE_MODEL)
-        assertNull(pictureToDraw(letters, ready.withIllustrations(listOf(drawn))))
-        assertNull(pictureToDraw(letters, ready.drawingStarted(today)))
-        assertNull(pictureToDraw(letters, ready.copy(tried = setOf(today))))
+        assertNull(pictureToDraw(letters, ready.withIllustrations(listOf(drawn)), read))
+        assertNull(pictureToDraw(letters, ready.drawingStarted(today), read))
+        assertNull(pictureToDraw(letters, ready.copy(tried = setOf(today)), read))
     }
 
     @Test
     fun `no letters, nothing to draw`() {
-        assertNull(pictureToDraw(emptyList(), ready))
+        assertNull(pictureToDraw(emptyList(), ready, read))
     }
 
     @Test
@@ -83,7 +87,7 @@ class PictureStateTest {
         val finished = ready.drawingStarted(today).drawingFinished(today, DrawOutcome.Failed(RemoteErrorKind.OTHER))
         assertNull(finished.drawing)
         assertNull(finished.pictureFor(today))
-        assertNull(pictureToDraw(listOf(letter(today)), finished))
+        assertNull(pictureToDraw(listOf(letter(today)), finished, read))
     }
 
     @Test
@@ -92,12 +96,5 @@ class PictureStateTest {
         val state = ready.withIllustrations(listOf(older))
         assertEquals(LetterPicture.Shown(older), state.pictureFor(yesterday))
         assertNull(state.pictureFor(today))
-    }
-
-    @Test
-    fun `the character from the listener marks it read`() {
-        val state = PictureUiState().withCharacter(null)
-        assertEquals(true, state.characterLoaded)
-        assertNull(state.character)
     }
 }

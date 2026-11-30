@@ -75,7 +75,7 @@ class PairingCallbacks(
  * code from the home screen.", six Deep Indigo code boxes, "Who lives there?" with the quick
  * names (Mom, Dad, Grandma, Grandpa), the home's phone number for "Call" (optional, kept on
  * this phone only), and the gold "Pair with Mom's home". Adding a further home shows a cross
- * to go back ([canCancel]). Next comes the character screen. iOS: `PairingScreen.swift`.
+ * to go back ([canCancel]). Then Home. iOS: `PairingScreen.swift`.
  */
 @Composable
 fun PairingScreen(form: PairingForm, canCancel: Boolean, callbacks: PairingCallbacks) {

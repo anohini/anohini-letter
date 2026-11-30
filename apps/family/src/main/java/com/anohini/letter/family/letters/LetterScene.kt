@@ -3,10 +3,12 @@ package com.anohini.letter.family.letters
 /*
  * The scene of a letter (`letters/{day}.scene`, docs/experience.md section 7, "Ano's
  * illustration"): the kiosk's on-device model reads the finished letter and writes where
- * she was, what she was doing, up to three objects, and the time of day. The family app
- * reads it strictly and checks it again before anything is drawn: no private scene (bath,
- * toilet, bedroom, dressing), no health and no mood. When in doubt there is no picture.
- * The checked fields are the only words of a letter that ever reach the image model.
+ * she was, what she was doing, up to three objects, the time of day, and (optionally) up to
+ * three registered people the moment names. The family app reads it strictly and checks it
+ * again before anything is drawn: no private scene (bath, toilet, bedroom, dressing), no
+ * health and no mood. When in doubt there is no picture. The checked place, activity,
+ * objects and time are the only words of a letter that ever reach the image model; the
+ * names only pick the portraits to attach and are never sent.
  */
 
 /** Same limit as the kiosk and the rules: at most this many objects in a scene. */
@@ -17,6 +19,12 @@ const val MAX_SCENE_TEXT_LENGTH = 40
 
 /** One object is a word or two; the rules allow the same length as a place. */
 const val MAX_SCENE_OBJECT_LENGTH = 40
+
+/** Same limit as the kiosk and the rules: at most this many people in a scene. */
+const val MAX_SCENE_PEOPLE = 3
+
+/** A registered name, as the rules allow it in a scene (1-20 characters). */
+const val MAX_SCENE_NAME_LENGTH = 20
 
 /** The time of day the scene happened, as stored (`morning`, `afternoon`, `evening`, `night`). */
 enum class TimeOfDay(val wire: String) {
@@ -33,12 +41,16 @@ enum class TimeOfDay(val wire: String) {
     }
 }
 
-/** A checked scene: plain words only, at most [MAX_SCENE_OBJECTS] objects. */
+/**
+ * A checked scene: plain words only, at most [MAX_SCENE_OBJECTS] objects, and the registered
+ * names of at most [MAX_SCENE_PEOPLE] people in it, in the kiosk's order (none: no people).
+ */
 data class LetterScene(
     val place: String,
     val activity: String,
     val objects: List<String>,
-    val timeOfDay: TimeOfDay
+    val timeOfDay: TimeOfDay,
+    val people: List<String> = emptyList()
 )
 
 private object SceneKeys {
@@ -46,6 +58,7 @@ private object SceneKeys {
     const val ACTIVITY = "activity"
     const val OBJECTS = "objects"
     const val TIME_OF_DAY = "timeOfDay"
+    const val PEOPLE = "people"
 }
 
 private val WHITESPACE = Regex("\\s+")
@@ -83,7 +96,8 @@ fun parseScene(raw: Any?): LetterScene? {
     val activity = sceneWords(fields[SceneKeys.ACTIVITY], MAX_SCENE_TEXT_LENGTH) ?: return null
     val timeOfDay = TimeOfDay.of(fields[SceneKeys.TIME_OF_DAY]) ?: return null
     val objects = sceneObjects(fields[SceneKeys.OBJECTS]) ?: return null
-    return LetterScene(place, activity, objects, timeOfDay)
+    val people = scenePeople(fields[SceneKeys.PEOPLE]) ?: return null
+    return LetterScene(place, activity, objects, timeOfDay, people)
 }
 
 /** False when any word of the scene is a private scene, health, or a mood (whole words, any case). */
@@ -95,6 +109,25 @@ private fun sceneObjects(raw: Any?): List<String>? {
     if (raw == null) return emptyList()
     val list = raw as? List<*> ?: return null
     return list.mapNotNull { sceneWords(it, MAX_SCENE_OBJECT_LENGTH) }.take(MAX_SCENE_OBJECTS)
+}
+
+/**
+ * Missing or null people are none (the iOS kiosk writes none); blank, over-long or repeated
+ * (in any case) names are dropped; at most [MAX_SCENE_PEOPLE], in order. Not a list: null.
+ */
+private fun scenePeople(raw: Any?): List<String>? {
+    if (raw == null) return emptyList()
+    val list = raw as? List<*> ?: return null
+    return list.mapNotNull(::sceneName)
+        .distinctBy { it.lowercase() }
+        .take(MAX_SCENE_PEOPLE)
+}
+
+/** One registered name: trimmed text on one line, 1 to [MAX_SCENE_NAME_LENGTH] characters. */
+private fun sceneName(raw: Any?): String? {
+    val name = (raw as? String)?.trim() ?: return null
+    if (name.any { it.isISOControl() }) return null
+    return name.takeIf { it.codePointCount(0, it.length) in 1..MAX_SCENE_NAME_LENGTH }
 }
 
 /** A few plain words on one line; line breaks and control characters are not a scene. */

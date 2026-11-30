@@ -18,7 +18,6 @@ class FakePicturePainter : PicturePainter {
 }
 
 class FakePictureRepository : PictureRepository {
-    val characterFlow = MutableSharedFlow<CharacterImage?>(replay = 1)
     val illustrationFlow = MutableSharedFlow<List<Illustration>>(replay = 1)
 
     /** (householdId, day) to picture. */
@@ -27,24 +26,8 @@ class FakePictureRepository : PictureRepository {
     var createFailure: Exception? = null
     /** Simulates another phone having drawn the day just before us. */
     var theirsOnCreateFailure: Illustration? = null
-    var saveFailure: Exception? = null
-    var removeFailure: Exception? = null
 
     val created = mutableListOf<Pair<String, Illustration>>()
-    val savedCharacters = mutableListOf<Pair<String, ByteArray>>()
-    val removed = mutableListOf<String>()
-
-    override fun character(householdId: String): Flow<CharacterImage?> = characterFlow
-
-    override suspend fun saveCharacter(householdId: String, jpeg: ByteArray) {
-        saveFailure?.let { throw it }
-        savedCharacters += householdId to jpeg
-    }
-
-    override suspend fun removeCharacter(householdId: String) {
-        removeFailure?.let { throw it }
-        removed += householdId
-    }
 
     override fun illustrations(householdId: String): Flow<List<Illustration>> = illustrationFlow
 

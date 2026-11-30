@@ -21,12 +21,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.anohini.letter.family.FamilyUiState
 import com.anohini.letter.family.FamilyViewModel
 import com.anohini.letter.family.household.Home
+import com.anohini.letter.family.people.card
 
 /**
- * Home at the bottom; a detail (and a home's photos over it) slides in from the side, Send,
- * pairing and the character screen rise from the bottom; a home's settings is a sheet; a
- * photo opens large over its detail or photos. The system Back closes the top one.
- * iOS: `RootView.swift`.
+ * Home at the bottom; a detail (and a home's photos over it) slides in from the side, Send
+ * and pairing rise from the bottom; a home's settings is a sheet, and its people (Add a
+ * person, a person's card) a taller sheet over it; a photo opens large over its detail or
+ * photos. The system Back closes the top one. iOS: `RootView.swift`.
  */
 @Composable
 fun ReadyScreens(state: FamilyUiState.Ready, viewModel: FamilyViewModel) {
@@ -36,8 +37,7 @@ fun ReadyScreens(state: FamilyUiState.Ready, viewModel: FamilyViewModel) {
     val screens = state.screens
     val detail = screens.detail?.let(state.homes::home)
     val photos = screens.photos?.let(state.homes::home)
-    val character = screens.character?.let(state.homes::home)?.takeIf { state.offersPictures }
-    val risen = state.showsPairing || screens.isSending || character != null
+    val risen = state.showsPairing || screens.isSending
     Box(Modifier.fillMaxSize()) {
         // Only the top screen is heard by TalkBack.
         Box(Modifier.hiddenFromTalkBack(detail != null || risen)) {
@@ -72,24 +72,39 @@ fun ReadyScreens(state: FamilyUiState.Ready, viewModel: FamilyViewModel) {
         Layer(state.showsPairing, fromSide = false) {
             PairingScreen(state.pairingForm, canCancel = !state.homes.isEmpty, pairingCallbacks(viewModel))
         }
-        Layer(character != null, fromSide = false) {
-            character?.let { home ->
-                val feed = state.feed(home.householdId)
-                CharacterScreen(home, feed.pictures.maker, feed.pictures.character, characterCallbacks(viewModel, home))
-            }
-        }
     }
     screens.settings?.let { request ->
         state.homes.home(request.householdId)?.let { home ->
             HomeSettingsSheet(
                 home = home,
                 phone = state.phoneNumbers[home.householdId].orEmpty(),
-                character = state.feed(home.householdId).pictures.character,
+                people = state.feed(home.householdId).people,
+                uid = state.uid,
                 focusPhone = request.focusPhone,
                 callbacks = settingsCallbacks(viewModel, home, state.offersPictures)
             )
         }
     }
+    if (state.offersPictures) PeopleSheetHost(state, viewModel)
+}
+
+/** Add a person or a person's card, over the settings; a person removed (here or elsewhere) closes their card. */
+@Composable
+private fun PeopleSheetHost(state: FamilyUiState.Ready, viewModel: FamilyViewModel) {
+    val form = state.addPerson
+    val request = state.screens.person
+    val householdId = form?.householdId ?: request?.householdId ?: return
+    val home = state.homes.home(householdId) ?: return
+    val people = state.feed(householdId).people
+    val card = request?.let { people.card(it.personId, state.uid) }
+    val gone = form == null && request != null && card == null
+    LaunchedEffect(gone) { if (gone) viewModel.closePerson() }
+    val page = when {
+        form != null -> PeopleSheetPage.Adding(form, people.people, addPersonCallbacks(viewModel))
+        card != null -> PeopleSheetPage.Showing(card, personCardCallbacks(viewModel, householdId, card.person.id))
+        else -> return
+    }
+    PeopleSheet(home, page, onDismiss = if (form != null) viewModel::onCancelAddPerson else viewModel::closePerson)
 }
 
 /**
@@ -157,18 +172,18 @@ private fun pairingCallbacks(viewModel: FamilyViewModel) = PairingCallbacks(
     onCancel = viewModel::cancelAddingHome
 )
 
-private fun characterCallbacks(viewModel: FamilyViewModel, home: Home): CharacterCallbacks {
-    val id = home.householdId
-    return CharacterCallbacks(
-        onOpen = { viewModel.onOpenMaker(id) },
-        onConsentChanged = { viewModel.onCharacterConsentChanged(id, it) },
-        onPhotoPicked = { viewModel.onCharacterPhotoPicked(id, it) },
-        onUse = { viewModel.onUseCharacter(id) },
-        onCancel = { viewModel.onCancelMaker(id) },
-        onRemove = { viewModel.onRemoveCharacter(id) },
-        onDone = viewModel::closeCharacter
-    )
-}
+private fun addPersonCallbacks(viewModel: FamilyViewModel) = AddPersonCallbacks(
+    onNameChanged = viewModel::onPersonNameChanged,
+    onPhotoPicked = viewModel::onPersonPhotoPicked,
+    onNoCamera = viewModel::onPersonCameraUnavailable,
+    onSend = viewModel::onSendPerson
+)
+
+private fun personCardCallbacks(viewModel: FamilyViewModel, householdId: String, personId: String) = PersonCardCallbacks(
+    onDrawAgain = { viewModel.onDrawPortraitAgain(householdId, personId) },
+    onRemove = { viewModel.onRemovePerson(householdId, personId) },
+    onDone = viewModel::closePerson
+)
 
 private fun settingsCallbacks(viewModel: FamilyViewModel, home: Home, offersPictures: Boolean): SettingsCallbacks {
     val id = home.householdId
@@ -180,13 +195,9 @@ private fun settingsCallbacks(viewModel: FamilyViewModel, home: Home, offersPict
             viewModel.removeHome(id)
         },
         onPhoneChanged = { viewModel.onPhoneChanged(id, it) },
-        onOpenCharacter = if (offersPictures) {
-            {
-                viewModel.closeSettings()
-                viewModel.openCharacter(id)
-            }
-        } else {
-            null
-        }
+        people = PeopleCallbacks(
+            onOpenPerson = { personId -> viewModel.openPerson(id, personId) },
+            onAddPerson = { viewModel.onAddPerson(id) }
+        ).takeIf { offersPictures }
     )
 }

@@ -9,7 +9,7 @@ import java.util.Base64
 /*
  * Fitting a drawn picture into one Firestore field: a base64 JPEG of at most
  * [MAX_PICTURE_BASE64_CHARS] characters (the `image.size()` limit in the rules for
- * `character/main` and `illustrations/{day}`).
+ * `portraits/{personId}` and `illustrations/{day}`).
  */
 
 /** Must match the rules: the stored base64 text is at most this long. */
@@ -18,8 +18,8 @@ const val MAX_PICTURE_BASE64_CHARS = 900_000
 /** The largest JPEG whose base64 still fits: 675,000 bytes. */
 const val MAX_PICTURE_JPEG_BYTES = MAX_PICTURE_BASE64_CHARS / 4 * 3
 
-/** The character is shown small and sent with every daily picture: kept modest. */
-const val CHARACTER_EDGE_PX = 768
+/** A portrait is shown small and sent with every daily picture it is in: kept modest. */
+const val PORTRAIT_EDGE_PX = 768
 
 /** A day's picture is shown across the letter and full screen. */
 const val SCENE_EDGE_PX = 1024
@@ -62,10 +62,10 @@ fun fitPictureJpeg(
 /** The stored text: standard base64, one line. */
 fun encodePictureBase64(jpeg: ByteArray): String = Base64.getEncoder().encodeToString(jpeg)
 
-/** The JPEG in a stored field; null when it is not text, too long, not base64, or not a JPEG. */
-fun decodePictureBase64(raw: Any?): ByteArray? {
+/** The JPEG in a stored field; null when it is not text, longer than [maxChars], not base64, or not a JPEG. */
+fun decodePictureBase64(raw: Any?, maxChars: Int = MAX_PICTURE_BASE64_CHARS): ByteArray? {
     val text = raw as? String ?: return null
-    if (text.isEmpty() || text.length > MAX_PICTURE_BASE64_CHARS) return null
+    if (text.isEmpty() || text.length > maxChars) return null
     val bytes = try {
         Base64.getDecoder().decode(text)
     } catch (e: IllegalArgumentException) {

@@ -5,6 +5,7 @@ import com.anohini.letter.core.CaptionEntry
 import com.anohini.letter.family.digest.DigestCardState
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.letters.DailyLetter
+import com.anohini.letter.family.people.PeopleUiState
 import com.anohini.letter.family.photos.PhotoListing
 import com.anohini.letter.family.photos.SentPhoto
 import com.anohini.letter.family.pictures.PictureUiState
@@ -12,8 +13,9 @@ import com.anohini.letter.family.session.timelineErrorMessage
 
 /**
  * Everything the phone keeps live of one home: notes, letters, notices, the photos sent to
- * its frame, Ano's pictures and the weekly digest. Immutable: every listener update is a
- * copy. iOS: `HomeFeedState.swift` (the pictures and digest live in its hooks).
+ * its frame, its people with their portraits, Ano's pictures and the weekly digest.
+ * Immutable: every listener update is a copy. iOS: `HomeFeedState.swift` (the pictures and
+ * digest live in its hooks).
  */
 data class HomeFeedState(
     /** Newest first. */
@@ -32,7 +34,9 @@ data class HomeFeedState(
     val photos: List<SentPhoto> = emptyList(),
     /** False until the photos were read once (the screen of all photos waits for them). */
     val photosLoaded: Boolean = false,
-    /** Ano's pictures: the character, its maker, and the daily pictures. */
+    /** The home's people and their portraits (Ano's illustrated characters of them). */
+    val people: PeopleUiState = PeopleUiState(),
+    /** Ano's daily pictures. */
     val pictures: PictureUiState = PictureUiState(),
     val digest: DigestCardState = DigestCardState.Loading
 ) {

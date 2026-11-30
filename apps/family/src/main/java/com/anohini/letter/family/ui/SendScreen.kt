@@ -36,7 +36,6 @@ import com.anohini.letter.family.photos.SendForm
 import com.anohini.letter.family.photos.frameLine
 import com.anohini.letter.family.photos.photoNoteCounter
 import com.anohini.letter.family.photos.sendButtonLabel
-import com.anohini.letter.family.pictures.CharacterImage
 
 const val SENDING_LABEL = "Sending..."
 const val WORDS_PLACEHOLDER = "A few words for the frame"
@@ -65,14 +64,14 @@ class SendCallbacks(
 fun SendScreen(state: FamilyUiState.Ready, form: SendForm, callbacks: SendCallbacks) {
     BackHandler(onBack = callbacks.onClose)
     val current = form.within(state.homes)
-    val characters = state.feeds.mapNotNull { (id, feed) -> feed.pictures.character?.let { id to it } }.toMap<String, CharacterImage>()
+    val avatars = state.feeds.mapNotNull { (id, feed) -> feed.people.firstPortrait?.let { id to it.jpeg } }.toMap()
     Column(modifier = Modifier.fillMaxSize().feltFill(FamilyFelt.IVORY).windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             PlainIconButton(Icons.Outlined.Close, CLOSE_LABEL, callbacks.onClose, color = Palette.inkMuted)
-            HomeTiles(current.targets, characters, enabled = !current.isSending, onToggle = callbacks.onToggle)
+            HomeTiles(current.targets, avatars, enabled = !current.isSending, onToggle = callbacks.onToggle)
             PhotoSlot(current, callbacks.onPicked, callbacks.onClear, Modifier.padding(top = 6.dp))
             if (current.photo != null) {
                 WordsFields(state.photoNote, enabled = !current.isSending, callbacks, Modifier.padding(top = 14.dp))

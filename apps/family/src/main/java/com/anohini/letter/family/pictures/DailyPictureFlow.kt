@@ -14,28 +14,28 @@ sealed interface DrawOutcome {
 }
 
 /**
- * Ano's picture of a letter's day, drawn in the cloud: the fixed template with the checked
- * scene, and the character as the reference for the person. Nothing else is sent: no letter
- * text, no notes, no camera image (none exists on the family side). The first family phone
- * to store the day's picture wins; a later one shows that one. Never throws (except
- * cancellation).
+ * Ano's picture of a letter's day, drawn in the cloud: the portraits of the people in the
+ * scene (in its order; none when it names nobody), then the fixed template with the checked
+ * scene. Nothing else is sent: no names, no letter text, no notes, no camera image (none
+ * exists on the family side). The first family phone to store the day's picture wins; a
+ * later one shows that one. Never throws (except cancellation).
  */
 class DailyPictureFlow(
     private val repository: PictureRepository,
     private val painter: PicturePainter
 ) {
-    suspend fun draw(householdId: String, request: DrawRequest, character: CharacterImage): DrawOutcome =
+    suspend fun draw(householdId: String, request: DrawRequest, portraits: List<ByteArray>): DrawOutcome =
         try {
             repository.findIllustration(householdId, request.day)?.let { DrawOutcome.Drawn(it) }
-                ?: paintAndSave(householdId, request, character)
+                ?: paintAndSave(householdId, request, portraits)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             DrawOutcome.Failed(e.toRemoteFailure().kind)
         }
 
-    private suspend fun paintAndSave(householdId: String, request: DrawRequest, character: CharacterImage): DrawOutcome {
-        val jpeg = painter.paint(PaintRequest(PictureKind.SCENE, scenePrompt(request.scene), character.jpeg))
+    private suspend fun paintAndSave(householdId: String, request: DrawRequest, portraits: List<ByteArray>): DrawOutcome {
+        val jpeg = painter.paint(PaintRequest(PictureKind.SCENE, scenePrompt(request.scene, portraits.size), portraits))
             ?: return DrawOutcome.NoImage
         return DrawOutcome.Drawn(save(householdId, Illustration(request.day, jpeg, painter.modelName)))
     }

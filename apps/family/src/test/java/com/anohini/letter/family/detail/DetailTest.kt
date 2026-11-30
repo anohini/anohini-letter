@@ -2,6 +2,7 @@ package com.anohini.letter.family.detail
 
 import com.anohini.letter.family.TEST_ZONE
 import com.anohini.letter.family.caption
+import com.anohini.letter.family.home.PersonRequest
 import com.anohini.letter.family.home.Screens
 import com.anohini.letter.family.home.SettingsRequest
 import com.anohini.letter.family.letter
@@ -88,7 +89,7 @@ class DetailTest {
     @Test
     fun `screens over Home open and close, a removed home's screens close`() {
         val open = Screens().openingDetail("h1").openingPhotos("h1").openingSettings(SettingsRequest("h1", focusPhone = true))
-            .sending(true, choosing = "h1").openingCharacter("h1")
+            .sending(true, choosing = "h1").openingPerson(PersonRequest("h1", "p1"))
         assertTrue(open.settings?.focusPhone == true)
         assertEquals("h1", open.sendChoosing)
         val forgotten = open.forgetting("h1")
@@ -96,7 +97,7 @@ class DetailTest {
         assertNull(forgotten.photos)
         assertNull(forgotten.settings)
         assertNull(forgotten.sendChoosing)
-        assertNull(forgotten.character)
+        assertNull(forgotten.person)
         assertTrue(forgotten.isSending)
         assertEquals(open, open.forgetting("h9"))
         assertNull(Screens().sending(false, choosing = "h1").sendChoosing)

@@ -16,12 +16,14 @@ import com.anohini.letter.family.household.PairingRepository
 import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.letters.LetterFeed
 import com.anohini.letter.family.notices.NoticeFeed
+import com.anohini.letter.family.people.PeopleRepository
+import com.anohini.letter.family.people.Person
+import com.anohini.letter.family.people.Portrait
 import com.anohini.letter.family.photos.EncodedPhoto
 import com.anohini.letter.family.photos.PhotoNote
 import com.anohini.letter.family.photos.PhotoRepository
 import com.anohini.letter.family.photos.SenderNameStore
 import com.anohini.letter.family.photos.SentPhoto
-import com.anohini.letter.family.pictures.CharacterImage
 import com.anohini.letter.family.pictures.Illustration
 import com.anohini.letter.family.pictures.PaintRequest
 import com.anohini.letter.family.pictures.PicturePainter
@@ -113,24 +115,9 @@ internal class DemoPhotoRepository(initial: () -> Map<String, List<SentPhoto>>, 
     }
 }
 
-/** The made-up character and pictures, drawn off the main thread on first read. */
-internal class DemoPictureRepository(
-    characters: () -> Map<String, CharacterImage>,
-    illustrations: () -> Map<String, List<Illustration>>
-) : PictureRepository {
-    private val drawnCharacters by lazy(characters)
+/** The made-up pictures, drawn off the main thread on first read. */
+internal class DemoPictureRepository(illustrations: () -> Map<String, List<Illustration>>) : PictureRepository {
     private val drawnIllustrations by lazy(illustrations)
-    private val changed = MutableStateFlow<Map<String, CharacterImage>?>(null)
-
-    override fun character(householdId: String): Flow<CharacterImage?> =
-        changed.map { (it ?: drawnCharacters)[householdId] }.flowOn(Dispatchers.Default)
-
-    override suspend fun saveCharacter(householdId: String, jpeg: ByteArray) {
-        delay(DEMO_WAIT_MILLIS)
-        changed.update { (it ?: drawnCharacters) + (householdId to CharacterImage(jpeg)) }
-    }
-
-    override suspend fun removeCharacter(householdId: String) = changed.update { (it ?: drawnCharacters) - householdId }
 
     override fun illustrations(householdId: String): Flow<List<Illustration>> =
         flow { emit(drawnIllustrations[householdId].orEmpty()) }.flowOn(Dispatchers.Default)
@@ -141,12 +128,52 @@ internal class DemoPictureRepository(
     override suspend fun createIllustration(householdId: String, illustration: Illustration) = Unit
 }
 
-/** Draws the demo character for any photo; never a day's picture (the demo letters have no scene). */
-internal class DemoPainter(private val character: () -> ByteArray) : PicturePainter {
+/** The made-up people and portraits, drawn off the main thread on first read; adding and removing change memory only. */
+internal class DemoPeopleRepository(
+    people: () -> Map<String, List<Person>>,
+    portraits: () -> Map<String, List<Portrait>>,
+    private val kioskUid: String,
+    private val nowMillis: () -> Long
+) : PeopleRepository {
+    private val drawnPeople by lazy(people)
+    private val drawnPortraits by lazy(portraits)
+    private val changedPeople = MutableStateFlow<Map<String, List<Person>>?>(null)
+    private val changedPortraits = MutableStateFlow<Map<String, List<Portrait>>?>(null)
+
+    override fun people(householdId: String): Flow<List<Person>> =
+        changedPeople.map { (it ?: drawnPeople)[householdId].orEmpty() }.flowOn(Dispatchers.Default)
+
+    override fun portraits(householdId: String): Flow<List<Portrait>> =
+        changedPortraits.map { (it ?: drawnPortraits)[householdId].orEmpty() }.flowOn(Dispatchers.Default)
+
+    override suspend fun kioskUid(householdId: String): String = kioskUid
+
+    override suspend fun addPerson(householdId: String, name: String, face: ByteArray): String {
+        delay(DEMO_WAIT_MILLIS)
+        val person = Person("demo-person-${nowMillis()}", name, face, DEMO_UID, nowMillis())
+        changedPeople.update { all -> (all ?: drawnPeople).let { it + (householdId to it[householdId].orEmpty() + person) } }
+        return person.id
+    }
+
+    override suspend fun savePortrait(householdId: String, portrait: Portrait) {
+        changedPortraits.update { all ->
+            (all ?: drawnPortraits).let { it + (householdId to it[householdId].orEmpty().filterNot { old -> old.personId == portrait.personId } + portrait) }
+        }
+    }
+
+    override suspend fun removePerson(householdId: String, personId: String) {
+        delay(DEMO_WAIT_MILLIS)
+        changedPeople.update { all -> (all ?: drawnPeople).let { it + (householdId to it[householdId].orEmpty().filterNot { p -> p.id == personId }) } }
+        changedPortraits.update { all -> (all ?: drawnPortraits).let { it + (householdId to it[householdId].orEmpty().filterNot { p -> p.personId == personId }) } }
+    }
+}
+
+/** Draws the demo portrait for any face photo; never a day's picture (the demo letters have no scene). */
+internal class DemoPainter(private val portrait: () -> ByteArray) : PicturePainter {
     override val modelName: String = "demo"
     override suspend fun paint(request: PaintRequest): ByteArray? {
         delay(DEMO_WAIT_MILLIS * 2)
-        return character()
+        return portrait()
     }
 }
 

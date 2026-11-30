@@ -33,7 +33,7 @@ private const val TAG = "FamilyMainActivity"
  * with as few words as possible.
  *
  * Debug builds: `--es demo homes|one|states|waiting|pairing` (and `--es demoScreen
- * detail|photos|sheet|call|send|character|add`) show made-up homes without Firebase.
+ * detail|photos|sheet|call|send|people|addperson|person|add`) show made-up homes without Firebase.
  *
  * TODO(hackathon): FCM notices.
  */

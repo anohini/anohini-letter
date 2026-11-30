@@ -14,8 +14,11 @@ import com.anohini.letter.family.letters.FirestoreLetterFeed
 import com.anohini.letter.family.notices.FirestoreNoticeFeed
 import com.anohini.letter.family.photos.AndroidPhotoEncoder
 import com.anohini.letter.family.photos.FirestorePhotoRepository
+import com.anohini.letter.family.people.FirestorePeopleRepository
+import com.anohini.letter.family.people.MAX_FACE_EDGE_PX
+import com.anohini.letter.family.people.MAX_FACE_JPEG_BYTES
+import com.anohini.letter.family.people.PeopleFlow
 import com.anohini.letter.family.photos.PrefsSenderNameStore
-import com.anohini.letter.family.pictures.CharacterFlow
 import com.anohini.letter.family.pictures.DailyPictureFlow
 import com.anohini.letter.family.pictures.FirestorePictureRepository
 import com.anohini.letter.family.pictures.GeminiPicturePainter
@@ -32,6 +35,9 @@ fun liveServices(context: Context): FamilyServices {
     val photos = FirestorePhotoRepository(auth)
     val encoder = AndroidPhotoEncoder(app)
     val pictureRepository = FirestorePictureRepository(auth)
+    val peopleRepository = FirestorePeopleRepository(auth)
+    // A person's face photo: smaller than a photo for the frame, to fit its one field.
+    val faceEncoder = AndroidPhotoEncoder(app, maxEdge = MAX_FACE_EDGE_PX, limitBytes = MAX_FACE_JPEG_BYTES)
     val painter = GeminiPicturePainter()
     return FamilyServices(
         auth = auth,
@@ -45,10 +51,11 @@ fun liveServices(context: Context): FamilyServices {
         encoder = encoder,
         digest = DigestFlow(FirestoreDigestRepository(auth), GeminiDigestWriter()),
         senderName = PrefsSenderNameStore(app),
-        // Ano's illustration: the character from one photo, then a cloud picture per letter.
+        // Ano's illustration: each person's portrait from their face photo, then a cloud picture per letter.
         pictures = PictureServices(
             repository = pictureRepository,
-            character = CharacterFlow(encoder, painter, pictureRepository),
+            peopleRepository = peopleRepository,
+            people = PeopleFlow(peopleRepository, faceEncoder, painter),
             daily = DailyPictureFlow(pictureRepository, painter)
         )
     )

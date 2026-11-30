@@ -3,11 +3,15 @@ package com.anohini.letter.family.home
 /** A home's settings sheet, open for one home; [focusPhone] puts the cursor in the number field ("Call" without a number). */
 data class SettingsRequest(val householdId: String, val focusPhone: Boolean = false)
 
+/** A person's card, open over a home's settings. */
+data class PersonRequest(val householdId: String, val personId: String)
+
 /**
  * What shows over Home (the root, every home's card): a home's detail, its photos (over the
  * detail), its settings sheet, Send (with a home chosen from its photos), pairing ("+", or
- * the first run) and the character screen (after pairing, or from the settings).
- * Immutable: every change is a new value. iOS: `Screens.swift`.
+ * the first run) and a person's card (over the settings; Add a person opens with its form,
+ * `FamilyUiState.Ready.addPerson`). Immutable: every change is a new value.
+ * iOS: `Screens.swift`.
  */
 data class Screens(
     val detail: String? = null,
@@ -17,7 +21,7 @@ data class Screens(
     /** Send opened from a home's photos: that home is chosen already. */
     val sendChoosing: String? = null,
     val isAddingHome: Boolean = false,
-    val character: String? = null
+    val person: PersonRequest? = null
 ) {
     fun openingDetail(householdId: String?): Screens = copy(detail = householdId)
 
@@ -30,7 +34,7 @@ data class Screens(
 
     fun addingHome(open: Boolean): Screens = copy(isAddingHome = open)
 
-    fun openingCharacter(householdId: String?): Screens = copy(character = householdId)
+    fun openingPerson(request: PersonRequest?): Screens = copy(person = request)
 
     /** A removed home's screens close. */
     fun forgetting(householdId: String): Screens = copy(
@@ -38,6 +42,6 @@ data class Screens(
         photos = photos.takeUnless { it == householdId },
         sendChoosing = sendChoosing.takeUnless { it == householdId },
         settings = settings.takeUnless { it?.householdId == householdId },
-        character = character.takeUnless { it == householdId }
+        person = person.takeUnless { it?.householdId == householdId }
     )
 }

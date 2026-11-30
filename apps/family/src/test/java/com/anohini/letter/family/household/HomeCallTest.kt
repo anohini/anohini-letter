@@ -1,9 +1,5 @@
 package com.anohini.letter.family.household
 
-import com.anohini.letter.family.pictures.characterConsentText
-import com.anohini.letter.family.pictures.characterInviteText
-import com.anohini.letter.family.pictures.characterRowNote
-import com.anohini.letter.family.pictures.choosePhotoOfLabel
 import com.anohini.letter.family.session.MemoryStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -76,13 +72,5 @@ class HomeCallTest {
         assertEquals("Mom's settings", homeSettingsLabel("Mom"))
         assertEquals("Type the code from\nthe home screen.", PAIRING_PROMPT)
         assertEquals("Who lives there?", WHO_LIVES_THERE_LABEL)
-    }
-
-    @Test
-    fun `the character screen names the person`() {
-        assertEquals("Ano can draw Mom\ninto each letter.", characterInviteText("Mom"))
-        assertEquals("Mom said yes to a picture character made from one photo.", characterConsentText("Mom"))
-        assertEquals("Choose a photo of Mom", choosePhotoOfLabel("Mom"))
-        assertEquals("Made once from one photo, with Mom's OK", characterRowNote("Mom"))
     }
 }

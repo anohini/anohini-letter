@@ -8,10 +8,12 @@ import com.anohini.letter.family.household.KeyValuePhoneNumberStore
 import com.anohini.letter.family.letters.DailyLetter
 import com.anohini.letter.family.letters.LetterFeed
 import com.anohini.letter.family.notices.NoticeFeed
+import com.anohini.letter.family.people.FakeFaceEncoder
+import com.anohini.letter.family.people.FakePeopleRepository
+import com.anohini.letter.family.people.PeopleFlow
 import com.anohini.letter.family.photos.FakePhotoEncoder
 import com.anohini.letter.family.photos.FakePhotoRepository
 import com.anohini.letter.family.photos.FakeSenderNameStore
-import com.anohini.letter.family.pictures.CharacterFlow
 import com.anohini.letter.family.pictures.DailyPictureFlow
 import com.anohini.letter.family.pictures.FakePicturePainter
 import com.anohini.letter.family.pictures.FakePictureRepository
@@ -70,10 +72,12 @@ class FakeServices(now: Long = TEST_NOW) {
     val writer = FakeDigestWriter()
     val senderName = FakeSenderNameStore()
     val pictureRepository = FakePictureRepository()
+    val peopleRepository = FakePeopleRepository()
+    val faceEncoder = FakeFaceEncoder()
     val painter = FakePicturePainter()
     private val clock = { now }
 
-    /** The services; [pictures] adds Ano's pictures (the character screen, the daily drawing). */
+    /** The services; [pictures] adds Ano's pictures and the home's people (the People section, the drawings). */
     fun services(pictures: Boolean = true): FamilyServices = FamilyServices(
         auth = auth,
         pairingRepository = pairing,
@@ -87,7 +91,12 @@ class FakeServices(now: Long = TEST_NOW) {
         digest = DigestFlow(digestRepository, writer, clock = clock, zone = { TEST_ZONE }),
         senderName = senderName,
         pictures = if (pictures) {
-            PictureServices(pictureRepository, CharacterFlow(encoder, painter, pictureRepository), DailyPictureFlow(pictureRepository, painter))
+            PictureServices(
+                pictureRepository,
+                peopleRepository,
+                PeopleFlow(peopleRepository, faceEncoder, painter),
+                DailyPictureFlow(pictureRepository, painter)
+            )
         } else {
             null
         },

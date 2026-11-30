@@ -75,6 +75,21 @@ class LetterMappingTest {
     }
 
     @Test
+    fun `a letter's scene carries the people it names`() {
+        val scene = mapOf(
+            "place" to "veranda",
+            "activity" to "watering the plants",
+            "objects" to listOf("watering can"),
+            "timeOfDay" to "morning",
+            "people" to listOf("Teruko")
+        )
+        assertEquals(
+            LetterScene("veranda", "watering the plants", listOf("watering can"), TimeOfDay.MORNING, listOf("Teruko")),
+            letterOrNull("2026-11-28", valid + ("scene" to scene))?.scene
+        )
+    }
+
+    @Test
     fun `a broken scene never hides the letter`() {
         val letter = letterOrNull("2026-11-28", valid + ("scene" to "sofa"))
         assertEquals("She came back from the field around ten.", letter?.text)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one shot "Take a photo" writes for a person, in the app's cache (FacePhotoActions.kt). -->
+<paths>
+    <cache-path name="face_shots" path="faces/" />
+</paths>

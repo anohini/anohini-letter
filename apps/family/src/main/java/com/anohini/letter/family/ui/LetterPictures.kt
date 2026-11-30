@@ -26,9 +26,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anohini.letter.core.CaptionSource
-import com.anohini.letter.family.pictures.CHARACTER_EDGE_PX
 import com.anohini.letter.family.pictures.Illustration
 import com.anohini.letter.family.pictures.LetterPicture
+import com.anohini.letter.family.pictures.PORTRAIT_EDGE_PX
 import com.anohini.letter.family.pictures.SCENE_EDGE_PX
 
 const val LETTER_PICTURE_LABEL = "Ano's picture of the day"
@@ -93,10 +93,10 @@ fun LetterFigure(picture: LetterPicture, modifier: Modifier = Modifier) {
     }
 }
 
-/** The picture character in a circle on white paper (Send's home tiles, the settings). */
+/** A person's portrait in a circle on white paper (Send's home tiles). */
 @Composable
-fun CharacterAvatar(jpeg: ByteArray, size: Dp, modifier: Modifier = Modifier) {
-    val image = rememberPictureImage("avatar-${jpeg.contentHashCode()}", jpeg, CHARACTER_EDGE_PX / 2)
+fun PortraitAvatar(jpeg: ByteArray, size: Dp, modifier: Modifier = Modifier) {
+    val image = rememberPictureImage("avatar-${jpeg.contentHashCode()}", jpeg, PORTRAIT_EDGE_PX / 2)
     Box(
         modifier = modifier
             .size(size)

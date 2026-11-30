@@ -115,4 +115,39 @@ class LetterSceneTest {
         assertFalse(isDrawableScene(sofa.copy(objects = listOf("flower bed"))))
         assertFalse(isDrawableScene(sofa.copy(place = "veranda", activity = "watching the bird bath")))
     }
+
+    @Test
+    fun `a scene without people has none, as the iOS kiosk writes it`() {
+        assertEquals(emptyList<String>(), sceneOrNull(raw)?.people)
+        assertEquals(emptyList<String>(), sceneOrNull(raw + ("people" to null))?.people)
+        assertEquals(emptyList<String>(), sceneOrNull(raw + ("people" to emptyList<String>()))?.people)
+    }
+
+    @Test
+    fun `the people in the scene are read in the kiosk's order`() {
+        assertEquals(sofa.copy(people = listOf("Teruko", "Ken")), sceneOrNull(raw + ("people" to listOf(" Teruko ", "Ken"))))
+    }
+
+    @Test
+    fun `at most three people, each named once in any case`() {
+        val people = listOf("Teruko", "teruko", "Ken", "Yui", "Hana")
+        assertEquals(listOf("Teruko", "Ken", "Yui"), sceneOrNull(raw + ("people" to people))?.people)
+    }
+
+    @Test
+    fun `blank, over-long or odd names are dropped`() {
+        val people = listOf("", "   ", "a".repeat(21), 7, "Line\nbreak", "a".repeat(20), "Zoë")
+        assertEquals(listOf("a".repeat(20), "Zoë"), sceneOrNull(raw + ("people" to people))?.people)
+    }
+
+    @Test
+    fun `people that are not a list make the scene unreadable`() {
+        assertNull(sceneOrNull(raw + ("people" to "Teruko")))
+        assertNull(sceneOrNull(raw + ("people" to mapOf("0" to "Teruko"))))
+    }
+
+    @Test
+    fun `names are not checked as scene words, they never reach the model`() {
+        assertEquals(listOf("Bed", "Ill"), sceneOrNull(raw + ("people" to listOf("Bed", "Ill")))?.people)
+    }
 }

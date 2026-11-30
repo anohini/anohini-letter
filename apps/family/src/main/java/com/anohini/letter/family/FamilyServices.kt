@@ -44,7 +44,7 @@ class FamilyServices(
     val digest: DigestFlow,
     /** The sender's name for the few words with a photo, kept on this phone. */
     val senderName: SenderNameStore,
-    /** Ano's illustration; null leaves the pictures out (no listener, no cloud call, no character screen). */
+    /** Ano's illustration and a home's people; null leaves them out (no listener, no cloud call, no People section). */
     val pictures: PictureServices? = null,
     val feedRetryDelayMillis: Long = FEED_RETRY_DELAY_MILLIS,
     val photoDeleteTimeoutMillis: Long = PHOTO_DELETE_TIMEOUT_MILLIS,

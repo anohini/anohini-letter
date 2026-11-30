@@ -5,6 +5,7 @@ import com.anohini.letter.family.home.HomeFeedState
 import com.anohini.letter.family.home.Screens
 import com.anohini.letter.family.home.homeCards
 import com.anohini.letter.family.household.HomeList
+import com.anohini.letter.family.people.AddPersonForm
 import com.anohini.letter.family.photos.PhotoChoosing
 import com.anohini.letter.family.photos.PhotoNoteDraft
 import com.anohini.letter.family.photos.SendForm
@@ -41,8 +42,12 @@ sealed interface FamilyUiState {
         val choosing: PhotoChoosing = PhotoChoosing(),
         /** A short line on Home after a send ("Sent to Mom."), for a few seconds. */
         val toast: String? = null,
-        /** Ano's pictures are offered (no picture services, no character screen). */
-        val offersPictures: Boolean = true
+        /** Ano's pictures and a home's people are offered (without picture services: no People section, no drawing). */
+        val offersPictures: Boolean = true,
+        /** This phone's anonymous uid ("Added by you"). */
+        val uid: String? = null,
+        /** Add a person, while it is open over a home's settings: the photo is held here in memory only. */
+        val addPerson: AddPersonForm? = null
     ) : FamilyUiState {
 
         /** The pairing screen: before the first home, and while adding one. */
@@ -62,7 +67,8 @@ sealed interface FamilyUiState {
                 feeds = list.homes.associate { it.householdId to feed(it.householdId) },
                 phoneNumbers = phoneNumbers.filterKeys { it in list },
                 screens = homes.homes.filterNot { it.householdId in list }.fold(screens) { open, gone -> open.forgetting(gone.householdId) },
-                send = send?.within(list)
+                send = send?.within(list),
+                addPerson = addPerson?.takeIf { it.householdId in list }
             )
 
         fun updatingFeed(householdId: String, transform: (HomeFeedState) -> HomeFeedState): Ready {

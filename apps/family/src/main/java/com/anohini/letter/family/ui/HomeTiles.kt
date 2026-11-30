@@ -28,23 +28,22 @@ import androidx.compose.ui.unit.dp
 import com.anohini.letter.designsystem.AnohiniColors
 import com.anohini.letter.family.household.Home
 import com.anohini.letter.family.photos.SendTargets
-import com.anohini.letter.family.pictures.CharacterImage
 
 /**
- * The homes on Send as Deep Indigo felt tiles in two columns: the picture character in a
- * circle (or the name's first letter), the name, and a gold check with a gold stitch when
- * chosen; a tile not chosen is lighter felt. A tap toggles. TalkBack: a toggle per home.
- * iOS: `HomeTiles.swift`.
+ * The homes on Send as Deep Indigo felt tiles in two columns: a portrait of the home's first
+ * person in a circle ([avatars], by household ID; else the name's first letter), the name,
+ * and a gold check with a gold stitch when chosen; a tile not chosen is lighter felt. A tap
+ * toggles. TalkBack: a toggle per home. iOS: `HomeTiles.swift`.
  */
 @Composable
-fun HomeTiles(targets: SendTargets, characters: Map<String, CharacterImage>, enabled: Boolean, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HomeTiles(targets: SendTargets, avatars: Map<String, ByteArray>, enabled: Boolean, onToggle: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth().semantics { contentDescription = "Send to" }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         targets.homes.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { home ->
                     HomeTile(
                         home = home,
-                        character = characters[home.householdId],
+                        avatar = avatars[home.householdId],
                         chosen = home.householdId in targets.chosen,
                         enabled = enabled,
                         onToggle = { onToggle(home.householdId) },
@@ -58,7 +57,7 @@ fun HomeTiles(targets: SendTargets, characters: Map<String, CharacterImage>, ena
 }
 
 @Composable
-private fun HomeTile(home: Home, character: CharacterImage?, chosen: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeTile(home: Home, avatar: ByteArray?, chosen: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val stitch = if (chosen) Stitch(AnohiniColors.WarmGold.copy(alpha = 0.95f), 2.dp, 4.dp) else Stitch.quiet(4.dp)
     Row(
         modifier = modifier
@@ -69,8 +68,8 @@ private fun HomeTile(home: Home, character: CharacterImage?, chosen: Boolean, en
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (character != null) {
-            CharacterAvatar(character.jpeg, 40.dp)
+        if (avatar != null) {
+            PortraitAvatar(avatar, 40.dp)
         } else {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Palette.paperRaised), contentAlignment = Alignment.Center) {
                 Text(home.label.take(1), style = FeltType.tile, color = Palette.ink)

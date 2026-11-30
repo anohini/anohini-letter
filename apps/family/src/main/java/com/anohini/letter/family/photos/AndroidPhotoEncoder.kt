@@ -14,11 +14,16 @@ import java.io.ByteArrayOutputStream
 
 /**
  * Decodes a picked image with downsampling, turns it upright, scales it to at
- * most [MAX_PHOTO_EDGE_PX] on the long edge, and re-encodes it as JPEG under
- * [MAX_PHOTO_BYTES]. `Bitmap.compress` writes no EXIF, so location and camera
- * metadata never leave the phone.
+ * most [maxEdge] on the long edge, and re-encodes it as JPEG under [limitBytes]
+ * (a photo for the frame: [MAX_PHOTO_EDGE_PX], [MAX_PHOTO_BYTES]; a person's face
+ * photo has its own, smaller limits). `Bitmap.compress` writes no EXIF, so
+ * location and camera metadata never leave the phone.
  */
-class AndroidPhotoEncoder(context: Context) : PhotoEncoder {
+class AndroidPhotoEncoder(
+    context: Context,
+    private val maxEdge: Int = MAX_PHOTO_EDGE_PX,
+    private val limitBytes: Int = MAX_PHOTO_BYTES
+) : PhotoEncoder {
 
     private val resolver: ContentResolver = context.applicationContext.contentResolver
 
@@ -42,12 +47,12 @@ class AndroidPhotoEncoder(context: Context) : PhotoEncoder {
     private fun decodeUpright(uri: Uri): Bitmap {
         val bounds = readBounds(uri)
         val options = BitmapFactory.Options().apply {
-            inSampleSize = inSampleSizeFor(bounds.width, bounds.height)
+            inSampleSize = inSampleSizeFor(bounds.width, bounds.height, maxEdge)
         }
         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
             ?: throw PhotoUnreadableException()
         val fix = orientationFix(readExifOrientation(uri))
-        val target = fix.apply(PixelSize(decoded.width, decoded.height)).let { targetSize(it.width, it.height) }
+        val target = fix.apply(PixelSize(decoded.width, decoded.height)).let { targetSize(it.width, it.height, maxEdge) }
         return transform(decoded, fix, target)
     }
 
@@ -81,7 +86,7 @@ class AndroidPhotoEncoder(context: Context) : PhotoEncoder {
     }
 
     private fun compressWithinLimit(bitmap: Bitmap): EncodedPhoto {
-        val fit = firstJpegWithinLimit(qualityLadder()) { quality ->
+        val fit = firstJpegWithinLimit(qualityLadder(), limitBytes) { quality ->
             ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
                 out.toByteArray()

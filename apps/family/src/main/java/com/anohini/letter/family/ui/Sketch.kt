@@ -23,8 +23,8 @@ import com.anohini.letter.designsystem.AnohiniColors
 /*
  * A line drawing in the house style of Ano's pictures (thin ink line, soft colours, plenty of
  * white paper), written as the mockups' SVG: rectangles, circles, ellipses, lines and paths.
- * The waiting envelope and the character screen's example use it; the debug demo renders its
- * made-up pictures with it. iOS: `Sketch.swift` (the same markup draws the same picture).
+ * The waiting envelope uses it; the debug demo renders its made-up pictures and portraits
+ * with it. iOS: `Sketch.swift` (the same markup draws the same picture).
  */
 
 /** One shape of a sketch, in the sketch's own units. */

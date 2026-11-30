@@ -7,8 +7,9 @@ import com.anohini.letter.core.WeeklyDigest
 import com.anohini.letter.family.digest.currentWeek
 import com.anohini.letter.family.household.Home
 import com.anohini.letter.family.letters.DailyLetter
+import com.anohini.letter.family.people.Person
+import com.anohini.letter.family.people.Portrait
 import com.anohini.letter.family.photos.SentPhoto
-import com.anohini.letter.family.pictures.CharacterImage
 import com.anohini.letter.family.pictures.Illustration
 import com.anohini.letter.family.ui.Sketch
 import java.time.LocalDate
@@ -64,9 +65,11 @@ class DemoWorld(private val now: Long, private val zone: ZoneId, val mode: DemoM
             DemoMode.PAIRING -> emptyList()
         }
 
-    /** A home just paired has no character yet. */
-    val freshCharacter: Boolean
-        get() = screen == "character"
+    /** Mom's home terminal (for "Added on the home terminal"). */
+    val kioskUid = "demo-kiosk"
+
+    /** Teruko, added on Mom's terminal (her card opens with `--es demoScreen person`). */
+    val terukoId = "demo-teruko"
 
     fun letters(householdId: String): List<DailyLetter> = when (householdId) {
         mom.householdId -> if (mode == DemoMode.WAITING) listOf(letter(today.minusDays(2), MOM_EARLIER, CaptionSource.ON_DEVICE, at(yesterday, 6, 25))) else momLetters()
@@ -107,14 +110,21 @@ class DemoWorld(private val now: Long, private val zone: ZoneId, val mode: DemoM
         return mapOf(mom.householdId to if (waiting) emptyList() else all, dad.householdId to forDad, grandma.householdId to emptyList())
     }
 
-    fun characters(): Map<String, CharacterImage> =
-        if (freshCharacter) emptyMap() else mapOf(mom.householdId to CharacterImage(sketchJpeg(MOM_CHARACTER, 512)))
+    /** Mom's people: Teruko added on the terminal (with her portrait), Haruto added by this phone (not drawn yet). */
+    fun people(): Map<String, List<Person>> {
+        val teruko = Person(terukoId, "Teruko", sketchJpeg(MOM_CHARACTER, 512), kioskUid, at(today.minusDays(9), 10, 0))
+        val haruto = Person("demo-haruto", "Haruto", sketchJpeg(HARUTO_PHOTO, 480), DEMO_UID, at(today.minusDays(2), 18, 0))
+        return mapOf(mom.householdId to listOf(teruko, haruto))
+    }
+
+    fun portraits(): Map<String, List<Portrait>> =
+        mapOf(mom.householdId to listOf(Portrait(terukoId, sketchJpeg(MOM_CHARACTER, 512), "demo")))
 
     fun illustrations(): Map<String, List<Illustration>> {
         val momPicture = Illustration(yesterday, sketchJpeg(MOM_WATERING, 900), "demo")
         val dadPicture = Illustration(yesterday, sketchJpeg(DAD_READING, 900), "demo")
         return mapOf(
-            mom.householdId to if (freshCharacter) emptyList() else listOf(momPicture),
+            mom.householdId to listOf(momPicture),
             dad.householdId to if (mode == DemoMode.TWO || mode == DemoMode.WAITING) listOf(dadPicture) else emptyList()
         )
     }

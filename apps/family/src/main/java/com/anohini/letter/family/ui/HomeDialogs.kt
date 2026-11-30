@@ -19,6 +19,7 @@ import com.anohini.letter.family.household.homeLabelInput
 const val REMOVE_LABEL = "Remove"
 const val KEEP_LABEL = "Keep"
 const val SAVE_LABEL = "Save"
+const val CANCEL_LABEL = "Cancel"
 
 /** "Rename": the home's name on this phone, in a felt dialog. iOS: `HomeDialogs.swift`. */
 @Composable

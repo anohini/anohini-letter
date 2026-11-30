@@ -36,26 +36,27 @@ private const val TAG = "GeminiPicturePainter"
 private const val JPEG_MIME = "image/jpeg"
 
 /**
- * Draws the character and the daily pictures with Gemini through Firebase AI Logic, cloud
- * only (on-device models produce text only): one reference JPEG and the template prompt
- * in, the first drawn image out, fitted as a JPEG for Firestore. A refusal (blocked prompt
- * or image) is "no image", not an error.
+ * Draws the portraits and the daily pictures with Gemini through Firebase AI Logic, cloud
+ * only (on-device models produce text only): the reference JPEGs (the face photo for a
+ * portrait; the portraits in the scene, or none, for a day) and the template prompt in, the
+ * first drawn image out, fitted as a JPEG for Firestore. A refusal (blocked prompt or image)
+ * is "no image", not an error.
  */
 @OptIn(PublicPreviewAPI::class)
 class GeminiPicturePainter(
     override val modelName: String = PICTURE_MODEL
 ) : PicturePainter {
 
-    private val characterModel: GenerativeModel by lazy { buildModel(AspectRatio.SQUARE_1x1) }
+    private val portraitModel: GenerativeModel by lazy { buildModel(AspectRatio.SQUARE_1x1) }
     private val sceneModel: GenerativeModel by lazy { buildModel(AspectRatio.LANDSCAPE_4x3) }
 
     override suspend fun paint(request: PaintRequest): ByteArray? =
         try {
-            val model = if (request.kind == PictureKind.CHARACTER) characterModel else sceneModel
-            // The image first, then the words, as Gemini recommends for image-and-text prompts.
+            val model = if (request.kind == PictureKind.PORTRAIT) portraitModel else sceneModel
+            // The images first, then the words, as Gemini recommends for image-and-text prompts.
             val response = model.generateContent(
                 content {
-                    inlineData(request.referenceJpeg, JPEG_MIME)
+                    request.references.forEach { jpeg -> inlineData(jpeg, JPEG_MIME) }
                     text(request.prompt)
                 }
             )
@@ -89,7 +90,7 @@ class GeminiPicturePainter(
             ?.firstOrNull { !it.isThought }
             ?.image
 
-    private fun edgeFor(kind: PictureKind): Int = if (kind == PictureKind.CHARACTER) CHARACTER_EDGE_PX else SCENE_EDGE_PX
+    private fun edgeFor(kind: PictureKind): Int = if (kind == PictureKind.PORTRAIT) PORTRAIT_EDGE_PX else SCENE_EDGE_PX
 
     private fun kindOf(e: Exception): RemoteErrorKind =
         if (e is RequestTimeoutException || e is IOException || e.cause is IOException) {

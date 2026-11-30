@@ -4,6 +4,7 @@ import com.anohini.letter.core.WeeklyDigest
 import com.anohini.letter.family.digest.DigestCardState
 import com.anohini.letter.family.digest.currentWeek
 import com.anohini.letter.family.home.HomeCardBody
+import com.anohini.letter.family.home.Screens
 import com.anohini.letter.family.home.SettingsRequest
 import com.anohini.letter.family.household.Home
 import com.anohini.letter.family.household.HomeList
@@ -95,7 +96,7 @@ class FamilyViewModelTest {
     }
 
     @Test
-    fun `pairing adds the home with its name and number, then offers the picture character`() = runTest(dispatcher) {
+    fun `pairing adds the home with its name and number, then Home`() = runTest(dispatcher) {
         fakes.pairing.codes = mapOf("123456" to PairingCodeRecord("h1", Long.MAX_VALUE))
         val vm = viewModel()
         vm.onCodeChanged("123 456")
@@ -106,7 +107,7 @@ class FamilyViewModelTest {
         runCurrent()
         val ready = vm.ready()
         assertEquals(listOf(mom), ready.homes.homes)
-        assertEquals("h1", ready.screens.character)
+        assertEquals(Screens(), ready.screens)
         assertFalse(ready.showsPairing)
         assertEquals("0268-00-0000", ready.phoneNumbers["h1"])
         assertEquals(mapOf("phone.h1" to "0268-00-0000"), fakes.phoneStorage.values)
@@ -142,15 +143,22 @@ class FamilyViewModelTest {
     }
 
     @Test
-    fun `without picture services pairing goes straight to Home`() = runTest(dispatcher) {
+    fun `without picture services there are no people to add`() = runTest(dispatcher) {
         fakes.pairing.codes = mapOf("123456" to PairingCodeRecord("h1", Long.MAX_VALUE))
         val vm = FamilyViewModel(fakes.services(pictures = false))
         runCurrent()
         vm.onCodeChanged("123456")
         vm.onPairClicked()
         runCurrent()
-        assertNull(vm.ready().screens.character)
         assertFalse(vm.ready().offersPictures)
+        vm.onAddPerson("h1")
+        assertNull(vm.ready().addPerson)
+    }
+
+    @Test
+    fun `the phone's uid is known once started`() = runTest(dispatcher) {
+        val vm = viewModel(listOf(mom))
+        assertEquals("family-uid", vm.ready().uid)
     }
 
     @Test
