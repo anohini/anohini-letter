@@ -27,7 +27,6 @@ import com.anohini.letter.kiosk.letter.DailyLetters
 import com.anohini.letter.kiosk.letter.FileLetterStore
 import com.anohini.letter.kiosk.letter.FirebaseLetterAuthor
 import com.anohini.letter.kiosk.letter.FirebaseSceneAuthor
-import com.anohini.letter.kiosk.letter.LETTER_NIGHT_WRITE_FROM
 import com.anohini.letter.kiosk.letter.LetterConfig
 import com.anohini.letter.kiosk.letter.LetterOutbox
 import com.anohini.letter.kiosk.letter.LetterSchedule
@@ -165,11 +164,8 @@ private fun createDailyLetters(
         scenes = FirebaseSceneAuthor(captionConfig, tierCooldown, registeredNames = { faceRegistry?.names().orEmpty() }),
         outbox = LetterOutbox { letter -> sender.send(household.state.mapNotNull { it.householdId }.first(), letter) },
         schedule = LetterSchedule(
-            LetterConfig(
-                darkSettleMillis = BuildConfig.LETTER_DARK_SETTLE_MILLIS,
-                nightWriteFrom = if (BuildConfig.DEBUG) null else LETTER_NIGHT_WRITE_FROM,
-                morningSendsNextDayOnly = !BuildConfig.DEBUG
-            )
+            // The 19:00 and next-morning rules hold in debug builds too (owner, 2026-12-01).
+            LetterConfig(darkSettleMillis = BuildConfig.LETTER_DARK_SETTLE_MILLIS)
         ),
         upAt = { realMillis -> debugClock?.upAtMillis(realMillis) ?: realMillis },
         log = { message, error -> if (error == null) Log.i(LETTER_TAG, message) else Log.w(LETTER_TAG, message, error) },

@@ -337,7 +337,8 @@ settled; raise a question with the owner before changing any of them.
     deletes.
   - Debug builds: "Write the letter now" (from today's notes so far; they
     are then deleted) and "Send the letter now" (as if the morning were
-    now), and no 19:00 or next-day rule, so the demo needs no night.
+    now). The 19:00 and next-day rules hold in debug builds too (owner,
+    2026-12-01; they were dropped there before, so the demo needed no night).
   Why: Kenichi reads one letter about yesterday on the morning train, and
   it arrives when the room wakes up; the day's notes never leave the
   terminal, only the finished letter does.

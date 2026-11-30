@@ -265,9 +265,9 @@ struct DailyLettersTests {
         #expect(outbox.sent.map(\.upAtMillis) == [now()])
     }
 
-    @Test("the debug config drops the guards and settles in a minute")
+    @Test("the debug config keeps the guards and settles in a minute")
     func debugConfig() {
-        #expect(LetterConfig.debug == LetterConfig(darkSettleMillis: 60_000, nightWriteFrom: nil, morningSendsNextDayOnly: false))
+        #expect(LetterConfig.debug == LetterConfig(darkSettleMillis: 60_000, nightWriteFrom: LocalTime(hour: 19), morningSendsNextDayOnly: true))
         #expect(LetterConfig() == LetterConfig(
             darkSettleMillis: 600_000,
             nightWriteFrom: LocalTime(hour: 19),

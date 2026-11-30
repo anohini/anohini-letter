@@ -13,7 +13,7 @@ public let debugLetterDarkSettleMillis: Int64 = 60 * 1_000
 
 /// A darkness that settles before this local time is not the end of the day and writes no
 /// letter (an afternoon with the lights off, dark again at dawn after a night-time light).
-/// The night window of docs/experience.md section 5. Debug builds have none.
+/// The night window of docs/experience.md section 5.
 public let letterNightWriteFrom = LocalTime(hour: 19)
 
 /// If the room has not gone dark by this local time, Ano writes the day's letter anyway.
@@ -28,12 +28,12 @@ public let letterRetryMillis: Int64 = 10 * 60 * 1_000
 /// Ano's daily letter (docs/decisions.md, "The daily letter, written on the device at night and sent in the morning").
 public struct LetterConfig: Equatable, Sendable {
     public let darkSettleMillis: Int64
-    /// A night settled before this local time writes nothing; nil: any time (debug builds).
+    /// A night settled before this local time writes nothing; nil: any time.
     public let nightWriteFrom: LocalTime?
     public let latestWrite: LocalTime
     /// Only a morning on a later day than the letter's sends it, so a light in the small hours
     /// (or the lights on again the same evening) does not send it as "she is up". False: any
-    /// morning (debug builds, so the light can be tried at any hour).
+    /// morning.
     public let morningSendsNextDayOnly: Bool
     /// A day runs from this local time to the same time the next day, so a letter written
     /// after midnight is still about the day before. The late wake-up window's start (04:00).
@@ -58,10 +58,7 @@ public struct LetterConfig: Equatable, Sendable {
         self.sendDeadline = sendDeadline
     }
 
-    /// Debug builds: a short dark settle, and no evening or next-morning rule, so the demo needs no night.
-    public static let debug = LetterConfig(
-        darkSettleMillis: debugLetterDarkSettleMillis,
-        nightWriteFrom: nil,
-        morningSendsNextDayOnly: false
-    )
+    /// Debug builds: a short dark settle; the 19:00 and next-morning rules hold as in release
+    /// (owner, 2026-12-01).
+    public static let debug = LetterConfig(darkSettleMillis: debugLetterDarkSettleMillis)
 }

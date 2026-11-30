@@ -13,7 +13,7 @@ const val LETTER_DARK_SETTLE_MILLIS = 10L * 60L * 1000L
 /**
  * A darkness that settles before this local time is not the end of the day and writes no
  * letter (an afternoon with the lights off, dark again at dawn after a night-time light).
- * The night window of docs/experience.md section 5. Debug builds have none.
+ * The night window of docs/experience.md section 5.
  */
 val LETTER_NIGHT_WRITE_FROM: LocalTime = LocalTime.of(19, 0)
 
@@ -29,13 +29,13 @@ const val LETTER_RETRY_MILLIS = 10L * 60L * 1000L
 /** Ano's daily letter (docs/decisions.md, "The daily letter, written on the device at night and sent in the morning"). */
 data class LetterConfig(
     val darkSettleMillis: Long = LETTER_DARK_SETTLE_MILLIS,
-    /** A night settled before this local time writes nothing; null: any time (debug builds). */
+    /** A night settled before this local time writes nothing; null: any time. */
     val nightWriteFrom: LocalTime? = LETTER_NIGHT_WRITE_FROM,
     val latestWrite: LocalTime = LETTER_LATEST_WRITE,
     /**
      * Only a morning on a later day than the letter's sends it, so a light in the small hours
      * (or the lights on again the same evening) does not send it as "she is up". False: any
-     * morning (debug builds, so the light can be tried at any hour).
+     * morning.
      */
     val morningSendsNextDayOnly: Boolean = true,
     /**
