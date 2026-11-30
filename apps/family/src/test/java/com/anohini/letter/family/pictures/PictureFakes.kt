@@ -17,21 +17,6 @@ class FakePicturePainter : PicturePainter {
     }
 }
 
-/** The bundled style-reference drawing: [STYLE], or [error] when it cannot be read. */
-class FakeStyleReference(var error: Exception? = null) : StyleReference {
-    override fun jpeg(): ByteArray {
-        error?.let { throw it }
-        return STYLE.copyOf()
-    }
-
-    companion object {
-        val STYLE = byteArrayOf(-1, -40, 77, 77)
-    }
-}
-
-/** Whether [references] carries the fake style reference anywhere. */
-fun carriesStyle(references: List<ByteArray>): Boolean = references.any { it.contentEquals(FakeStyleReference.STYLE) }
-
 class FakePictureRepository : PictureRepository {
     val illustrationFlow = MutableSharedFlow<List<Illustration>>(replay = 1)
 

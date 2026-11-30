@@ -52,18 +52,6 @@ struct DailyPictureFlowTests {
         #expect(sent.first?.prompt.contains("Hana") == false)
     }
 
-    @Test("a day's picture never carries the portraits' style reference, with people or without")
-    func noStyleReference() async throws {
-        let styleReference = try #require(bundledPortraitStyleReference)
-        _ = await flow.draw(householdId: "h1", request: request)
-        let named = DrawRequest(day: LocalDay(year: 2026, month: 11, day: 29)!, scene: scene.copy(people: ["Ken"]), portraits: [portrait("p-ken", 3)])
-        _ = await flow.draw(householdId: "h1", request: named)
-        let sent = painter.requests
-        #expect(sent.count == 2)
-        #expect(sent.allSatisfy { $0.kind == .scene && !$0.references.contains(styleReference) })
-        #expect(sent.map(\.references) == [[], [portrait("p-ken", 3).jpeg]])
-    }
-
     @Test("the drawn picture is stored for the day with the model name")
     func stored() async {
         let outcome = await flow.draw(householdId: "h1", request: request)

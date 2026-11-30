@@ -26,25 +26,16 @@ public enum PortraitDrawOutcome: Sendable, Equatable {
 
 /// A home's people, from a family phone: add a person (the name and the photo given with
 /// their OK), draw their portrait in the cloud from the stored face (again, on "Draw again"),
-/// and remove them with their portrait. Only the style reference, the face and the portrait
-/// template go to the image model: never the name. Never throws.
+/// and remove them with their portrait. Only the face and the portrait template go to the
+/// image model: never the name. Never throws.
 public struct PeopleFlow: Sendable {
     private let repository: any PeopleRepository
     private let painter: any PicturePainter
-    /// The drawing every portrait copies (`bundledPortraitStyleReference` in the app); without
-    /// it no portrait is drawn, as the prompt speaks of it.
-    private let styleReference: Data?
     private let writeTimeoutSeconds: Double
 
-    public init(
-        repository: any PeopleRepository,
-        painter: any PicturePainter,
-        styleReference: Data?,
-        writeTimeoutSeconds: Double = personWriteTimeoutSeconds
-    ) {
+    public init(repository: any PeopleRepository, painter: any PicturePainter, writeTimeoutSeconds: Double = personWriteTimeoutSeconds) {
         self.repository = repository
         self.painter = painter
-        self.styleReference = styleReference
         self.writeTimeoutSeconds = writeTimeoutSeconds
     }
 
@@ -70,12 +61,11 @@ public struct PeopleFlow: Sendable {
         }
     }
 
-    /// Sends the person's stored face, then the style reference, with the portrait template
-    /// (1:1) and stores the drawing as `portraits/{id}` (replacing an older one).
+    /// Sends the person's stored face with the portrait template (1:1) and stores the drawing
+    /// as `portraits/{id}` (replacing an older one).
     public func drawPortrait(householdId: String, person: Person) async -> PortraitDrawOutcome {
-        guard let styleReference else { return .failed(.other) }
         do {
-            let request = portraitPaintRequest(styleReference: styleReference, face: person.face)
+            let request = PaintRequest(kind: .portrait, prompt: characterPrompt(), references: [person.face])
             guard let jpeg = try await painter.paint(request) else { return .noImage }
             // Removed meanwhile (the caller cancels): no portrait without its person.
             try Task.checkCancellation()

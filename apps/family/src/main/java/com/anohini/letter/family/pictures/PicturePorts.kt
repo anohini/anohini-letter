@@ -15,10 +15,9 @@ enum class PictureKind { PORTRAIT, SCENE }
 
 /**
  * Everything that goes to the image model: the fixed-template prompt and the reference
- * images (JPEGs), sent in order before the words. For a portrait they are the person's face
- * photo and then the fixed style reference ([StyleReference]); for a day they are the
- * portraits of the people in the scene, in order (none when the scene names nobody), and
- * never the style reference. No names, no letter text, no notes, no camera image.
+ * images (JPEGs), sent before the words. For a portrait the one reference is the person's
+ * face photo; for a day they are the portraits of the people in the scene, in order (none
+ * when the scene names nobody). No names, no letter text, no notes, no camera image.
  */
 class PaintRequest(val kind: PictureKind, val prompt: String, val references: List<ByteArray>) {
     override fun equals(other: Any?): Boolean =
@@ -28,15 +27,6 @@ class PaintRequest(val kind: PictureKind, val prompt: String, val references: Li
 
     override fun hashCode(): Int =
         (31 * kind.hashCode() + prompt.hashCode()) * 31 + references.fold(0) { hash, jpeg -> 31 * hash + jpeg.contentHashCode() }
-}
-
-/**
- * The fixed style-reference drawing every portrait request carries first (bundled once, in
- * `shared/core`, for both apps), so the model copies one style, framing and level of detail.
- */
-fun interface StyleReference {
-    /** The drawing as a JPEG; read once and kept. Throws when it cannot be read. */
-    fun jpeg(): ByteArray
 }
 
 /** The cloud image model, through Firebase AI Logic. */

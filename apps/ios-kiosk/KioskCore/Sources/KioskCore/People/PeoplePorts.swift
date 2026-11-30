@@ -30,8 +30,7 @@ public protocol PortraitPainter: Sendable {
     /// The model's name, stored with each portrait.
     var modelName: String { get }
 
-    /// Draws a portrait from `images` (JPEGs, sent in this order before `prompt`: the face,
-    /// then the style reference; `portraitImages`) and `prompt` in one call: the stored JPEG
-    /// (1:1, within `maxPortraitJpegBytes`), or nil when the model drew nothing. Never retries.
-    func paint(prompt: String, images: [Data]) async throws -> Data?
+    /// Draws a portrait from `face` (a JPEG) and `prompt` in one call: the stored JPEG (1:1,
+    /// within `maxPortraitJpegBytes`), or nil when the model drew nothing. Never retries.
+    func paint(prompt: String, face: Data) async throws -> Data?
 }

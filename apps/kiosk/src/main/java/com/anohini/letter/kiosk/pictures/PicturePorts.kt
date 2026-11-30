@@ -2,10 +2,8 @@ package com.anohini.letter.kiosk.pictures
 
 /*
  * Ano's portraits of the home's people (owner decisions 2026-11-30): each one is drawn in the
- * cloud from the person's stored face photo, the photo they agreed to when it was taken,
- * after the fixed style-reference drawing both apps send first. The ports to the image model
- * and to that bundled drawing, so the people flow (and the order of the images) is
- * unit-testable.
+ * cloud from the person's stored face photo, the photo they agreed to when it was taken.
+ * The port to the image model, so the people flow is unit-testable.
  */
 
 /** Why a portrait was not drawn. */
@@ -27,19 +25,9 @@ interface PortraitPainter {
     val modelName: String
 
     /**
-     * Draws the portrait from [references] (JPEGs, sent in this order before [prompt]: the
-     * person's face photo, then the style reference) with [prompt], in one call: a JPEG
-     * within [MAX_PICTURE_JPEG_BYTES], or null when the model drew nothing. Throws only
-     * [PictureFailure]. Never retries and never keeps [references].
+     * Draws the portrait from [photoJpeg] (the person's face photo) with [prompt], in one
+     * call: a JPEG within [MAX_PICTURE_JPEG_BYTES], or null when the model drew nothing.
+     * Throws only [PictureFailure]. Never retries and never keeps [photoJpeg].
      */
-    suspend fun paint(prompt: String, references: List<ByteArray>): ByteArray?
-}
-
-/**
- * The fixed style-reference drawing every portrait request carries first (bundled once, in
- * `shared/core`, for both apps), so the model copies one style, framing and level of detail.
- */
-fun interface StyleReference {
-    /** The drawing as a JPEG; read once and kept. Throws when it cannot be read. */
-    fun jpeg(): ByteArray
+    suspend fun paint(prompt: String, photoJpeg: ByteArray): ByteArray?
 }

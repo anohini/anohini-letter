@@ -9,11 +9,10 @@ let portraitModelName = "gemini-2.5-flash-image"
 private let jpegMime = "image/jpeg"
 
 /// Draws a person's portrait with Gemini through Firebase AI Logic, in the cloud (on-device
-/// models produce text only): the images in their order (the face photo, then the style
-/// reference) and `characterPrompt()` in (the images first, as Gemini recommends; never a name),
-/// 1:1, the first drawn image out, fitted as the stored JPEG (`fitDrawing`). A refusal
-/// (blocked prompt or stopped answer) or a reply without an image is "no image", not an
-/// error. Never retries. iOS family: `GeminiPicturePainter.swift`.
+/// models produce text only): the face photo and `characterPrompt()` in (the image first, as
+/// Gemini recommends; never a name), 1:1, the first drawn image out, fitted as the stored JPEG
+/// (`fitDrawing`). A refusal (blocked prompt or stopped answer) or a reply without an image
+/// is "no image", not an error. Never retries. iOS family: `GeminiPicturePainter.swift`.
 struct GeminiPortraitPainter: PortraitPainter {
     let modelName: String
 
@@ -21,12 +20,10 @@ struct GeminiPortraitPainter: PortraitPainter {
         self.modelName = modelName
     }
 
-    func paint(prompt: String, images: [Data]) async throws -> Data? {
+    func paint(prompt: String, face: Data) async throws -> Data? {
         let response: GenerateContentResponse
         do {
-            let imageParts: [any Part] = images.map { InlineDataPart(data: $0, mimeType: jpegMime) }
-            let parts: [any Part] = imageParts + [TextPart(prompt)]
-            response = try await model().generateContent([ModelContent(role: "user", parts: parts)])
+            response = try await model().generateContent(InlineDataPart(data: face, mimeType: jpegMime), prompt)
         } catch GenerateContentError.promptBlocked {
             KioskLog.people.warning("Portrait prompt was blocked")
             return nil

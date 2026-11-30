@@ -16,7 +16,6 @@ import com.anohini.letter.family.photos.FakePhotoRepository
 import com.anohini.letter.family.photos.FakeSenderNameStore
 import com.anohini.letter.family.pictures.DailyPictureFlow
 import com.anohini.letter.family.pictures.FakePicturePainter
-import com.anohini.letter.family.pictures.FakeStyleReference
 import com.anohini.letter.family.pictures.FakePictureRepository
 import com.anohini.letter.family.session.FakeAuth
 import com.anohini.letter.family.session.FakeCaptionFeed
@@ -76,7 +75,6 @@ class FakeServices(now: Long = TEST_NOW) {
     val peopleRepository = FakePeopleRepository()
     val faceEncoder = FakeFaceEncoder()
     val painter = FakePicturePainter()
-    val style = FakeStyleReference()
     private val clock = { now }
 
     /** The services; [pictures] adds Ano's pictures and the home's people (the People section, the drawings). */
@@ -96,7 +94,7 @@ class FakeServices(now: Long = TEST_NOW) {
             PictureServices(
                 pictureRepository,
                 peopleRepository,
-                PeopleFlow(peopleRepository, faceEncoder, painter, style),
+                PeopleFlow(peopleRepository, faceEncoder, painter),
                 DailyPictureFlow(pictureRepository, painter)
             )
         } else {

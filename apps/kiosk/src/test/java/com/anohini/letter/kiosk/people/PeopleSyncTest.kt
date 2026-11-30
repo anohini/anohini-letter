@@ -27,21 +27,12 @@ class PeopleSyncTest {
         drawn()
     }
     private val painter = FakePortraitPainter()
-    private val style = FakeStyleReference()
     private val household = MutableStateFlow(PeopleHousehold("h1", paired = true))
     private val shot = byteArrayOf(-1, -40, 9, 9)
     private val logged = mutableListOf<String>()
 
     private fun TestScope.started(): PeopleSync {
-        val sync = PeopleSync(
-            faces,
-            links,
-            repository,
-            painter,
-            style,
-            scope = backgroundScope,
-            log = { message, error -> logged += "$message ${error ?: ""}" }
-        )
+        val sync = PeopleSync(faces, links, repository, painter, scope = backgroundScope, log = { message, error -> logged += "$message ${error ?: ""}" })
         backgroundScope.launch { sync.run(household) }
         runCurrent()
         return sync
@@ -77,49 +68,6 @@ class PeopleSyncTest {
         runCurrent()
         assertEquals(listOf(characterPrompt()), painter.prompts)
         assertFalse(painter.prompts.single().contains("Hana"))
-    }
-
-    @Test
-    fun `a portrait request carries the face photo first, then the style reference`() = runTest {
-        val sync = started()
-        faces.faces = listOf("Hana" to byteArrayOf(5))
-        sync.added("Hana", shot)
-        runCurrent()
-        assertImages(listOf(shot, FakeStyleReference.STYLE), painter.references.single())
-    }
-
-    @Test
-    fun `Draw again and the backfill send the face photo first too`() = runTest {
-        repository.list(RemotePerson("idKen", "Ken", base64Of(ONE_FACE), 10L))
-        val sync = started()
-        assertImages(listOf(ONE_FACE, FakeStyleReference.STYLE), painter.references.single())
-
-        sync.drawAgain("Ken")
-        runCurrent()
-        assertEquals(2, painter.references.size)
-        assertImages(listOf(ONE_FACE, FakeStyleReference.STYLE), painter.references.last())
-    }
-
-    @Test
-    fun `without the style reference nothing goes to the model and the drawing fails`() = runTest {
-        style.error = IllegalStateException("unreadable")
-        val sync = started()
-        faces.faces = listOf("Hana" to byteArrayOf(5))
-        sync.added("Hana", shot)
-        runCurrent()
-        assertTrue(painter.references.isEmpty())
-        assertTrue(repository.savedPortraits.isEmpty())
-        assertEquals(setOf("hana"), sync.state.value.failed)
-
-        style.error = null
-        sync.drawAgain("Hana")
-        runCurrent()
-        assertImages(listOf(shot, FakeStyleReference.STYLE), painter.references.single())
-        assertEquals(emptySet<String>(), sync.state.value.failed)
-    }
-
-    private fun assertImages(expected: List<ByteArray>, actual: List<ByteArray>) {
-        assertEquals(expected.map { it.toList() }, actual.map { it.toList() })
     }
 
     @Test

@@ -43,7 +43,6 @@ import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpRule
 import com.anohini.letter.kiosk.people.FilePersonLinkStore
 import com.anohini.letter.kiosk.people.PeopleSync
-import com.anohini.letter.kiosk.pictures.BundledStyleReference
 import com.anohini.letter.kiosk.pictures.GeminiPortraitPainter
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
@@ -186,10 +185,10 @@ private const val SAMPLE_FACES_DIR = "faces"
 /**
  * The home's one list of people (`people`) and their portraits (`portraits`), shared with the
  * family's phones: faces added elsewhere are registered here, and this terminal's people are
- * uploaded and drawn (in the cloud, from the fixed style reference and their face photo;
- * names never go to a model) once a family phone is paired. Which registered name is which
- * person is noted beside the face index in `noBackupFilesDir/faces` (never synced or backed
- * up). Its work runs on its own scope, closed with the face controller.
+ * uploaded and drawn (in the cloud, from their face photo; names never go to a model) once a
+ * family phone is paired. Which registered name is which person is noted beside the face
+ * index in `noBackupFilesDir/faces` (never synced or backed up). Its work runs on its own
+ * scope, closed with the face controller.
  */
 private fun createPeopleSync(context: Context, registry: FaceRegistry, auth: FirebaseKioskAuth): PeopleSync =
     PeopleSync(
@@ -197,8 +196,6 @@ private fun createPeopleSync(context: Context, registry: FaceRegistry, auth: Fir
         links = FilePersonLinkStore(FaceRegistry.directory(context.noBackupFilesDir)),
         repository = FirestorePeopleRepository(auth),
         painter = GeminiPortraitPainter(),
-        // The one style-reference drawing, sent first with every portrait (shared/core, read once).
-        styleReference = BundledStyleReference(context),
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         log = { message, error -> if (error == null) Log.i(PEOPLE_TAG, message) else Log.w(PEOPLE_TAG, message, error) }
     )

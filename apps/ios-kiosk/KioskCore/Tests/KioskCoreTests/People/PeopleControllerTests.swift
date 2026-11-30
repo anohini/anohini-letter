@@ -55,7 +55,7 @@ struct PeopleControllerTests {
         harness.painter.release()
         #expect(await eventually { harness.controller.jobs == PortraitJobs() })
         #expect(harness.painter.prompts == [characterPrompt(), characterPrompt()])
-        #expect(harness.painter.images == [[fakeJpeg(1), fakeStyleReference], [fakeJpeg(3), fakeStyleReference]])
+        #expect(harness.painter.faces == [fakeJpeg(1), fakeJpeg(3)])
         #expect(harness.painter.prompts.allSatisfy { !$0.contains("Hana") && !$0.contains("Yui") })
         #expect(harness.repository.writes.first == .portrait(personId: "a", image: fakeJpeg(0x77), model: "test-image-model"))
         #expect(harness.controller.entries.map(\.status) == [.drawn, .drawn, .drawn])
@@ -92,7 +92,7 @@ struct PeopleControllerTests {
         #expect(harness.controller.entries.last?.status == .drawing)
         harness.painter.release()
         #expect(await eventually { harness.repository.portraitWrites == ["new-1"] })
-        #expect(harness.painter.images == [[fakeJpeg(5), fakeStyleReference]])
+        #expect(harness.painter.faces == [fakeJpeg(5)])
         #expect(await eventually { harness.controller.entries.last?.status == .drawn })
         await harness.stop()
     }
@@ -191,21 +191,7 @@ struct PeopleControllerTests {
         harness.controller.drawAgain("a")
         #expect(await eventually { harness.repository.portraitWrites == ["a"] })
         #expect(await eventually { harness.controller.entries.first?.status == .drawn })
-        #expect(harness.painter.images == Array(repeating: [fakeJpeg(1), fakeStyleReference], count: 3))
-        await harness.stop()
-    }
-
-    @Test("without the style reference no portrait is drawn: nothing goes to the model")
-    func noStyleReference() async {
-        let harness = PeopleHarness(styleReference: nil)
-        await harness.start()
-        await harness.load(people: [hana])
-        #expect(await eventually { harness.controller.entries.first?.status == .failed })
-        harness.controller.drawAgain("a")
-        #expect(await eventually { harness.controller.jobs.running == nil })
-        #expect(harness.painter.calls == 0)
-        #expect(harness.repository.portraitWrites.isEmpty)
-        #expect(harness.logs.lines.contains { $0.hasPrefix("No style reference") })
+        #expect(harness.painter.faces == [fakeJpeg(1), fakeJpeg(1), fakeJpeg(1)])
         await harness.stop()
     }
 

@@ -19,7 +19,6 @@ import com.anohini.letter.family.people.MAX_FACE_EDGE_PX
 import com.anohini.letter.family.people.MAX_FACE_JPEG_BYTES
 import com.anohini.letter.family.people.PeopleFlow
 import com.anohini.letter.family.photos.PrefsSenderNameStore
-import com.anohini.letter.family.pictures.BundledStyleReference
 import com.anohini.letter.family.pictures.DailyPictureFlow
 import com.anohini.letter.family.pictures.FirestorePictureRepository
 import com.anohini.letter.family.pictures.GeminiPicturePainter
@@ -56,8 +55,7 @@ fun liveServices(context: Context): FamilyServices {
         pictures = PictureServices(
             repository = pictureRepository,
             peopleRepository = peopleRepository,
-            // The one style-reference drawing, sent first with every portrait (shared/core, read once).
-            people = PeopleFlow(peopleRepository, faceEncoder, painter, BundledStyleReference(app)),
+            people = PeopleFlow(peopleRepository, faceEncoder, painter),
             daily = DailyPictureFlow(pictureRepository, painter)
         )
     )

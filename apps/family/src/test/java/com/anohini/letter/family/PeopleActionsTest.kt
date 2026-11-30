@@ -16,7 +16,6 @@ import com.anohini.letter.family.people.card
 import com.anohini.letter.family.people.nameMessage
 import com.anohini.letter.family.people.personOf
 import com.anohini.letter.family.photos.PhotoUnreadableException
-import com.anohini.letter.family.pictures.FakeStyleReference
 import com.anohini.letter.family.pictures.PictureKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,9 +97,7 @@ class PeopleActionsTest {
         val sent = painter.requests.single()
         assertEquals(PictureKind.PORTRAIT, sent.kind)
         assertEquals(characterPrompt(), sent.prompt)
-        assertEquals(2, sent.references.size)
-        assertArrayEquals(fakes.faceEncoder.result.jpeg, sent.references[0])
-        assertArrayEquals(FakeStyleReference.STYLE, sent.references[1])
+        assertArrayEquals(fakes.faceEncoder.result.jpeg, sent.references.single())
         val card = vm.home().card("p-new", ready.uid)!!
         assertEquals("Added by you", card.addedLine)
         assertEquals(Portrait("p-new", painter.reply!!, "test-image-model"), card.portrait)
@@ -185,10 +182,7 @@ class PeopleActionsTest {
         vm.openPerson("h1", "p1")
         vm.onDrawPortraitAgain("h1", "p1")
         runCurrent()
-        val references = painter.requests.single().references
-        assertEquals(2, references.size)
-        assertArrayEquals(teruko.face, references[0])
-        assertArrayEquals(FakeStyleReference.STYLE, references[1])
+        assertArrayEquals(teruko.face, painter.requests.single().references.single())
         assertEquals("p1", people.savedPortraits.single().second.personId)
     }
 

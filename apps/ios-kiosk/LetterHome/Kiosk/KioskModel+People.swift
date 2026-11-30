@@ -11,7 +11,6 @@ extension KioskModel {
         PeopleController(
             repository: FirestorePeopleRepository(),
             painter: GeminiPortraitPainter(),
-            styleReference: bundledPortraitStyleReference,
             log: { message, error in
                 if let error {
                     KioskLog.people.warning("\(message): \(describeError(error))")

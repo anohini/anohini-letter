@@ -20,7 +20,7 @@ struct PictureServices: Sendable {
             repository: repository,
             peopleRepository: peopleRepository,
             daily: DailyPictureFlow(repository: repository, painter: painter),
-            people: PeopleFlow(repository: peopleRepository, painter: painter, styleReference: bundledPortraitStyleReference)
+            people: PeopleFlow(repository: peopleRepository, painter: painter)
         )
     }
 }
