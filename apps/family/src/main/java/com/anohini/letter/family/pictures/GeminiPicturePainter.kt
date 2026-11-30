@@ -37,10 +37,10 @@ private const val JPEG_MIME = "image/jpeg"
 
 /**
  * Draws the portraits and the daily pictures with Gemini through Firebase AI Logic, cloud
- * only (on-device models produce text only): the reference JPEGs (the face photo for a
- * portrait; the portraits in the scene, or none, for a day) and the template prompt in, the
- * first drawn image out, fitted as a JPEG for Firestore. A refusal (blocked prompt or image)
- * is "no image", not an error.
+ * only (on-device models produce text only): the reference JPEGs in their order (the style
+ * reference, then the face photo, for a portrait; the portraits in the scene, or none, for a
+ * day) and the template prompt in, the first drawn image out, fitted as a JPEG for
+ * Firestore. A refusal (blocked prompt or image) is "no image", not an error.
  */
 @OptIn(PublicPreviewAPI::class)
 class GeminiPicturePainter(

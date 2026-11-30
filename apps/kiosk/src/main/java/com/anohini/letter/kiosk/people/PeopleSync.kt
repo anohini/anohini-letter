@@ -4,6 +4,7 @@ import com.anohini.letter.core.pictures.characterPrompt
 import com.anohini.letter.kiosk.faces.LocalFaces
 import com.anohini.letter.kiosk.faces.RegistrationOutcome
 import com.anohini.letter.kiosk.pictures.PortraitPainter
+import com.anohini.letter.kiosk.pictures.StyleReference
 import com.anohini.letter.kiosk.pictures.decodePictureBase64
 import com.anohini.letter.kiosk.pictures.fitsFaceField
 import kotlinx.coroutines.CancellationException
@@ -79,14 +80,16 @@ private sealed interface StoreOutcome {
  *
  * Local faces, links and the writes they start are changed under one lock; writes are
  * confirmed outside it. Drawings run one at a time. Names never go to the image model; only
- * the face photo goes, with the shared [characterPrompt]. Never throws but cancellation;
- * failures are logged with [log] (without names).
+ * the fixed [styleReference] drawing and then the face photo go, with the shared
+ * [characterPrompt]. Never throws but cancellation; failures are logged with [log] (without
+ * names).
  */
 class PeopleSync(
     private val faces: LocalFaces,
     private val links: PersonLinkStore,
     private val repository: PeopleRepository,
     private val painter: PortraitPainter,
+    private val styleReference: StyleReference,
     private val scope: CoroutineScope,
     private val listenRetryMillis: Long = PEOPLE_LISTEN_RETRY_MILLIS,
     private val log: (String, Throwable?) -> Unit = { _, _ -> }
@@ -329,9 +332,11 @@ class PeopleSync(
         guarded("A portrait could not be stored") { stored.write.await() } ?: markFailed(name)
     }
 
+    /** The style reference first, then the face photo, then the words (the order [characterPrompt] names them in). */
     private suspend fun paint(face: ByteArray): ByteArray? =
         guarded("A portrait could not be drawn") {
-            painter.paint(characterPrompt(), face).also { if (it == null) log("The image model drew no portrait", null) }
+            painter.paint(characterPrompt(), listOf(styleReference.jpeg(), face))
+                .also { if (it == null) log("The image model drew no portrait", null) }
         }
 
     private suspend fun storePortrait(householdId: String, personId: String, jpeg: ByteArray): StoreOutcome =

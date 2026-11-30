@@ -34,6 +34,7 @@ import com.anohini.letter.family.photos.EncodedPhoto
 import com.anohini.letter.family.photos.PhotoPreparation
 import com.anohini.letter.family.photos.SendForm
 import com.anohini.letter.family.photos.SendTargets
+import com.anohini.letter.family.pictures.BundledStyleReference
 import com.anohini.letter.family.pictures.DailyPictureFlow
 import com.anohini.letter.family.session.PairingForm
 import java.time.ZoneId
@@ -81,7 +82,12 @@ private fun demoServices(context: Context, world: DemoWorld, now: Long, zone: Zo
         encoder = encoder,
         digest = DigestFlow(digests, digests, clock = { now }, zone = { zone }),
         senderName = MemorySenderName("Haruto"),
-        pictures = PictureServices(pictures, people, PeopleFlow(people, faceEncoder, painter), DailyPictureFlow(pictures, painter))
+        pictures = PictureServices(
+            pictures,
+            people,
+            PeopleFlow(people, faceEncoder, painter, BundledStyleReference(context)),
+            DailyPictureFlow(pictures, painter)
+        )
     )
 }
 

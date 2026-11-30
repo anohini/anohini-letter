@@ -7,20 +7,22 @@ import com.anohini.letter.family.photos.PhotoTooLargeException
 import com.anohini.letter.family.pictures.PaintRequest
 import com.anohini.letter.family.pictures.PictureKind
 import com.anohini.letter.family.pictures.PicturePainter
+import com.anohini.letter.family.pictures.StyleReference
 import kotlinx.coroutines.CancellationException
 
 /**
  * A home's people, made and changed from this phone: the photo taken or chosen is resized
  * without EXIF ([faceEncoder]: long edge [MAX_FACE_EDGE_PX], within the field), sent with
- * the name and consent to `people/{id}`, and drawn into the portrait from that stored face
- * with `characterPrompt()` (1:1). "Draw again" sends the stored face once more. Remove takes
- * the person and the portrait off together. The name never goes to the image model. Never
- * throws (except cancellation).
+ * the name and consent to `people/{id}`, and drawn into the portrait from the fixed
+ * [styleReference] drawing and that stored face with `characterPrompt()` (1:1). "Draw again"
+ * sends the stored face once more. Remove takes the person and the portrait off together.
+ * The name never goes to the image model. Never throws (except cancellation).
  */
 class PeopleFlow(
     private val repository: PeopleRepository,
     private val faceEncoder: PhotoEncoder,
-    private val painter: PicturePainter
+    private val painter: PicturePainter,
+    private val styleReference: StyleReference
 ) {
     suspend fun prepareFace(uri: String): FacePreparation =
         try {
@@ -44,10 +46,14 @@ class PeopleFlow(
             AddOutcome.Failed(e.toRemoteFailure().kind)
         }
 
-    /** The portrait from the person's stored [face]: only the photo and the fixed template go to the model. */
+    /**
+     * The portrait from the person's stored [face]: only the style reference (first), the
+     * photo (second) and the fixed template go to the model.
+     */
     suspend fun drawPortrait(householdId: String, personId: String, face: ByteArray): PortraitOutcome =
         try {
-            val jpeg = painter.paint(PaintRequest(PictureKind.PORTRAIT, characterPrompt(), listOf(face)))
+            val references = listOf(styleReference.jpeg(), face)
+            val jpeg = painter.paint(PaintRequest(PictureKind.PORTRAIT, characterPrompt(), references))
             if (jpeg == null) {
                 PortraitOutcome.NoImage
             } else {

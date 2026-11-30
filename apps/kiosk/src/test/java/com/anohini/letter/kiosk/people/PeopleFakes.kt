@@ -6,6 +6,7 @@ import com.anohini.letter.kiosk.faces.RegisteredPerson
 import com.anohini.letter.kiosk.faces.RegistrationOutcome
 import com.anohini.letter.kiosk.faces.isSameFaceName
 import com.anohini.letter.kiosk.pictures.PortraitPainter
+import com.anohini.letter.kiosk.pictures.StyleReference
 import com.anohini.letter.kiosk.pictures.encodePictureBase64
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -126,16 +127,22 @@ class FakePeopleRepository : PeopleRepository {
     private fun write(): FakeWrite = FakeWrite(confirmed = !holdWrites).also { writes += it }
 }
 
-/** The image model: records every photo it was sent; draws [reply], or throws [error]. */
+/** The image model: records every request's images, in order; draws [reply], or throws [error]. */
 class FakePortraitPainter(var reply: ByteArray? = DRAWING, var error: Exception? = null) : PortraitPainter {
     override val modelName: String = "fake-image-model"
     val prompts = mutableListOf<String>()
-    val photos = mutableListOf<ByteArray>()
+
+    /** The images of each request, in the order they were sent. */
+    val references = mutableListOf<List<ByteArray>>()
     var gate: CompletableDeferred<Unit>? = null
 
-    override suspend fun paint(prompt: String, photoJpeg: ByteArray): ByteArray? {
+    /** The face photo of each request: the image after the style reference. */
+    val photos: List<ByteArray>
+        get() = references.map { it.last() }
+
+    override suspend fun paint(prompt: String, references: List<ByteArray>): ByteArray? {
         prompts += prompt
-        photos += photoJpeg
+        this.references += references
         gate?.await()
         error?.let { throw it }
         return reply
@@ -143,5 +150,20 @@ class FakePortraitPainter(var reply: ByteArray? = DRAWING, var error: Exception?
 
     companion object {
         val DRAWING = byteArrayOf(-1, -40, 42)
+    }
+}
+
+/** The bundled style-reference drawing: [STYLE], or [error] when it cannot be read. */
+class FakeStyleReference(var error: Exception? = null) : StyleReference {
+    var reads = 0
+
+    override fun jpeg(): ByteArray {
+        reads++
+        error?.let { throw it }
+        return STYLE.copyOf()
+    }
+
+    companion object {
+        val STYLE = byteArrayOf(-1, -40, 77, 77)
     }
 }

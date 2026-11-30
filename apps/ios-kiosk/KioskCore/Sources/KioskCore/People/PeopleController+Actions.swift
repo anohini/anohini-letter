@@ -109,9 +109,14 @@ extension PeopleController {
     /// True when the portrait is stored, or the person is gone (nothing left to draw).
     private func drawAndStore(_ personId: String, householdId: String) async -> Bool {
         guard let face = people.first(where: { $0.id == personId })?.face else { return true }
+        guard let styleReference else {
+            log("No style reference; the portrait is not drawn (\(shortId(personId)))", nil)
+            return false
+        }
         let drawing: Data?
         do {
-            drawing = try await painter.paint(prompt: characterPrompt(), face: face)
+            let images = portraitImages(styleReference: styleReference, face: face)
+            drawing = try await painter.paint(prompt: characterPrompt(), images: images)
         } catch {
             log("A portrait could not be drawn (\(shortId(personId)))", error)
             return false

@@ -7,6 +7,7 @@ import com.anohini.letter.family.photos.EncodedPhoto
 import com.anohini.letter.family.photos.PhotoTooLargeException
 import com.anohini.letter.family.photos.PhotoUnreadableException
 import com.anohini.letter.family.pictures.FakePicturePainter
+import com.anohini.letter.family.pictures.FakeStyleReference
 import com.anohini.letter.family.pictures.PictureKind
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -20,7 +21,8 @@ class PeopleFlowTest {
     private val repository = FakePeopleRepository()
     private val encoder = FakeFaceEncoder()
     private val painter = FakePicturePainter()
-    private val flow = PeopleFlow(repository, encoder, painter)
+    private val style = FakeStyleReference()
+    private val flow = PeopleFlow(repository, encoder, painter, style)
     private val face = jpegOf(5, 6)
 
     @Test
@@ -63,16 +65,31 @@ class PeopleFlowTest {
     }
 
     @Test
-    fun `a portrait is drawn 1 to 1 from the face and the character template only`() = runTest {
+    fun `a portrait is drawn 1 to 1 from the style reference, the face and the character template only`() = runTest {
         val outcome = flow.drawPortrait("h1", "p1", face)
         val sent = painter.requests.single()
         assertEquals(PictureKind.PORTRAIT, sent.kind)
         assertEquals(characterPrompt(), sent.prompt)
-        assertEquals(1, sent.references.size)
-        assertArrayEquals(face, sent.references.single())
+        assertEquals(2, sent.references.size)
+        assertArrayEquals(FakeStyleReference.STYLE, sent.references[0])
+        assertArrayEquals(face, sent.references[1])
         val expected = Portrait("p1", painter.reply!!, "test-image-model")
         assertEquals(PortraitOutcome.Drawn(expected), outcome)
         assertEquals(listOf("h1" to expected), repository.savedPortraits)
+    }
+
+    @Test
+    fun `the style reference goes first, then the face`() = runTest {
+        flow.drawPortrait("h1", "p1", face)
+        assertEquals(listOf(FakeStyleReference.STYLE.toList(), face.toList()), painter.requests.single().references.map { it.toList() })
+    }
+
+    @Test
+    fun `without the style reference nothing goes to the model`() = runTest {
+        style.error = IllegalStateException("unreadable")
+        assertEquals(PortraitOutcome.Failed(RemoteErrorKind.OTHER), flow.drawPortrait("h1", "p1", face))
+        assertTrue(painter.requests.isEmpty())
+        assertTrue(repository.savedPortraits.isEmpty())
     }
 
     @Test

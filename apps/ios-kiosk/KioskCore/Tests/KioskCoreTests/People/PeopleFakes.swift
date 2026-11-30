@@ -95,7 +95,8 @@ final class FakePeopleRepository: PeopleRepository {
 final class FakePainter: PortraitPainter {
     nonisolated let modelName = "test-image-model"
     private(set) var prompts: [String] = []
-    private(set) var faces: [Data] = []
+    /// Each call's images, in the order they were sent.
+    private(set) var images: [[Data]] = []
     var answers: [Result<Data?, TestFailure>] = []
     private var held = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -111,9 +112,12 @@ final class FakePainter: PortraitPainter {
 
     var calls: Int { prompts.count }
 
-    func paint(prompt: String, face: Data) async throws -> Data? {
+    /// Each call's last image: the face photo.
+    var faces: [Data] { images.compactMap(\.last) }
+
+    func paint(prompt: String, images: [Data]) async throws -> Data? {
         prompts.append(prompt)
-        faces.append(face)
+        self.images.append(images)
         if held {
             await withCheckedContinuation { waiting.append($0) }
         }
@@ -130,6 +134,9 @@ final class LogLines {
     func append(_ line: String) { lines.append(line) }
 }
 
+/// A stand-in for the bundled style reference drawing.
+let fakeStyleReference = fakeJpeg(0x5A)
+
 /// A PeopleController on fakes, running on household "home-1" once `start()`ed.
 @MainActor
 final class PeopleHarness {
@@ -140,12 +147,13 @@ final class PeopleHarness {
     let controller: PeopleController
     private var runTask: Task<Void, Never>?
 
-    init() {
+    init(styleReference: Data? = fakeStyleReference) {
         let time = self.time
         let logs = self.logs
         controller = PeopleController(
             repository: repository,
             painter: painter,
+            styleReference: styleReference,
             clock: { time.now },
             sleep: { try await time.sleep($0) },
             log: { message, _ in logs.append(message) }

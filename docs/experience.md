@@ -215,11 +215,13 @@ the letter; the picture only warms it.
   tiredness drawn; only scenes the letter mentions; never bath, dressing or
   bedroom.
 - **Style.** One look for every picture Ano draws: a fine pen line and soft
-  transparent watercolour on one even cream paper colour (`#F3EEE4`).
+  transparent watercolour on one even cream paper colour (`#FBF8E7`).
   Everyone has the same very simple face (dot eyes, a small smile, pink
   cheeks); likeness comes only from hair, glasses and clothes. Plenty of
-  empty paper; never anime or cartoon colouring. Original to Anohini; no
-  living artist's style is copied.
+  empty paper; never anime or cartoon colouring. Every portrait request
+  carries one fixed style-reference drawing, which the model copies for
+  style, framing and level of detail. Original to Anohini; no living
+  artist's style is copied.
 
 As built (owner, 2026-11-30: one list of people per home, each with a
 portrait; replaces the single picture character of 2026-11-29, which the

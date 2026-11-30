@@ -12,8 +12,8 @@ public let peopleRetryDelayMillis: Int64 = 30_000
 /// drawn one at a time (`PortraitJobs`). Nothing is read or written before pairing.
 ///
 /// The iOS terminal has no face naming: the photo is never used on this device, and no name
-/// ever goes to the image model (only the photo and `characterPrompt()`). Logs carry no
-/// names. Main actor only; actions in `PeopleController+Actions.swift`.
+/// ever goes to the image model (only the style reference, the photo and `characterPrompt()`).
+/// Logs carry no names. Main actor only; actions in `PeopleController+Actions.swift`.
 @MainActor
 @Observable
 public final class PeopleController {
@@ -27,6 +27,9 @@ public final class PeopleController {
 
     @ObservationIgnored let repository: any PeopleRepository
     @ObservationIgnored let painter: any PortraitPainter
+    /// The drawing every portrait copies (`bundledPortraitStyleReference` in the app); without
+    /// it no portrait is drawn, as the prompt speaks of it.
+    @ObservationIgnored let styleReference: Data?
     @ObservationIgnored let clock: @MainActor () -> Int64
     @ObservationIgnored let sleep: @MainActor (Int64) async throws -> Void
     @ObservationIgnored let log: @MainActor (String, (any Error)?) -> Void
@@ -38,6 +41,7 @@ public final class PeopleController {
     public init(
         repository: any PeopleRepository,
         painter: any PortraitPainter,
+        styleReference: Data?,
         clock: @escaping @MainActor () -> Int64 = { currentTimeMillis() },
         sleep: @escaping @MainActor (Int64) async throws -> Void = { millis in
             try await Task.sleep(for: .milliseconds(max(0, millis)))
@@ -46,6 +50,7 @@ public final class PeopleController {
     ) {
         self.repository = repository
         self.painter = painter
+        self.styleReference = styleReference
         self.clock = clock
         self.sleep = sleep
         self.log = log

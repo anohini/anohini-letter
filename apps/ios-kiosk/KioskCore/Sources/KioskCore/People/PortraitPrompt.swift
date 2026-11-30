@@ -1,6 +1,7 @@
 /*
- * The fixed words sent to the image model with a person's face photo to draw their portrait
- * (Ano's illustrated character of them; docs/experience.md section 7). Word for word the
+ * The fixed words sent to the image model after the style reference drawing and a person's
+ * face photo to draw their portrait (Ano's illustrated character of them; docs/experience.md
+ * section 7; the images in `PortraitStyle.swift`). Word for word the
  * same as Android's `characterPrompt()` in `shared/core` (`core/pictures/PictureTemplates.kt`,
  * used by the Android home terminal and family app) and the iOS family app's copy
  * (`FamilyCore/Pictures/PicturePrompt.swift`): every portrait of a home has one look,
@@ -23,7 +24,7 @@ public let houseStyle =
     + "any, are thin simple frames around the dot eyes. People: a large round head on a small, simple "
     + "body. Simplicity: few lines and little detail; backgrounds only as much as the scene needs, "
     + "drawn just as lightly; no shadows; plenty of empty paper around the drawing, with no frame or "
-    + "border. Paper: the whole picture is on one flat, even cream paper colour, #F3EEE4, edge to edge; "
+    + "border. Paper: the whole picture is on one flat, even cream paper colour, #FBF8E7, edge to edge; "
     + "never pure white, grey or any other colour, and no vignette, border or shadow at the edges. "
     + "Never anime, manga or cartoon colouring: no flat fills, no hard shading, no digital "
     + "gradients or gloss. The style is original to Anohini; do not imitate any living artist or any "
@@ -34,23 +35,30 @@ public let calmRule =
     "Expression: calm and content. Never show tiredness, sadness, pain, worry or any other mood, "
     + "and no cues of age or health such as wrinkles drawn as detail, a stoop, a cane, a wheelchair or medicine."
 
+/// Sent after two images: the style reference first, then the person's face photo.
 private let characterTask =
-    "Make an illustrated character of the person in the attached photo, for a family's picture diary."
+    "Make an illustrated character of the person in the photo (the second attached image), for a family's "
+    + "picture diary. The first attached image is the style reference: two portraits of two other people, "
+    + "side by side, each on its own square. Draw exactly in their style, framing and size on the paper, "
+    + "with the same line, the same watercolour, the same cream paper, the same very simple face (two dot "
+    + "eyes, a small smile, pink cheeks) and the same small amount of detail. Take the hair only from the "
+    + "photo: the same length, parting, fringe, volume and outline, so short hair stays short and the ears "
+    + "show if they show in the photo; never copy a hairstyle, clothes or pattern from the style reference."
 
 private let characterRules =
     "Draw a head-and-shoulders portrait of only one person, facing the viewer, centred left to right "
-    + "and always framed the same way on the square picture: the top of the hair about 14% down from "
-    + "the top edge; the chin about 58% down; the face, cheek to cheek without the hair, about 38% of "
-    + "the picture's width, and the head with its hair about 50%; a short neck; the shoulders start "
-    + "about 64% down and span about 72% of the width; the upper chest ends about 88% down in a soft "
-    + "watercolour edge, with no line across the bottom and empty paper below it. Show who they are "
-    + "only through the hairstyle, hair colour, glasses if any and the colours and pattern of their "
+    + "and always framed the same way on the square picture, as in the style reference: the top of the "
+    + "hair about 18% down from the top edge; the chin about 58% down; the face, cheek to cheek without "
+    + "the hair, about 38% of the picture's width, and the head with its hair about 50%; a short neck; "
+    + "the shoulders start about 72% down and span about 48% of the width; the upper chest ends about "
+    + "84% down in a soft edge, with no line across the bottom and empty paper below it. Show who they "
+    + "are only through the hairstyle, hair colour, glasses if any and the colours and pattern of their "
     + "clothes; the face itself is the simple face of the style, with no detail taken from the face in "
     + "the photo. If the photo shows several people, draw only the one in the middle. Nothing else from "
     + "the photo: no room, no other people, no text, no logos; the background is the plain cream paper, "
-    + "#F3EEE4, edge to edge."
+    + "#FBF8E7, edge to edge."
 
-/// The prompt sent after the person's face photo to draw their portrait.
+/// The prompt sent after the style reference and the person's face photo to draw their portrait.
 public func characterPrompt() -> String {
     [characterTask, houseStyle, characterRules, calmRule].joined(separator: "\n")
 }

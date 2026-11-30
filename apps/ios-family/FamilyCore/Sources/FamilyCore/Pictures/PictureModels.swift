@@ -15,8 +15,9 @@ public enum PictureKind: Sendable, Equatable {
 }
 
 /// Everything that goes to the image model: the reference images (JPEG), in order, then the
-/// fixed-template prompt. For a portrait the one reference is the person's face photo; for a
-/// day they are the portraits of the people in the scene (none for a scene without people).
+/// fixed-template prompt. For a portrait they are the style reference drawing, then the
+/// person's face photo (`portraitPaintRequest`); for a day they are the portraits of the
+/// people in the scene (none for a scene without people), never the style reference.
 /// Nothing else (no names, no letter text, no notes, no camera image) is ever sent.
 public struct PaintRequest: Sendable, Equatable {
     public let kind: PictureKind

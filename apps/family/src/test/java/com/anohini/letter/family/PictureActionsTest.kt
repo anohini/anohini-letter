@@ -14,6 +14,7 @@ import com.anohini.letter.family.people.personOf
 import com.anohini.letter.family.pictures.Illustration
 import com.anohini.letter.family.pictures.LetterPicture
 import com.anohini.letter.family.pictures.PictureKind
+import com.anohini.letter.family.pictures.carriesStyle
 import com.anohini.letter.family.pictures.pictureFor
 import com.anohini.letter.family.pictures.scenePrompt
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -87,8 +89,11 @@ class PictureActionsTest {
         val sent = painter.requests.single()
         assertEquals(PictureKind.SCENE, sent.kind)
         assertEquals(scenePrompt(scene, 2), sent.prompt)
+        // Only the portraits: a day's picture never carries the style reference.
+        assertEquals(2, sent.references.size)
         assertArrayEquals(kenPortrait.jpeg, sent.references[0])
         assertArrayEquals(terukoPortrait.jpeg, sent.references[1])
+        assertFalse(carriesStyle(sent.references))
         val stored = pictures.created.single().second
         assertEquals(day, stored.day)
         assertEquals(LetterPicture.Shown(stored), vm.home().pictures.pictureFor(day))

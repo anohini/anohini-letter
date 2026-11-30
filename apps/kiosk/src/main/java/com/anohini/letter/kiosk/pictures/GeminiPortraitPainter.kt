@@ -33,9 +33,10 @@ private const val JPEG_MIME = "image/jpeg"
 /**
  * Draws a person's portrait with Gemini through Firebase AI Logic, cloud only (on-device
  * models produce text only), square (1:1), as the family app's `GeminiPicturePainter`
- * draws it: the face photo first, then the prompt, in one call (no retry), the first drawn
- * image out, fitted as a JPEG for Firestore. A refusal (blocked prompt or image) is
- * "no image", not an error; any other failure is a [PictureFailure].
+ * draws it: the reference images in their order (the style reference, then the face
+ * photo), then the prompt, in one call (no retry), the first drawn image out, fitted as a
+ * JPEG for Firestore. A refusal (blocked prompt or image) is "no image", not an error; any
+ * other failure is a [PictureFailure].
  */
 @OptIn(PublicPreviewAPI::class)
 class GeminiPortraitPainter(
@@ -44,12 +45,12 @@ class GeminiPortraitPainter(
 
     private val model: GenerativeModel by lazy { buildModel() }
 
-    override suspend fun paint(prompt: String, photoJpeg: ByteArray): ByteArray? =
+    override suspend fun paint(prompt: String, references: List<ByteArray>): ByteArray? =
         try {
-            // The image first, then the words, as Gemini recommends for image-and-text prompts.
+            // The images first, in order, then the words, as Gemini recommends for image-and-text prompts.
             val response = model.generateContent(
                 content {
-                    inlineData(photoJpeg, JPEG_MIME)
+                    references.forEach { jpeg -> inlineData(jpeg, JPEG_MIME) }
                     text(prompt)
                 }
             )

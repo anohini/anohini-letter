@@ -42,6 +42,16 @@ class DailyPictureFlowTest {
     }
 
     @Test
+    fun `a day's picture never carries the style reference`() = runTest {
+        flow.draw("h1", request, listOf(teruko, ken))
+        flow.draw("h1", request.copy(day = day.plusDays(1)), emptyList())
+        assertEquals(2, painter.requests.size)
+        assertTrue(painter.requests.all { it.kind == PictureKind.SCENE })
+        assertTrue(painter.requests.none { carriesStyle(it.references) })
+        assertEquals(listOf(2, 0), painter.requests.map { it.references.size })
+    }
+
+    @Test
     fun `without portraits nothing but the no-people template goes`() = runTest {
         flow.draw("h1", request, emptyList())
         val sent = painter.requests.single()
