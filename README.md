@@ -13,8 +13,8 @@ room wakes up in the morning, the family receives that letter: a few sentences w
 small thing worth talking about, and Ano's picture of the day. Ano's letter is a picture
 diary of her day. The family reads it, calls, and sends photos back. Ano hangs those photos on the wall of her room on the home screen.
 
-- Demo video: [VIDEO URL]
-- Devpost: [DEVPOST URL]
+- Demo video: [youtu.be/MqdkGv77nGg](https://youtu.be/MqdkGv77nGg)
+- Devpost: [devpost.com/software/anohini-letter](https://devpost.com/software/anohini-letter)
 
 Built for Google #BuildHybridAI 2026 with **Firebase AI Logic hybrid inference**: two apps,
 the Home app and the Family app, each native on Android and iOS.
@@ -39,7 +39,7 @@ the Home app and the Family app, each native on Android and iOS.
 | iOS with Apple's Foundation Models and Firebase AI Logic | The iOS kiosk uses Apple's on-device model where it is available, and Gemini through Firebase AI Logic otherwise ([call 9](#every-ai-call)) |
 | App Check | All four apps, before any Firebase call ([App Check](#app-check)) |
 | Open-source license | Apache-2.0 ([`LICENSE`](LICENSE)) |
-| Demo video in English, 3 minutes or less | [VIDEO URL] |
+| Demo video in English, 3 minutes or less | [youtu.be/MqdkGv77nGg](https://youtu.be/MqdkGv77nGg) |
 | What was built during the period | [Built during the hackathon](#built-during-the-hackathon) |
 
 ## The idea
