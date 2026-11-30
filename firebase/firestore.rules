@@ -15,7 +15,9 @@ rules_version = '2';
 //     day: the letter's day, yyyy-MM-dd, also the document ID; upAt: the morning time, or null;
 //     scene: null or { place, activity, objects, timeOfDay }, the moment Ano's illustration draws.
 //   households/{householdId}/character/main      { image, createdAt, createdBy, consent }
-//     the person's illustrated character (base64 JPEG), made once by the family with consent.
+//     the person's illustrated character (base64 JPEG): made on the kiosk from the "Add a person"
+//     shot the person agreed to (that photo goes to the cloud once and is never stored), or by
+//     a family phone with consent. Only the drawing is stored.
 //   households/{householdId}/illustrations/{day} { image, day, createdAt, createdBy, source, model }
 //     Ano's illustration of one letter day (base64 JPEG, cloud-made), shared by all family phones.
 //   pairingCodes/{code}                          { householdId, createdBy, expiresAt }
@@ -259,14 +261,18 @@ service cloud.firestore {
         }
       }
 
-      // The person's illustrated character for Ano's illustrations: made once by a family
-      // member, with the person's consent, from one photo (the photo itself is never stored
-      // here); re-making it replaces it. The kiosk may read it too. No list.
+      // The person's illustrated character for Ano's illustrations. The household's kiosk
+      // makes it from the shot taken in "People > Add a person" with drawing switched on (that
+      // shot is the person's consent): the one photo goes to the cloud once to become the
+      // drawing and is never stored, here or anywhere; only the drawing is written. A family
+      // member may also make it with consent. Re-making it replaces it. The kiosk deletes it
+      // when the person in the pictures is forgotten (consent withdrawn); the family may
+      // delete it too. No list.
       match /character/main {
         allow get: if isMember(householdId);
-        allow create, update: if isFamilyOf(householdId)
+        allow create, update: if (isFamilyOf(householdId) || isHouseholdKiosk(householdId))
           && validCharacter(request.resource.data);
-        allow delete: if isFamilyOf(householdId);
+        allow delete: if isFamilyOf(householdId) || isHouseholdKiosk(householdId);
 
         // A base64 JPEG string; 900000 characters keep the document under Firestore's 1 MiB.
         function validCharacter(data) {

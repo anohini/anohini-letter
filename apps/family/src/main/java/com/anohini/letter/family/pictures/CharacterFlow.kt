@@ -1,5 +1,6 @@
 package com.anohini.letter.family.pictures
 
+import com.anohini.letter.core.pictures.characterPrompt
 import com.anohini.letter.family.household.RemoteErrorKind
 import com.anohini.letter.family.household.toRemoteFailure
 import com.anohini.letter.family.photos.PhotoEncoder

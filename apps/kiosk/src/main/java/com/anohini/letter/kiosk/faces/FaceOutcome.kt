@@ -10,7 +10,8 @@ fun faceCountOf(detected: Int): FaceCount = when {
 
 /** Result of "Add a person" (registering a face), with the calm sentence shown on the kiosk. */
 sealed class RegistrationOutcome(val message: String) {
-    class Saved(name: String, replaced: Boolean) :
+    /** [name] as stored (trimmed), for the drawing that may follow. */
+    class Saved(val name: String, replaced: Boolean) :
         RegistrationOutcome(if (replaced) "Updated the face for $name." else "Remembered $name.")
 
     data object InvalidName :

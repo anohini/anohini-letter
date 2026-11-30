@@ -16,6 +16,11 @@ android {
     }
 }
 
+dependencies {
+    // Plain JVM tests of the shared templates (no runtime dependencies: pure Kotlin only).
+    testImplementation(libs.junit)
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

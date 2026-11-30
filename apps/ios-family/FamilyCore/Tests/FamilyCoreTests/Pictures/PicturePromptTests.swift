@@ -1,7 +1,8 @@
 import Testing
 @testable import FamilyCore
 
-/// The same cases as Android's `PicturePromptTest`, plus the exact text.
+/// The same cases as Android's `PicturePromptTest` (family app) and `PictureTemplatesTest`
+/// (shared/core), plus the exact text.
 @Suite("Picture prompts")
 struct PicturePromptTests {
 

@@ -42,8 +42,34 @@ describe('character', () => {
       await assertSucceeds(setDoc(characterRef(FAMILY), validCharacter(FAMILY, { image: base64Jpeg(MAX_IMAGE_CHARS) })));
     });
 
-    it('denies the kiosk and non-members', async () => {
-      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
+    it('allows the household\'s kiosk to make it from the "Add a person" shot', async () => {
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
+    });
+
+    it('allows the household\'s kiosk to re-make it, over its own or a family-made one', async () => {
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { image: base64Jpeg(2048) })));
+      await assertSucceeds(setDoc(characterRef(FAMILY), validCharacter()));
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
+    });
+
+    it('allows the family to re-make a kiosk-made one', async () => {
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
+      await assertSucceeds(setDoc(characterRef(FAMILY), validCharacter()));
+    });
+
+    it('holds the kiosk to the same character rules', async () => {
+      await assertSucceeds(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { image: base64Jpeg(MAX_IMAGE_CHARS) })));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { consent: false })));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(FAMILY)));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { createdAt: Timestamp.now() })));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { image: base64Jpeg(MAX_IMAGE_CHARS + 1) })));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { photo: base64Jpeg() })));
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK, { name: 'Teruko' })));
+      await assertFails(setDoc(characterRef(KIOSK, HID, 'second'), validCharacter(KIOSK)));
+    });
+
+    it('denies non-members, another household\'s kiosk and its family', async () => {
       await assertFails(setDoc(characterRef(STRANGER), validCharacter(STRANGER)));
       await assertFails(setDoc(characterRef(OTHER_KIOSK), validCharacter(OTHER_KIOSK)));
       await assertFails(setDoc(characterRef(OTHER_FAMILY), validCharacter(OTHER_FAMILY)));
@@ -52,6 +78,17 @@ describe('character', () => {
 
     it('denies a family member writing into another household', async () => {
       await assertFails(setDoc(characterRef(FAMILY, OTHER_HID), validCharacter()));
+    });
+
+    it('denies the kiosk writing into another household', async () => {
+      await assertFails(setDoc(characterRef(KIOSK, OTHER_HID), validCharacter(KIOSK)));
+    });
+
+    it('denies the household\'s kioskUid before it has joined as a member', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), `households/${HID}/members/${KIOSK}`));
+      });
+      await assertFails(setDoc(characterRef(KIOSK), validCharacter(KIOSK)));
     });
 
     it('denies any document but main', async () => {
@@ -117,11 +154,35 @@ describe('character', () => {
       await assertFails(getDocs(collection(db(env, FAMILY), `households/${HID}/character`)));
     });
 
-    it('allows a family member to delete it, nobody else', async () => {
-      await assertFails(deleteDoc(characterRef(KIOSK)));
-      await assertFails(deleteDoc(characterRef(STRANGER)));
-      await assertFails(deleteDoc(characterRef(OTHER_FAMILY)));
+    it('allows a family member to delete it', async () => {
       await assertSucceeds(deleteDoc(characterRef(FAMILY_2)));
+    });
+
+    it('allows the household\'s kiosk to delete it (the person was forgotten)', async () => {
+      await assertSucceeds(deleteDoc(characterRef(KIOSK)));
+    });
+
+    it('allows the household\'s kiosk to delete a family-made one, and the family a kiosk-made one', async () => {
+      await assertSucceeds(deleteDoc(characterRef(KIOSK)));
+      await seed(env, {
+        [`households/${HID}/character/main`]: { ...validCharacter(KIOSK), createdAt: Timestamp.now() },
+      });
+      await assertSucceeds(deleteDoc(characterRef(FAMILY)));
+    });
+
+    it('denies anyone else deleting it', async () => {
+      await assertFails(deleteDoc(characterRef(STRANGER)));
+      await assertFails(deleteDoc(characterRef(OTHER_KIOSK)));
+      await assertFails(deleteDoc(characterRef(OTHER_FAMILY)));
+      await assertFails(deleteDoc(characterRef(null)));
+    });
+
+    it('denies the kiosk deleting another household\'s character', async () => {
+      await seed(env, {
+        [`households/${OTHER_HID}/character/main`]: { ...validCharacter(OTHER_KIOSK), createdAt: Timestamp.now() },
+      });
+      await assertFails(deleteDoc(characterRef(KIOSK, OTHER_HID)));
+      await assertSucceeds(deleteDoc(characterRef(OTHER_KIOSK, OTHER_HID)));
     });
   });
 });

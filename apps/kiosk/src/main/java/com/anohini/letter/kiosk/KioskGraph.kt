@@ -16,6 +16,7 @@ import com.anohini.letter.kiosk.faces.FaceStore
 import com.anohini.letter.kiosk.faces.MlKitFaceDetector
 import com.anohini.letter.kiosk.household.FirebaseKioskAuth
 import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
+import com.anohini.letter.kiosk.household.FirestoreCharacterRepository
 import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
 import com.anohini.letter.kiosk.household.FirestoreLetterSender
 import com.anohini.letter.kiosk.household.FirestoreNoticeWriter
@@ -40,6 +41,9 @@ import com.anohini.letter.kiosk.room.loadRoomScenes
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpRule
+import com.anohini.letter.kiosk.pictures.CharacterPictures
+import com.anohini.letter.kiosk.pictures.FilePictureMarkStore
+import com.anohini.letter.kiosk.pictures.GeminiCharacterPainter
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.InferenceThrottle
@@ -50,6 +54,7 @@ import kotlinx.coroutines.flow.mapNotNull
 
 private const val TAG = "KioskGraph"
 private const val LETTER_TAG = "DailyLetter"
+private const val PICTURES_TAG = "CharacterPictures"
 
 /** Composition root: wires the production (Firebase) implementations into the view model. */
 fun createKioskViewModel(context: Context): KioskViewModel {
@@ -70,8 +75,9 @@ fun createKioskViewModel(context: Context): KioskViewModel {
     val faceRegistry = if (BuildConfig.FACE_NAMES_ENABLED) createFaceRegistry(appContext) else null
     // Debug only: the room's clock at 7:05 on request (filming a morning), remembered across restarts.
     val debugClock = if (BuildConfig.DEBUG) DebugClockSwitch(PrefsDebugClockStore(appContext)) else null
+    val auth = FirebaseKioskAuth()
     val household = HouseholdSession(
-        auth = FirebaseKioskAuth(),
+        auth = auth,
         repository = FirestoreHouseholdRepository(
             onDeleteFailed = { Log.w(TAG, "Pairing code delete failed", it) }
         ),
@@ -108,7 +114,9 @@ fun createKioskViewModel(context: Context): KioskViewModel {
                 registry = registry,
                 frames = frameRequests,
                 // Debug only: the owner pushes sample photos here with adb.
-                sampleDirectory = if (BuildConfig.DEBUG) appContext.getExternalFilesDir(SAMPLE_FACES_DIR) else null
+                sampleDirectory = if (BuildConfig.DEBUG) appContext.getExternalFilesDir(SAMPLE_FACES_DIR) else null,
+                // The picture character, drawn from an "Add a person" shot only when asked.
+                pictures = createCharacterPictures(appContext, auth, household)
             )
         },
         frameRequests = frameRequests,
@@ -168,6 +176,20 @@ private fun createDailyLetters(
 
 /** Debug sample photos (jpg files) are read from the "faces" folder in the external files dir. */
 private const val SAMPLE_FACES_DIR = "faces"
+
+/**
+ * The person's picture character, drawn in the cloud from the one "Add a person" shot (never
+ * stored) into `character/main`. Who is in the pictures is noted beside the face index in
+ * `noBackupFilesDir/faces` (never uploaded, synced, or backed up). Nothing is sent before pairing.
+ */
+private fun createCharacterPictures(context: Context, auth: FirebaseKioskAuth, household: HouseholdSession) =
+    CharacterPictures(
+        painter = GeminiCharacterPainter(),
+        repository = FirestoreCharacterRepository(auth),
+        marks = FilePictureMarkStore(FaceRegistry.directory(context.noBackupFilesDir)),
+        householdId = { household.state.value.householdId },
+        log = { message, error -> Log.w(PICTURES_TAG, message, error) }
+    )
 
 /** Reference faces live in `noBackupFilesDir/faces`: never uploaded, synced, or backed up. */
 private fun createFaceRegistry(context: Context): FaceRegistry =

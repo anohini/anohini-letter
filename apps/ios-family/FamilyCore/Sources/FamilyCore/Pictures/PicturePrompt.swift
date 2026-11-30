@@ -2,7 +2,9 @@
  * The fixed templates for the image model (docs/experience.md section 7): the house style
  * and the calm-expression rule are the same every day, so the pictures keep one look and
  * the promises; only the checked scene fields change. English, like every prompt.
- * Word for word the same as Android's `pictures/PicturePrompt.kt`.
+ * Word for word the same as Android's: the house style, the calm rule and the character
+ * prompt in `shared/core` (`core/pictures/PictureTemplates.kt`, also used by the Android
+ * home terminal), the scene prompt in the family app's `pictures/PicturePrompt.kt`.
  */
 
 /// Anohini's picture-diary style, original to Anohini.
