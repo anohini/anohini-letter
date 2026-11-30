@@ -40,6 +40,7 @@ extension KioskModel {
             letters: LetterGraph.dailyLetters(household: household, cooldown: cooldown, debugClock: debugClock),
             // The patch under the clock keeps the last note's route across restarts (route and time only).
             routeStore: UserDefaultsLastNoteRouteStore(),
+            people: makePeople(),
             debugClock: debugClock,
             clock: monotonicMillis,
             currentUid: { auth.currentUid }

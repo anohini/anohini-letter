@@ -24,7 +24,8 @@ struct KioskLiveScreen: View {
             poses: room.menuPoses,
             infoMaxBottom: roomInfoMaxBottom,
             background: background,
-            largePhoto: largePhoto
+            largePhoto: largePhoto,
+            people: PeopleMenu.live(model)
         ) {
             switch background {
             case .room: RoomView(controller: room)

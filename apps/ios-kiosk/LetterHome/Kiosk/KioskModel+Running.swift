@@ -7,8 +7,8 @@ private let photoRetryDelayMillis: Int64 = 30_000
 
 extension KioskModel {
 
-    /// Starts the household session and the per-household work once; they run for the life
-    /// of the app.
+    /// Starts the household session and the per-household work once (the photo listener, the
+    /// late wake-up notice, the home's people); they run for the life of the app.
     func start() {
         guard householdTask == nil else { return }
         let household = self.household
@@ -191,6 +191,10 @@ extension KioskModel {
         }]
         if let lateWakeUp = dependencies.lateWakeUp {
             tasks.append(Task { await lateWakeUp.run(householdId: householdId) })
+        }
+        // The home's people live while paired; their missing portraits are drawn at the start.
+        if let people = dependencies.people {
+            tasks.append(Task { await people.run(householdId: householdId) })
         }
         perHouseholdTasks = tasks
     }

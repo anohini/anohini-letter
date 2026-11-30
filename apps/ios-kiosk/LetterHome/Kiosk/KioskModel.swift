@@ -21,6 +21,8 @@ struct KioskDependencies {
     let letters: DailyLetters?
     /// The last note's route and time (never its text), kept across restarts for the route patch.
     let routeStore: any LastNoteRouteStore
+    /// The home's people and their portraits (menu "People"), live while paired; nil: none.
+    let people: PeopleController?
     /// Debug builds: the room clock's "Clock: now" / "Clock: 7:05" switch (the daily letter
     /// shares it for its morning time). Nil (release builds): the room's clock is real time.
     let debugClock: DebugClockSwitch?

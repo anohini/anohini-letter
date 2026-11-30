@@ -65,7 +65,7 @@ xcrun devicectl device process launch --device <UDID> --console --terminate-exis
 | `-probeScene` | Logs Vision feature print distances for the frame and altered copies |
 | `-roomScript "<action>@<s>,..."` | Room and debug actions at times since launch (see `RoomOnlyScreen.swift`), e.g. `clock@15,caption@30,write@50,send@80` |
 | `-letterOnCloud` | The daily letter takes the iOS 18 route (Gemini through `GenerativeModel`, IN_CLOUD) even where Apple's on-device model is available |
-| `-uiOnly <scenario>` | The felt UI on fake data, no Firebase (`UIOnlyLaunch.swift`), e.g. `largePhoto`, `nightLargePhoto` |
+| `-uiOnly <scenario>` | The felt UI on fake data, no Firebase (`UIOnlyLaunch.swift`), e.g. `largePhoto`, `nightLargePhoto`; People: `people`, `addPerson`, `addFlow`, `person`, `personDrawing`, `personFailed`, `forgetPerson`, `nightPerson` |
 
 The room-light calibration line is logged every 30 s (category `roomlight`), and every
 Vision change check logs its distance, people count and postures (category `caption`).
@@ -101,6 +101,25 @@ never gets a name); the notes are then deleted. It goes to `households/{id}/lett
 on the next morning (from 04:00) or at 09:00, and Ano posts it in the room for Nihi. Debug
 builds: menu "Write the letter now" / "Send the letter now", a 1-minute settle and no 19:00
 or next-morning rule. Log category `letter`.
+
+## People
+
+Menu "People" (shown once the household exists) lists the home's people, one list shared
+with the family phones (`households/{h}/people/{personId}`, live from Firestore), each with
+their portrait (`portraits/{personId}`, Ano's character of them, drawn in the cloud).
+"Add a person" takes a name and one shot from the front camera, seen live (the simulator
+shows a stand-in); taking it is the person's consent, as the line under the buttons says.
+Vision finds exactly one face on the phone, the frame is cropped to their head and
+shoulders (upright, no metadata, at most 768 px and 300,000 base64 characters) and stored as
+`face`; the frame itself is dropped. The portrait is drawn from that photo with
+`gemini-2.5-flash-image` through Firebase AI Logic (1:1, the photo then `characterPrompt()`,
+the same words as Android's; never a name). A tap on a person opens their card: the photo
+and the portrait side by side, "Forget <Name>" (asks first; deletes both documents) and
+"Draw again" (the stored photo goes to the cloud once more). At most 4 people; names are 1
+to 20 letters, unique ignoring case (the same name replaces that person's photo). At each
+household start, everyone without a portrait gets one, one at a time. The iOS terminal
+has no face naming, so the letter's scene has no `people`. Log category `people` (IDs only,
+never names). Logic and tests: `KioskCore/People/`.
 
 ## Room screen details
 

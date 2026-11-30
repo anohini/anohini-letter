@@ -13,6 +13,7 @@ struct KioskLog: Sendable {
     static let camera = KioskLog(category: "camera")
     static let roomLight = KioskLog(category: "roomlight")
     static let letter = KioskLog(category: "letter")
+    static let people = KioskLog(category: "people")
 
     private static let subsystem = "com.anohini.letter.kiosk"
 

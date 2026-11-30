@@ -34,8 +34,9 @@ public let clockNowLabel = "Clock: now"
 public let clockMorningLabel = "Clock: \(debugClockMorningLabel)"
 
 /// What the person setting up the terminal can do from the kiosk UI. Every debug action is
-/// set only in debug builds (`onDebugCapture` non-nil marks a debug build). Faces are off
-/// on iOS, so there are no face entries.
+/// set only in debug builds (`onDebugCapture` non-nil marks a debug build). Face naming is
+/// off on iOS; "People" (the home's people and their portraits) is opened by the room
+/// screen itself (`roomMenuContent`'s `openPeople`).
 public struct KioskActions: Sendable {
     public let onPairAnotherPhone: TapAction
     public let onPairingDone: TapAction

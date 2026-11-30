@@ -70,4 +70,8 @@ public enum RoomType {
     public static let title = RoomTextStyle(size: 22, lineHeight: 32, weight: .bold)
     /// Dialog and pairing card body text.
     public static let body = RoomTextStyle(size: 17, lineHeight: 24)
+    /// A dialog's small print (the People dialogs' consent and notes), muted.
+    public static let fine = RoomTextStyle(size: 13, lineHeight: 19)
+    /// A small bold caption over a picture tile ("Photo", "Ano's picture").
+    public static let tileCaption = RoomTextStyle(size: 13, lineHeight: 16, weight: .bold)
 }

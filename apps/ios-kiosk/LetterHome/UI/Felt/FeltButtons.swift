@@ -61,11 +61,13 @@ private let smallPillTouchSlop = (feltPillMinHeight - feltPillSmallMinHeight) / 
 
 /// A felt pill button (Android's `FeltPillButton`). `emphasized` is the Deep Indigo felt
 /// with ivory words; otherwise the lighter ivory felt with Deep Indigo words. `small` is the
-/// 32 pt pill with label-sized words (the pairing card's Done).
+/// 32 pt pill with label-sized words (the pairing card's Done). `fillsWidth` stretches it to
+/// the width it is offered (pills of one width, stacked or under a picture).
 struct FeltPillButton: View {
     let label: String
     var emphasized = false
     var small = false
+    var fillsWidth = false
     let action: TapAction
 
     var body: some View {
@@ -77,7 +79,7 @@ struct FeltPillButton: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, size.paddingHorizontal)
                 .padding(.vertical, size.paddingVertical)
-                .frame(minHeight: size.minHeight)
+                .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: size.minHeight)
         }
         .buttonStyle(FeltButtonStyle(
             felt: emphasized ? .indigo : .ivoryLight,

@@ -19,10 +19,11 @@ public struct RoomMenuContent: Sendable {
     public let showDebugStatus: Bool
 }
 
-/// The room menu's `page`. Debug builds open on two items, "Show pairing code" and "Debug";
-/// "Debug" turns the panel to a second page with "Back", Ano's motions, "Show family
-/// photos", every debug action and the debug line. Release builds (no debug actions) have
-/// one page: Ano's motions, "Show pairing code" and "Show family photos".
+/// The room menu's `page`. Its first page always has "Show pairing code" and, once the
+/// terminal is paired (`openPeople` set), "People" (the People panel). Debug builds add
+/// "Debug" last, which turns the panel to a second page with "Back", Ano's motions, "Show
+/// family photos", every debug action and the debug line. Release builds (no debug actions)
+/// have one page: Ano's motions, "Show pairing code", "People" and "Show family photos".
 ///
 /// Every entry that does something first `close`s the menu; "Debug" and "Back" only turn
 /// the page (`openPage`). Over the family's photos (`background` `.photos`) the toggle is
@@ -31,6 +32,7 @@ public func roomMenuContent(
     page: RoomMenuPage,
     actions: KioskActions,
     background: HomeBackground = .room,
+    openPeople: TapAction? = nil,
     openPage: @escaping TapChoice<RoomMenuPage>,
     close: @escaping TapAction
 ) -> RoomMenuContent {
@@ -40,17 +42,18 @@ public func roomMenuContent(
             entry.onClick()
         }
     }
-    let pairing = closing(pairingEntry(actions))
+    let people = openPeople.map { [MenuEntry(label: peopleLabel, onClick: $0)] } ?? []
+    let first = ([pairingEntry(actions)] + people).map(closing)
     let general = [closing(backgroundToggle(background, show: actions.onShowBackground))]
     guard actions.isDebugBuild else {
-        return RoomMenuContent(back: nil, showPoses: true, entries: [pairing] + general, showDebugStatus: false)
+        return RoomMenuContent(back: nil, showPoses: true, entries: first + general, showDebugStatus: false)
     }
     switch page {
     case .top:
         return RoomMenuContent(
             back: nil,
             showPoses: false,
-            entries: [pairing, MenuEntry(label: debugPageLabel) { openPage(.debug) }],
+            entries: first + [MenuEntry(label: debugPageLabel) { openPage(.debug) }],
             showDebugStatus: false
         )
     case .debug:

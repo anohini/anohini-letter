@@ -8,6 +8,7 @@ import SwiftUI
 final class FakeKiosk {
     private(set) var state: RoomScreenState
     private(set) var progress = MenuPoseProgress(currentId: "idle", targetId: "idle", isPending: false)
+    let people: FakePeople
 
     static let poses = [
         MenuPose(id: "idle", label: "Idle", holdable: true),
@@ -21,6 +22,20 @@ final class FakeKiosk {
 
     init(scenario: UIOnlyScenario) {
         state = FakeKiosk.state(for: scenario)
+        people = FakePeople(drawing: ![.person, .nightPerson, .addFlow].contains(scenario), failed: scenario == .personFailed)
+    }
+
+    /// The People dialog the scenario starts on.
+    static func openPeople(_ scenario: UIOnlyScenario) -> PeopleDialog? {
+        switch scenario {
+        case .people: .people
+        case .addPerson, .addFlow: .addPerson
+        case .person, .nightPerson: .person("hana")
+        case .personDrawing: .person("yui")
+        case .personFailed: .person("ken")
+        case .forgetPerson: .confirmForget("hana")
+        default: nil
+        }
     }
 
     /// The debug sample photo hangs on the (fake) wall, with the sample words.
@@ -29,8 +44,10 @@ final class FakeKiosk {
     private static func state(for scenario: UIOnlyScenario) -> RoomScreenState {
         let debug = "Debug: tap to caption the next frame | last MOTION: NEW (sent) | light 137 (bright)"
         switch scenario {
-        case .day, .menuTop, .menuDebug, .photos:
+        case .day, .menuTop, .menuDebug, .photos, .people, .addPerson, .person, .personDrawing, .personFailed, .forgetPerson, .addFlow:
             return RoomScreenState(route: .onDevice, debugStatus: debug)
+        case .nightPerson:
+            return RoomScreenState(night: true, route: .cloud, debugStatus: debug)
         case .words:
             return RoomScreenState(route: .onDevice, wallWords: sampleFamilyMessage, hungPhoto: samplePhoto, debugStatus: debug)
         case .largePhoto:
@@ -118,9 +135,16 @@ struct UIOnlyRoomScreen: View {
             fixedDate: fixedDate,
             openMenuPage: openMenuPage,
             openPhoto: scenario == .largePhoto || scenario == .nightLargePhoto,
-            largePhoto: UIOnlySamplePhoto.decode
+            largePhoto: UIOnlySamplePhoto.decode,
+            people: kiosk.people.menu,
+            openPeople: FakeKiosk.openPeople(scenario)
         ) {
             FakeRoom(night: kiosk.state.night)
+        }
+        .task {
+            guard scenario == .addFlow else { return }
+            try? await Task.sleep(for: .seconds(1))
+            kiosk.people.takePhotoNow("Aki")
         }
     }
 
@@ -169,6 +193,8 @@ private struct UIOnlyPhotoFrame: View {
 }
 
 #Preview("Photo frame") { UIOnlyRoomScreen(scenario: .photos) }
+#Preview("People") { UIOnlyRoomScreen(scenario: .people) }
+#Preview("Person") { UIOnlyRoomScreen(scenario: .person) }
 #Preview("Large photo") { UIOnlyRoomScreen(scenario: .largePhoto) }
 
 /// The debug sample photo (a landscape picture) as the photo on the fake wall, decoded for the large view.

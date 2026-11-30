@@ -35,6 +35,9 @@ final class FrontCamera: NSObject, FrameFeed, @unchecked Sendable {
         }
     }
 
+    /// The same session feeds "Add a person"'s live picture (a preview layer, nothing kept).
+    var previewSession: AVCaptureSession? { session }
+
     private static func requestAccess() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: true

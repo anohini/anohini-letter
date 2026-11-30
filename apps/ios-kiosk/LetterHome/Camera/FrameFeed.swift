@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import CoreGraphics
 import Foundation
 import KioskCore
@@ -7,6 +8,14 @@ import KioskCore
 protocol FrameFeed: Sendable {
     func start(analyzer: FrameAnalyzer) async throws
     func stop()
+
+    /// The camera's session, for the live picture in "Add a person" (drawn on the screen
+    /// only); nil where there is no camera (the simulator's sample frames).
+    var previewSession: AVCaptureSession? { get }
+}
+
+extension FrameFeed {
+    var previewSession: AVCaptureSession? { nil }
 }
 
 /// One frame as the analyzer sees it: its luma (read only when sampled) and, if admitted,

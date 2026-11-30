@@ -10,10 +10,11 @@ import SwiftUI
 /// else the family's few words while their photo hangs. Ano's notes never appear here.
 ///
 /// The menu button opens the felt panel (`roomMenuContent`): in debug builds "Show pairing
-/// code" and "Debug", which turns it to a page with her motions, the settings, the debug
-/// actions and the debug line (with Guided Access); in release builds one page with her
-/// motions and the settings. A tap outside closes it. Debug builds caption on a tap
-/// anywhere not taken by a button.
+/// code", "People" (once paired) and "Debug", which turns it to a page with her motions, the
+/// settings, the debug actions and the debug line (with Guided Access); in release builds
+/// one page with her motions and the settings. A tap outside closes it. Debug builds caption
+/// on a tap anywhere not taken by a button. "People" opens the People dialogs over
+/// everything (`PeopleLayer`, on `people`), centred in what the keyboard leaves.
 ///
 /// While a photo hangs on the wall (`state.hungPhoto`, with `largePhoto` to decode it), a tap
 /// on the wall frame (`WallFrameTapArea`) shows it large over the room
@@ -34,12 +35,15 @@ struct KioskRoomScreen<Room: View>: View {
     var background: HomeBackground = .room
     /// Decodes the hung photo whole for the large view; nil: the frame takes no tap.
     var largePhoto: LargePhotoDecoder?
+    /// The home's people for the People dialogs; nil (not paired yet): no "People" entry.
+    var people: PeopleMenu?
     @ViewBuilder let room: () -> Room
 
     @State private var menuOpen: Bool
     @State private var menuPage: RoomMenuPage
     @State private var guidedAccess = false
     @State private var photoViewer = LargePhotoViewer()
+    @State private var peopleDialog: PeopleDialog?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
@@ -52,6 +56,8 @@ struct KioskRoomScreen<Room: View>: View {
         openPhoto: Bool = false,
         background: HomeBackground = .room,
         largePhoto: LargePhotoDecoder? = nil,
+        people: PeopleMenu? = nil,
+        openPeople: PeopleDialog? = nil,
         @ViewBuilder room: @escaping () -> Room
     ) {
         self.state = state
@@ -61,7 +67,10 @@ struct KioskRoomScreen<Room: View>: View {
         self.fixedDate = fixedDate
         self.background = background
         self.largePhoto = largePhoto
+        self.people = people
         self.room = room
+        // `openPeople` (UI-only launch): a People dialog starts open.
+        _peopleDialog = State(initialValue: openPeople)
         _menuOpen = State(initialValue: openMenuPage != nil)
         _menuPage = State(initialValue: openMenuPage ?? .top)
         // `openPhoto` (UI-only launch): the hung photo starts shown large.
@@ -78,6 +87,13 @@ struct KioskRoomScreen<Room: View>: View {
                 screenContent(screen: geometry.size, insets: insets)
             }
             .ignoresSafeArea()
+        }
+        // The room never moves for the keyboard; the People dialogs above it do.
+        .ignoresSafeArea(.keyboard)
+        .overlay {
+            if let people {
+                PeopleLayer(dialog: $peopleDialog, menu: people)
+            }
         }
         .environment(\.brand, BrandRoles.forNight(state.night))
         .environment(\.roomFontScale, RoomFont.scale(for: dynamicTypeSize))
@@ -179,7 +195,21 @@ struct KioskRoomScreen<Room: View>: View {
 
     private var menuContent: RoomMenuContent {
         let page = $menuPage
-        return roomMenuContent(page: menuPage, actions: actions, background: background, openPage: { page.wrappedValue = $0 }, close: closeMenu)
+        return roomMenuContent(
+            page: menuPage,
+            actions: actions,
+            background: background,
+            openPeople: openPeople,
+            openPage: { page.wrappedValue = $0 },
+            close: closeMenu
+        )
+    }
+
+    /// "People" opens the panel; nil (no "People" entry) before pairing.
+    private var openPeople: TapAction? {
+        guard people != nil else { return nil }
+        let dialog = $peopleDialog
+        return { dialog.wrappedValue = .people }
     }
 
     private var closeMenu: TapAction {

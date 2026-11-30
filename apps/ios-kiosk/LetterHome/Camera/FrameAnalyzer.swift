@@ -53,4 +53,21 @@ final class FrameAnalyzer: @unchecked Sendable {
             replaced?.resume(returning: nil)
         }
     }
+
+    /// The next frame as `nextFrame()`, or nil when none came within `timeoutMillis` (the
+    /// camera stopped or never started).
+    func nextFrame(timeoutMillis: Int) async -> CGImage? {
+        let timeout = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(timeoutMillis))
+            guard !Task.isCancelled else { return }
+            self?.cancelPendingFrame()
+        }
+        defer { timeout.cancel() }
+        return await nextFrame()
+    }
+
+    /// Ends a waiting `nextFrame()` with nil.
+    private func cancelPendingFrame() {
+        pending.withLock { slot in defer { slot = nil }; return slot }?.resume(returning: nil)
+    }
 }

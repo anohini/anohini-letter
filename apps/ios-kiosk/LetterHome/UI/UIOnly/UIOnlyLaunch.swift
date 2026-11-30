@@ -42,4 +42,21 @@ enum UIOnlyScenario: String, CaseIterable {
     case largePhoto
     /// The same at night: the photo veiled with the room.
     case nightLargePhoto
+    /// Menu "People": the home's people (Yui's portrait still drawing), the note and Add a person.
+    case people
+    /// "Add a person": the name, the camera's stand-in, Cancel and Take photo, the consent line.
+    case addPerson
+    /// Hana's card: her photo and portrait, Forget, Draw again and Done.
+    case person
+    /// Yui's card while her portrait is drawn (as right after Add a person).
+    case personDrawing
+    /// Ken's card after a failed drawing.
+    case personFailed
+    /// "Forget Hana?".
+    case forgetPerson
+    /// Hana's card at night.
+    case nightPerson
+    /// "Add a person", then (after a second) "Take photo" for Aki: the dialog turns to Aki's
+    /// card while the portrait is drawn, then shows it.
+    case addFlow
 }
