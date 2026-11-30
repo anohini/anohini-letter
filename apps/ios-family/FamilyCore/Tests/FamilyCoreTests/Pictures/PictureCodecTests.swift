@@ -61,7 +61,7 @@ struct PictureCodecTests {
 
     @Test("a small drawing is never enlarged")
     func neverEnlarged() throws {
-        let jpeg = try fitDrawing(encoded(drawing(width: 300, height: 300), as: .png), maxEdge: characterEdgePx)
+        let jpeg = try fitDrawing(encoded(drawing(width: 300, height: 300), as: .png), maxEdge: portraitEdgePx)
         #expect(size(of: jpeg)?.width == 300)
     }
 

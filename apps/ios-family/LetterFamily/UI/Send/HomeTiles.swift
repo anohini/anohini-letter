@@ -1,22 +1,17 @@
 import FamilyCore
 import SwiftUI
 
-/// The homes on Send as Deep Indigo felt tiles in two columns: the picture character in a
-/// circle (or the name's first letter), the name, and a gold check with a gold stitch when
+/// The homes on Send as Deep Indigo felt tiles in two columns: the name's first letter in a
+/// circle, the name, and a gold check with a gold stitch when
 /// chosen; a chosen-not tile is lighter felt. A tap toggles. VoiceOver: a toggle per home.
 struct HomeTiles: View {
-    let model: FamilyModel
     let targets: SendTargets
     let onToggle: (String) -> Void
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(targets.homes) { home in
-                HomeTile(
-                    home: home,
-                    character: model.pictures(for: home)?.state.character,
-                    chosen: targets.chosen.contains(home.householdId)
-                ) { onToggle(home.householdId) }
+                HomeTile(home: home, chosen: targets.chosen.contains(home.householdId)) { onToggle(home.householdId) }
             }
         }
         .accessibilityElement(children: .contain)
@@ -26,7 +21,6 @@ struct HomeTiles: View {
 
 private struct HomeTile: View {
     let home: Home
-    let character: CharacterImage?
     let chosen: Bool
     let action: () -> Void
 
@@ -60,17 +54,12 @@ private struct HomeTile: View {
         .accessibilityAddTraits(chosen ? [.isSelected, .isToggle] : .isToggle)
     }
 
-    @ViewBuilder
     private var avatar: some View {
-        if let character {
-            CharacterAvatar(jpeg: character.jpeg, size: 40)
-        } else {
-            Text(String(home.label.prefix(1)))
-                .letterFont(FeltType.tile)
-                .foregroundStyle(Palette.ink)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(Palette.paperRaised))
-                .accessibilityHidden(true)
-        }
+        Text(String(home.label.prefix(1)))
+            .letterFont(FeltType.tile)
+            .foregroundStyle(Palette.ink)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Palette.paperRaised))
+            .accessibilityHidden(true)
     }
 }

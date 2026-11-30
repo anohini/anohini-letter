@@ -50,4 +50,8 @@ enum FeltType {
     static let tile = LetterTextStyle(size: 17, lineHeight: 22, weight: .bold)
     /// The consent line.
     static let consent = LetterTextStyle(size: 15, lineHeight: 24)
+    /// A people screen's heading ("Add a person to Mom's home", a person's name).
+    static let title = LetterTextStyle(size: 22, lineHeight: 28, weight: .bold)
+    /// The small caption above a tile on the person card ("Photo", "Ano's picture").
+    static let caption = LetterTextStyle(size: 12, lineHeight: 16, weight: .bold)
 }

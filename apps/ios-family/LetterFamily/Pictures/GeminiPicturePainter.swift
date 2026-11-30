@@ -8,8 +8,9 @@ let pictureModelName = "gemini-2.5-flash-image"
 
 private let jpegMime = "image/jpeg"
 
-/// Draws the character and the daily pictures with Gemini through Firebase AI Logic, in the
-/// cloud (on-device models produce text only): one reference JPEG and the template prompt
+/// Draws the portraits and the daily pictures with Gemini through Firebase AI Logic, in the
+/// cloud (on-device models produce text only): the reference JPEGs (a person's face for a
+/// portrait; the portraits of the people in a day's scene, or none) and the template prompt
 /// in, the first drawn image out, fitted as a JPEG for Firestore (`fitDrawing`). A refusal
 /// (blocked prompt or stopped answer) is "no image", not an error. Android: `GeminiPicturePainter.kt`.
 struct GeminiPicturePainter: PicturePainter {
@@ -22,11 +23,10 @@ struct GeminiPicturePainter: PicturePainter {
     func paint(_ request: PaintRequest) async throws -> Data? {
         let response: GenerateContentResponse
         do {
-            // The image first, then the words, as Gemini recommends for image-and-text prompts.
-            response = try await model(for: request.kind).generateContent(
-                InlineDataPart(data: request.referenceJpeg, mimeType: jpegMime),
-                request.prompt
-            )
+            // The images first, then the words, as Gemini recommends for image-and-text prompts.
+            let images: [any Part] = request.references.map { InlineDataPart(data: $0, mimeType: jpegMime) }
+            let parts: [any Part] = images + [TextPart(request.prompt)]
+            response = try await model(for: request.kind).generateContent([ModelContent(role: "user", parts: parts)])
         } catch GenerateContentError.promptBlocked {
             FamilyLog.feed.warning("Picture prompt was blocked")
             return nil
@@ -42,7 +42,7 @@ struct GeminiPicturePainter: PicturePainter {
             FamilyLog.feed.warning("No image in the picture reply (finish: \(finish))")
             return nil
         }
-        let edge = request.kind == .character ? characterEdgePx : sceneEdgePx
+        let edge = request.kind == .portrait ? portraitEdgePx : sceneEdgePx
         let data = drawn.data
         do {
             return try await Task.detached(priority: .userInitiated) { try fitDrawing(data, maxEdge: edge) }.value
@@ -58,7 +58,7 @@ struct GeminiPicturePainter: PicturePainter {
             // Gemini image models answer with an image and, sometimes, a few words.
             generationConfig: GenerationConfig(
                 responseModalities: [.text, .image],
-                imageConfig: ImageConfig(aspectRatio: kind == .character ? .square1x1 : .landscape4x3)
+                imageConfig: ImageConfig(aspectRatio: kind == .portrait ? .square1x1 : .landscape4x3)
             )
         )
     }

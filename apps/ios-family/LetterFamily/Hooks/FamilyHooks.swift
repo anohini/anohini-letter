@@ -2,8 +2,9 @@ import FamilyCore
 import SwiftUI
 
 /*
- * Hook points for Ano's pictures, the picture character and the weekly digest (built apart
- * in LetterFamily/Pictures/, LetterFamily/Digest/, FamilyCore's Pictures/ and Digest/). The
+ * Hook points for Ano's pictures, the home's people with their portraits, and the weekly
+ * digest (built apart in LetterFamily/Pictures/, LetterFamily/People/, LetterFamily/Digest/,
+ * FamilyCore's Pictures/, People/ and Digest/). The
  * screens read these sources and draw them in their own felt; with `FamilyHooks.none`
  * nothing extra appears. The real app plugs in through `FamilyHooks.live(...)`
  * (FamilyHooks+Live.swift); the debug demo through `DemoExtras`.
@@ -19,21 +20,22 @@ struct HomeContext {
     var householdId: String { home.householdId }
 }
 
-/// One home's pictures: the character (made once, with consent) and Ano's picture of each
-/// letter's day, and the steps of making the character. Observable: views that read `state`
-/// follow it.
+/// One home's pictures: its people (`state.people`: the live list with their portraits, the
+/// portraits being drawn on this phone) and Ano's picture of each letter's day. Observable:
+/// views that read `state` follow it.
 @MainActor
 protocol PictureSource: AnyObject {
     var state: PictureUiState { get }
-    func openMaker()
-    func changeConsent(_ agreed: Bool)
-    /// The one photo from the system picker: sent once to draw the character, then dropped.
-    func pickPhoto(_ photo: PickedPhoto)
-    /// "Use": only the confirmed character is kept, with consent.
-    func useCharacter()
-    func cancelMaker()
-    /// Pictures already drawn stay.
-    func removeCharacter()
+    /// "Send and draw Ken": adds the person (the name and the face photo given with their OK,
+    /// already resized by `prepareFacePhoto`), then draws their portrait in the cloud from that
+    /// photo. Returns how adding ended; the drawing goes on (`state.people.entry(id)?.status`).
+    func addPerson(name: String, face: EncodedPhoto) async -> PersonAddOutcome
+    /// "Draw again": the person's stored photo goes to the cloud once more; nothing while it is
+    /// being drawn on this phone already.
+    func drawPortraitAgain(_ personId: String)
+    /// Takes the person and their portrait off the home (after the family confirmed); true
+    /// when gone (or left to the offline queue). Pictures already drawn stay.
+    func removePerson(_ personId: String) async -> Bool
 }
 
 /// One home's weekly digest. Observable: views that read `card` follow it.
@@ -52,7 +54,7 @@ protocol HomeExtrasSlot {
 }
 
 /// Told whenever the homes on the phone change: after startup, after pairing, a rename or a
-/// removal. The extras start their listeners (character, illustrations, digest) for new
+/// removal. The extras start their listeners (people, portraits, illustrations, digest) for new
 /// homes and stop those of removed ones. The list is in the family's order; it is empty
 /// after the last home was removed.
 @MainActor

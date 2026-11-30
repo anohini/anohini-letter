@@ -10,7 +10,7 @@ struct FamilyServices: Sendable {
     let letters: any LetterFeed
     let notices: any NoticeFeed
     let photos: any PhotoRepository
-    /// Resizes a picked photo (1280 px, JPEG, no EXIF or location); F2's character maker uses it too.
+    /// Resizes a picked photo for a home frame (1280 px, JPEG, no EXIF or location).
     let encoder: any PhotoEncoder
     let senderName: any SenderNameStore
 

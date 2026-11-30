@@ -33,7 +33,7 @@ struct SendScreen: View {
                 VStack(alignment: .leading, spacing: 16) {
                     PlainIconButton(systemImage: "xmark", label: closeLabel, color: Palette.inkMuted, action: { model.closeSend() })
                         .padding(.leading, -8)
-                    HomeTiles(model: model, targets: current.targets) { form = form.toggling($0) }
+                    HomeTiles(targets: current.targets) { form = form.toggling($0) }
                         .disabled(current.isSending)
                     PhotoSlot(form: current, onPicked: pick, onClear: { form = form.clearingPhoto() })
                         .padding(.top, 6)

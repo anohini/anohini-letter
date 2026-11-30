@@ -3,11 +3,12 @@ import Foundation
 /*
  * The scene of a letter (`letters/{day}.scene`, docs/experience.md section 7, "Ano's
  * illustration"), ported from Android's `LetterScene.kt`: the kiosk's on-device model reads
- * the finished letter and writes where she was, what she was doing, up to three objects and
- * the time of day. The family app reads it strictly and checks it again before anything is
- * drawn: no private scene (bath, toilet, bedroom, dressing), no health and no mood. When in
- * doubt there is no picture. The checked fields are the only words of a letter that ever
- * reach the image model.
+ * the finished letter and writes where she was, what she was doing, up to three objects,
+ * the time of day and, optionally, the registered people the moment names (0 to 3). The
+ * family app reads it strictly and checks it again before anything is drawn: no private
+ * scene (bath, toilet, bedroom, dressing), no health and no mood. When in doubt there is no
+ * picture. The checked fields are the only words of a letter that ever reach the image
+ * model; the people's names never do (only their portraits, as images).
  */
 
 /// Same limit as the kiosk and the rules: at most this many objects in a scene.
@@ -30,18 +31,22 @@ public enum TimeOfDay: String, Equatable, Hashable, Sendable, CaseIterable {
     }
 }
 
-/// A checked scene: plain words only, at most `maxSceneObjects` objects.
+/// A checked scene: plain words only, at most `maxSceneObjects` objects, and the names of
+/// the people in it (at most `maxScenePeople`, in the order the kiosk gave them).
 public struct LetterScene: Equatable, Hashable, Sendable {
     public let place: String
     public let activity: String
     public let objects: [String]
     public let timeOfDay: TimeOfDay
+    /// The registered names the moment names; empty: nobody (or an older kiosk, or the iOS kiosk).
+    public let people: [String]
 
-    public init(place: String, activity: String, objects: [String], timeOfDay: TimeOfDay) {
+    public init(place: String, activity: String, objects: [String], timeOfDay: TimeOfDay, people: [String] = []) {
         self.place = place
         self.activity = activity
         self.objects = objects
         self.timeOfDay = timeOfDay
+        self.people = people
     }
 }
 
@@ -50,6 +55,7 @@ private enum SceneKeys {
     static let activity = "activity"
     static let objects = "objects"
     static let timeOfDay = "timeOfDay"
+    static let people = "people"
 }
 
 private let privateWords =
@@ -112,12 +118,14 @@ public func parseScene(_ raw: Any?) -> LetterScene? {
           let place = sceneWords(fields[SceneKeys.place]),
           let activity = sceneWords(fields[SceneKeys.activity]),
           let timeOfDay = TimeOfDay(wire: fields[SceneKeys.timeOfDay]),
-          let objects = sceneObjects(fields[SceneKeys.objects])
+          let objects = sceneObjects(fields[SceneKeys.objects]),
+          let people = scenePeople(fields[SceneKeys.people])
     else { return nil }
-    return LetterScene(place: place, activity: activity, objects: objects, timeOfDay: timeOfDay)
+    return LetterScene(place: place, activity: activity, objects: objects, timeOfDay: timeOfDay, people: people)
 }
 
-/// False when any word of the scene is a private scene, health, or a mood (whole words, any case).
+/// False when any word of the scene is a private scene, health, or a mood (whole words, any
+/// case). The people's names are not words of the picture: they never reach the model.
 public func isDrawableScene(_ scene: LetterScene) -> Bool {
     ([scene.place, scene.activity] + scene.objects).allSatisfy { !ScenePatterns.shared.offLimits.containsMatch($0) }
 }
@@ -127,6 +135,18 @@ private func sceneObjects(_ raw: Any?) -> [String]? {
     guard let raw, !(raw is NSNull) else { return [] }
     guard let list = raw as? [Any] else { return nil }
     return Array(list.compactMap(sceneWords).prefix(maxSceneObjects))
+}
+
+/// Missing people are nobody; names that are not a person's name are dropped, and each name
+/// comes once (whatever its case); at most `maxScenePeople`. Not a list: nil.
+private func scenePeople(_ raw: Any?) -> [String]? {
+    guard let raw, !(raw is NSNull) else { return [] }
+    guard let list = raw as? [Any] else { return nil }
+    let names = list.compactMap { ($0 as? String).flatMap(personNameOrNil) }
+    let unique = names.reduce(into: [String]()) { kept, name in
+        if !kept.contains(where: { isSamePersonName($0, name) }) { kept.append(name) }
+    }
+    return Array(unique.prefix(maxScenePeople))
 }
 
 /// A few plain words on one line; line breaks and control characters are not a scene.

@@ -71,13 +71,13 @@ struct LetterFigure: View {
     }
 }
 
-/// The picture character in a circle on white paper (Send's home tiles, the settings).
-struct CharacterAvatar: View {
+/// A person's portrait (or face photo) in a circle on white paper (the people in a home's settings).
+struct PortraitAvatar: View {
     let jpeg: Data
     let size: CGFloat
 
     var body: some View {
-        PictureImage(jpeg: jpeg, maxPixel: characterEdgePx / 2, contentMode: .fill)
+        PictureImage(jpeg: jpeg, maxPixel: portraitEdgePx / 2, contentMode: .fill)
             .frame(width: size, height: size)
             .background(Palette.paperRaised)
             .clipShape(Circle())

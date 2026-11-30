@@ -67,6 +67,30 @@
             <circle cx="32" cy="25" r="1.2" fill="#3E3C52">
             """)
 
+        /// Ken's picture character (board 5).
+        static let kenCharacter = Sketch(width: 56, height: 56, svg: """
+            <rect width="56" height="56" fill="#FFFDF8">
+            <path d="M10 56 C10 42 18 36 28 36 C38 36 46 42 46 56 Z" fill="#E8C9A0" stroke="#3E3C52" stroke-width="1.1">
+            <circle cx="28" cy="24" r="12" fill="#FCE9DC" stroke="#3E3C52" stroke-width="1.1">
+            <path d="M16 23 C17 12 39 12 40 23 C35 17 21 17 16 23 Z" fill="#4A4A5A" stroke="#3E3C52" stroke-width="1.1">
+            <circle cx="24" cy="25" r="1.1" fill="#3E3C52">
+            <circle cx="32" cy="25" r="1.1" fill="#3E3C52">
+            <ellipse cx="21" cy="29" rx="2.2" ry="1.4" fill="#F4A6A6">
+            <ellipse cx="35" cy="29" rx="2.2" ry="1.4" fill="#F4A6A6">
+            <path d="M25.5 31 Q28 33 30.5 31" fill="none" stroke="#3E3C52" stroke-width="1">
+            """)
+
+        /// A stand-in for a person's face photo (the F1 board's figure): `shirt` and `hair`
+        /// colours on a warm backdrop.
+        static func facePhoto(shirt: String, hair: String) -> Sketch {
+            Sketch(width: 100, height: 120, svg: """
+                <rect width="100" height="120" fill="#D8CFC8">
+                <path d="M10 120 C12 92 30 82 50 82 C70 82 88 92 90 120 Z" fill="\(shirt)">
+                <ellipse cx="50" cy="54" rx="19" ry="23" fill="#E9CDB8">
+                <path d="M31 50 C32 26 68 26 69 50 C62 38 38 38 31 50 Z" fill="\(hair)">
+                """)
+        }
+
         /// The photo Haruto sends: him with the basketball.
         static let harutoPhoto = Sketch(width: 296, height: 222, svg: """
             <rect width="296" height="222" fill="#CFE3F0">

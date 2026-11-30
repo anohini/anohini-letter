@@ -14,7 +14,7 @@ public enum HomeCardBody: Equatable, Sendable {
     case loading
     /// Today's letter with Ano's picture of it.
     case picture(DailyLetter)
-    /// Today's letter without a picture (no character, or not drawn yet): its first lines.
+    /// Today's letter without a picture (not drawn yet, or none to draw): its first lines.
     case words(DailyLetter)
     /// No letter yet today: the envelope and when it comes.
     case waiting

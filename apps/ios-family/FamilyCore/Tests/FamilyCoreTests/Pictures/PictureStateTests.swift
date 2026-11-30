@@ -15,8 +15,14 @@ struct PictureStateTests {
         DailyLetter(id: day.description, day: day, text: "A calm day.", source: .onDevice, scene: scene ?? self.scene)
     }
 
+    private let ken = person("p-ken", "Ken", at: 1)
+    private let hana = person("p-hana", "Hana", at: 2)
+
     private var ready: PictureUiState {
-        PictureUiState(character: CharacterImage(jpeg: jpeg), characterLoaded: true, illustrationsLoaded: true)
+        PictureUiState(
+            people: PeopleState().withList([ken, hana]).withPortraits([portrait("p-ken", 3), portrait("p-hana", 4)]),
+            illustrationsLoaded: true
+        )
     }
 
     @Test("the newest letter with a scene is drawn once everything is read")
@@ -24,19 +30,47 @@ struct PictureStateTests {
         #expect(pictureToDraw([letter(yesterday), letter(today)], state: ready) == DrawRequest(day: today, scene: scene))
     }
 
-    @Test("nothing is drawn before the pictures and the character are read")
+    @Test("nothing is drawn before the pictures, the people and the portraits are read")
     func waitsForReads() {
         var notIllustrations = ready
         notIllustrations.illustrationsLoaded = false
-        var notCharacter = ready
-        notCharacter.characterLoaded = false
+        let notPeople = PictureUiState(people: PeopleState().withPortraits([]), illustrationsLoaded: true)
+        let notPortraits = PictureUiState(people: PeopleState().withList([]), illustrationsLoaded: true)
         #expect(pictureToDraw([letter(today)], state: notIllustrations) == nil)
-        #expect(pictureToDraw([letter(today)], state: notCharacter) == nil)
+        #expect(pictureToDraw([letter(today)], state: notPeople) == nil)
+        #expect(pictureToDraw([letter(today)], state: notPortraits) == nil)
     }
 
-    @Test("without a character there is no picture")
-    func noCharacter() {
-        #expect(pictureToDraw([letter(today)], state: ready.withCharacter(nil)) == nil)
+    @Test("a home without people still gets its picture, without people")
+    func nobodyAtHome() {
+        let empty = PictureUiState(people: PeopleState().withList([]).withPortraits([]), illustrationsLoaded: true)
+        #expect(pictureToDraw([letter(today)], state: empty) == DrawRequest(day: today, scene: scene, portraits: []))
+    }
+
+    @Test("the people the scene names are drawn from their portraits, in the scene's order")
+    func namedPeople() {
+        let named = scene.copy(people: ["hana", "Ken"])
+        let request = pictureToDraw([letter(today, scene: named)], state: ready)
+        #expect(request?.portraits == [portrait("p-hana", 4), portrait("p-ken", 3)])
+    }
+
+    @Test("someone named without a portrait is left out; with nobody left, no people")
+    func withoutPortrait() {
+        let state = ready.withPeople { $0.withPortraits([portrait("p-ken", 3)]) }
+        #expect(pictureToDraw([letter(today, scene: scene.copy(people: ["Hana", "Ken"]))], state: state)?.portraits == [portrait("p-ken", 3)])
+        #expect(pictureToDraw([letter(today, scene: scene.copy(people: ["Hana"]))], state: state)?.portraits == [])
+    }
+
+    @Test("while a named person's portrait is drawn on this phone, the day waits for it")
+    func waitsForPortrait() {
+        let named = [letter(today, scene: scene.copy(people: ["Ken"]))]
+        let drawingKen = ready.withPeople { $0.drawingStarted("p-ken") }
+        #expect(pictureToDraw(named, state: drawingKen) == nil)
+        let drawn = drawingKen.withPeople { $0.drawingFinished("p-ken", outcome: .drawn(portrait("p-ken", 5))) }
+        #expect(pictureToDraw(named, state: drawn)?.portraits == [portrait("p-ken", 5)])
+        // Someone else's portrait does not hold the day up.
+        let drawingHana = ready.withPeople { $0.drawingStarted("p-hana") }
+        #expect(pictureToDraw(named, state: drawingHana)?.portraits == [portrait("p-ken", 3)])
     }
 
     @Test("a letter without a scene gets no picture, and older letters are not drawn instead")
@@ -103,18 +137,11 @@ struct PictureStateTests {
         #expect(state.pictureFor(day: today) == nil)
     }
 
-    @Test("the character from the listener marks it read")
-    func characterRead() {
-        let state = PictureUiState().withCharacter(nil)
-        #expect(state.characterLoaded)
-        #expect(state.character == nil)
-    }
-
     @Test("transitions leave the state they start from as it was")
     func immutable() {
         let start = ready
         _ = start.drawingStarted(day: today)
-        _ = start.withMaker(.drawing)
+        _ = start.withPeople { $0.drawingStarted("p-ken") }
         #expect(start == ready)
     }
 }

@@ -5,8 +5,8 @@ import SwiftUI
 /*
  * A line drawing in the house style of Ano's pictures (thin ink line, soft colours, plenty
  * of white paper), written as the mockups' SVG: rectangles, circles, ellipses, lines and
- * paths (M L H V C Q Z, absolute and relative). The character screen shows one as its
- * example; the debug demo renders its made-up pictures with it.
+ * paths (M L H V C Q Z, absolute and relative). The debug demo renders its made-up
+ * pictures and portraits with it.
  */
 
 /// One shape of a sketch, in the sketch's own units.

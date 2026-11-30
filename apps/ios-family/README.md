@@ -61,7 +61,7 @@ pretends; pairing does nothing; nothing is written anywhere):
 | `-demoStates` | Every card state: Dad's notice on top with his letter's first lines, Mom's picture, Grandma not up yet |
 | `-demoWaiting` | Early: Mom not up yet, Dad's picture |
 | `-demoPairing` | The first run's pairing screen, filled in |
-| `-demoScreen <name>` | With one of the above, opens `detail` (the first home's day), `photos` (every photo sent to the first home; taking photos off only drops them from memory), `sheet` (its settings), `call` (Call without a number: the second home's settings at the number field), `send` (a photo and words ready), `character` (a home just paired), or `add` (pairing another home) |
+| `-demoScreen <name>` | With one of the above, opens `detail` (the first home's day), `photos` (every photo sent to the first home; taking photos off only drops them from memory), `sheet` (its settings), `call` (Call without a number: the second home's settings at the number field), `send` (a photo and words ready), `addPerson` (its settings with Add a person over them), `person` (its settings with Teruko's card over them), or `add` (pairing another home) |
 
 On a detail without any letter yet, a long-press on the envelope shows a sample letter
 (debug builds only, never written anywhere), as on Android.
@@ -86,10 +86,32 @@ earlier days with "< Nov 27" (or a swipe) and page dots; "Call Mom"; today's thr
 moments with "N more notes" for the rest; the photo on her frame now (tap: large, with
 "Take it off the frame") and "12 >", every photo sent to her; and the weekly digest.
 
-Each home's settings (a felt sheet from "..."): the name patch and Rename, the picture
-character (its row opens the character screen: make, change or remove it, with consent),
-"Mom's number for Call", and "Remove this home from this phone" (asks first; forgets the
-home and its number on this phone only).
+Each home's settings (a felt sheet from "..."): the name patch and Rename, "People at Mom's
+home" (see People and portraits), "Mom's number for Call", and "Remove this home from this
+phone" (asks first; forgets the home and its number on this phone only).
+
+## People and portraits
+
+A home's people are one list shared by its terminal and every family phone
+(`households/{id}/people/{personId}`: the name, the face photo given with the person's OK,
+who added them; at most four, names unique whatever their case). Each has a portrait, Ano's
+illustrated character of them, drawn in the cloud from that photo
+(`households/{id}/portraits/{personId}`, the same ID, 1:1).
+
+In a home's settings, "People at Mom's home" lists them (the round portrait, or the photo
+until there is one; "Added on the home terminal", "Added by you" or "Added by family"), with
+the gold "+ Add a person" (hidden at four) and "Up to 4 people.". Add a person (a sheet over
+the settings): the name, "Take a photo" (the camera) or "Choose a photo" (the system picker),
+the consent line, and "Send and draw Ken". The photo is turned upright, stripped of its
+metadata and resized to 768 px right away, held in memory only, and sent only with that
+button; the person is written first, then their portrait is drawn. The person card follows
+(also from a tap on a person): the photo and Ano's picture side by side, "Remove Ken" (red,
+asks first; removes the person and the portrait in one batch) and "Draw again" (the stored
+photo goes to the cloud once more), and "Done". No route patch on this card.
+
+Each day's picture shows the people its letter's scene names (`scene.people`, 0 to 3), drawn
+from their portraits, sent as images in the scene's order (anyone without a portrait is
+left out); a scene naming nobody is drawn without people. Names never go to the image model.
 
 ## Call
 
@@ -100,10 +122,8 @@ it opens her settings with the number field focused.
 
 ## Adding a home
 
-The first run and "+" go through the same two steps: pairing (the six code boxes, "Who
-lives there?" with Mom / Dad / Grandma / Grandpa, the phone number, "Pair with Mom's home"),
-then the character screen ("Ano can draw Mom into each letter.", the consent line, "Choose
-a photo of Mom", "Later").
+The first run and "+" go through pairing (the six code boxes, "Who lives there?" with Mom /
+Dad / Grandma / Grandpa, the phone number, "Pair with Mom's home"), then Home.
 
 ## Sending a photo
 
@@ -148,6 +168,7 @@ launch environment. Release builds use App Attest (DeviceCheck where unsupported
 ## Ano's pictures and the weekly digest
 
 Built against the hooks in `LetterFamily/Hooks/FamilyHooks.swift` (`HomeExtrasSlot`, which
-gives each home's `PictureSource` and `DigestSource`, and `HomesLifecycle`), wired in
+gives each home's `PictureSource` (its pictures and its people) and `DigestSource`, and
+`HomesLifecycle`), wired in
 `FamilyHooks+Live.swift`; the screens draw them in their own felt. The debug demo plugs in
 `DemoExtras` with drawings from the approved mockups.

@@ -8,7 +8,7 @@ let pairingWorkingLabel = "Pairing..."
 /// the code from the home screen.", six Deep Indigo code boxes, "Who lives there?" with the
 /// quick names (Mom, Dad, Grandma, Grandpa), the home's phone number for "Call" (optional,
 /// kept on this phone only), and the gold "Pair with Mom's home". Adding a further home
-/// shows a cross to go back. Next comes the character screen.
+/// shows a cross to go back. Then Home, with the new home's card.
 struct PairingScreen: View {
     let model: FamilyModel
     let canCancel: Bool

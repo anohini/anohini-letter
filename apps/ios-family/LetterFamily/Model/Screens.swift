@@ -10,8 +10,8 @@ struct SettingsRequest: Identifiable, Equatable {
 }
 
 /// What shows over Home (the root, every home's card): a home's detail, its photos (over the
-/// detail), its settings sheet, Send (with a home chosen from its photos), pairing ("+", or
-/// the first run) and the character screen (after pairing, or from the settings).
+/// detail), its settings sheet (with its people), Send (with a home chosen from its photos)
+/// and pairing ("+", or the first run).
 /// Immutable: every change is a new value.
 struct Screens: Equatable {
     private(set) var detail: String?
@@ -21,7 +21,6 @@ struct Screens: Equatable {
     /// Send opened from a home's photos: that home is chosen already.
     private(set) var sendChoosing: String?
     private(set) var isAddingHome = false
-    private(set) var character: String?
 
     func openingDetail(_ householdId: String?) -> Screens {
         var next = self
@@ -54,12 +53,6 @@ struct Screens: Equatable {
         return next
     }
 
-    func openingCharacter(_ householdId: String?) -> Screens {
-        var next = self
-        next.character = householdId
-        return next
-    }
-
     /// A removed home's screens close.
     func forgetting(_ householdId: String) -> Screens {
         var next = self
@@ -67,7 +60,6 @@ struct Screens: Equatable {
         if photos == householdId { next.photos = nil }
         if sendChoosing == householdId { next.sendChoosing = nil }
         if settings?.householdId == householdId { next.settings = nil }
-        if character == householdId { next.character = nil }
         return next
     }
 }

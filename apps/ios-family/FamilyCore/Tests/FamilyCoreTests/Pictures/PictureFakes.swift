@@ -36,36 +36,16 @@ final class FakePictureRepository: PictureRepository, @unchecked Sendable {
     /// (householdId, day) to picture.
     private var _stored: [String: Illustration] = [:]
     private var _created: [(String, Illustration)] = []
-    private var _savedCharacters: [(String, Data)] = []
-    private var _removed: [String] = []
 
     var findFailure: (any Error)?
     var createFailure: (any Error)?
     /// Simulates another phone having drawn the day just before us.
     var theirsOnCreateFailure: Illustration?
-    var saveFailure: (any Error)?
-    var removeFailure: (any Error)?
 
     var created: [(String, Illustration)] { lock.withLock { _created } }
-    var savedCharacters: [(String, Data)] { lock.withLock { _savedCharacters } }
-    var removed: [String] { lock.withLock { _removed } }
 
     func store(_ illustration: Illustration, householdId: String) {
         lock.withLock { _stored[key(householdId, illustration.day)] = illustration }
-    }
-
-    func saveCharacter(householdId: String, jpeg: Data) async throws {
-        try lock.withLock {
-            if let saveFailure { throw saveFailure }
-            _savedCharacters.append((householdId, jpeg))
-        }
-    }
-
-    func removeCharacter(householdId: String) async throws {
-        try lock.withLock {
-            if let removeFailure { throw removeFailure }
-            _removed.append(householdId)
-        }
     }
 
     func findIllustration(householdId: String, day: LocalDay) async throws -> Illustration? {
@@ -95,29 +75,80 @@ struct PictureTestError: Error {}
 
 extension LetterScene {
     /// Kotlin's `copy` for the picture tests.
-    func copy(place: String? = nil, activity: String? = nil, objects: [String]? = nil, timeOfDay: TimeOfDay? = nil) -> LetterScene {
+    func copy(place: String? = nil, activity: String? = nil, objects: [String]? = nil, timeOfDay: TimeOfDay? = nil, people: [String]? = nil) -> LetterScene {
         LetterScene(
             place: place ?? self.place,
             activity: activity ?? self.activity,
             objects: objects ?? self.objects,
-            timeOfDay: timeOfDay ?? self.timeOfDay
+            timeOfDay: timeOfDay ?? self.timeOfDay,
+            people: people ?? self.people
         )
     }
 }
 
-/// Android's `FakePhotoEncoder`: records each photo and gives a small JPEG back.
-final class FakeCharacterPhotoEncoder: PhotoEncoder, @unchecked Sendable {
+/// The home's people in memory: records every write, and can fail or hang on demand.
+final class FakePeopleRepository: PeopleRepository, @unchecked Sendable {
     private let lock = NSLock()
-    private var _encoded: [Data] = []
-    var failure: (any Error)?
+    private var _added: [(householdId: String, personId: String, name: String, face: Data)] = []
+    private var _portraits: [(String, Portrait)] = []
+    private var _removed: [(String, String)] = []
+    private var _nextId = 0
 
-    var encoded: [Data] { lock.withLock { _encoded } }
+    var addFailure: (any Error)?
+    var portraitFailure: (any Error)?
+    var removeFailure: (any Error)?
+    /// Writes never answer (offline): the flow leaves them to the queue.
+    var hangs = false
 
-    func encode(_ data: Data) throws -> EncodedPhoto {
-        try lock.withLock {
-            _encoded.append(data)
-            if let failure { throw failure }
-            return EncodedPhoto(jpeg: Data(repeating: 0xEE, count: 16), width: 4, height: 4)
+    var added: [(householdId: String, personId: String, name: String, face: Data)] { lock.withLock { _added } }
+    var portraits: [(String, Portrait)] { lock.withLock { _portraits } }
+    var removed: [(String, String)] { lock.withLock { _removed } }
+
+    func newPersonId(householdId: String) -> String {
+        lock.withLock {
+            _nextId += 1
+            return "person-\(_nextId)"
         }
     }
+
+    func addPerson(householdId: String, personId: String, name: String, face: Data) async throws {
+        try await hangIfAsked()
+        try lock.withLock {
+            if let addFailure { throw addFailure }
+            _added.append((householdId, personId, name, face))
+        }
+    }
+
+    func savePortrait(householdId: String, portrait: Portrait) async throws {
+        try await hangIfAsked()
+        try lock.withLock {
+            if let portraitFailure { throw portraitFailure }
+            _portraits.append((householdId, portrait))
+        }
+    }
+
+    func removePerson(householdId: String, personId: String) async throws {
+        try await hangIfAsked()
+        try lock.withLock {
+            if let removeFailure { throw removeFailure }
+            _removed.append((householdId, personId))
+        }
+    }
+
+    private func hangIfAsked() async throws {
+        if lock.withLock({ hangs }) { try await Task.sleep(nanoseconds: 5_000_000_000) }
+    }
+}
+
+/// A small stand-in JPEG (the SOI marker and a few bytes).
+func fakeJpeg(_ marker: UInt8, count: Int = 8) -> Data {
+    Data([0xFF, 0xD8] + [UInt8](repeating: marker, count: max(count - 2, 1)))
+}
+
+func person(_ id: String, _ name: String, addedBy: String = "uid-kiosk", at millis: Int64? = 1) -> Person {
+    Person(id: id, name: name, face: fakeJpeg(1), addedBy: addedBy, addedAtMillis: millis)
+}
+
+func portrait(_ personId: String, _ marker: UInt8 = 9) -> Portrait {
+    Portrait(personId: personId, jpeg: fakeJpeg(marker), model: "m")
 }

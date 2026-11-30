@@ -8,11 +8,11 @@ public enum DrawOutcome: Sendable, Equatable {
     case failed(RemoteErrorKind)
 }
 
-/// Ano's picture of a letter's day, drawn in the cloud: the fixed template with the checked
-/// scene, and the character as the reference for the person. Nothing else is sent: no letter
-/// text, no notes, no camera image (none exists on the family side). The first family phone
-/// to store the day's picture wins; a later one shows that one. Never throws.
-/// Android: `pictures/DailyPictureFlow.kt`.
+/// Ano's picture of a letter's day, drawn in the cloud: the portraits of the people the scene
+/// names (as images, in order; none for a scene without people), then the fixed template
+/// with the checked scene. Nothing else is sent: no names, no letter text, no notes, no
+/// camera image (none exists on the family side). The first family phone to store the day's
+/// picture wins; a later one shows that one. Never throws. Android: `pictures/DailyPictureFlow.kt`.
 public struct DailyPictureFlow: Sendable {
     private let repository: any PictureRepository
     private let painter: any PicturePainter
@@ -22,19 +22,21 @@ public struct DailyPictureFlow: Sendable {
         self.painter = painter
     }
 
-    public func draw(householdId: String, request: DrawRequest, character: CharacterImage) async -> DrawOutcome {
+    public func draw(householdId: String, request: DrawRequest) async -> DrawOutcome {
         do {
             if let theirs = try await repository.findIllustration(householdId: householdId, day: request.day) {
                 return .drawn(theirs)
             }
-            return try await paintAndSave(householdId: householdId, request: request, character: character)
+            return try await paintAndSave(householdId: householdId, request: request)
         } catch {
             return .failed(error.remoteFailure.kind)
         }
     }
 
-    private func paintAndSave(householdId: String, request: DrawRequest, character: CharacterImage) async throws -> DrawOutcome {
-        let paint = PaintRequest(kind: .scene, prompt: scenePrompt(request.scene), referenceJpeg: character.jpeg)
+    private func paintAndSave(householdId: String, request: DrawRequest) async throws -> DrawOutcome {
+        let portraits = request.portraits.map(\.jpeg)
+        let prompt = scenePrompt(request.scene, portraitCount: portraits.count)
+        let paint = PaintRequest(kind: .scene, prompt: prompt, references: portraits)
         guard let jpeg = try await painter.paint(paint) else { return .noImage }
         let illustration = Illustration(day: request.day, jpeg: jpeg, model: painter.modelName)
         return .drawn(try await save(householdId: householdId, illustration: illustration))

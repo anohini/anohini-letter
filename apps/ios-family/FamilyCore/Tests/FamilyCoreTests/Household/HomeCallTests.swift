@@ -67,12 +67,4 @@ struct HomeNameTests {
         #expect(pairButtonLabel(" Dad ") == "Pair with Dad's home")
         #expect(homeSettingsLabel("Mom") == "Mom's settings")
     }
-
-    @Test("the character screen names the person")
-    func character() {
-        #expect(characterInviteText("Mom") == "Ano can draw Mom\ninto each letter.")
-        #expect(characterConsentText("Mom") == "Mom said yes to a picture character made from one photo.")
-        #expect(choosePhotoOfLabel("Mom") == "Choose a photo of Mom")
-        #expect(characterRowNote("Mom") == "Made once from one photo, with Mom's OK")
-    }
 }

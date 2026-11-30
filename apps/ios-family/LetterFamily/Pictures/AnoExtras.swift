@@ -2,10 +2,10 @@ import FamilyCore
 import Observation
 import SwiftUI
 
-/// Ano's picture of the day, the picture character and the weekly digest, for every home on
-/// the phone (the `HomeExtrasSlot` and `HomesLifecycle` hooks). Each home gets its own
-/// `PictureModel` and `DigestModel` when it appears and loses them when it is removed; each
-/// home's letters are watched so its newest letter's picture is drawn once a character exists.
+/// Ano's picture of the day, the home's people with their portraits, and the weekly digest,
+/// for every home on the phone (the `HomeExtrasSlot` and `HomesLifecycle` hooks). Each home
+/// gets its own `PictureModel` and `DigestModel` when it appears and loses them when it is
+/// removed; each home's letters are watched so its newest letter's picture is drawn.
 @MainActor
 final class AnoExtras: HomeExtrasSlot, HomesLifecycle {
     private let pictureServices: PictureServices

@@ -1,30 +1,24 @@
 import Foundation
 
-/// Ano's pictures on TODAY, for one household: the character (read once it is known whether
-/// there is one), the maker in the fold, the daily pictures by day, and the day being drawn.
-/// `tried` holds the days this phone already tried since the app started, so a failure is
-/// never retried in a loop (the next start tries again). Android: `pictures/PictureState.kt`.
+/// Ano's pictures for one household: its people and their portraits, the daily pictures by
+/// day, and the day being drawn. `tried` holds the days this phone already tried since the app
+/// started, so a failure is never retried in a loop (the next start tries again).
+/// Android: `pictures/PictureState.kt`.
 public struct PictureUiState: Sendable, Equatable {
-    public var character: CharacterImage?
-    public var characterLoaded: Bool
-    public var maker: CharacterMaker
+    public var people: PeopleState
     public var illustrations: [LocalDay: Illustration]
     public var illustrationsLoaded: Bool
     public var drawing: LocalDay?
     public var tried: Set<LocalDay>
 
     public init(
-        character: CharacterImage? = nil,
-        characterLoaded: Bool = false,
-        maker: CharacterMaker = .idle(),
+        people: PeopleState = PeopleState(),
         illustrations: [LocalDay: Illustration] = [:],
         illustrationsLoaded: Bool = false,
         drawing: LocalDay? = nil,
         tried: Set<LocalDay> = []
     ) {
-        self.character = character
-        self.characterLoaded = characterLoaded
-        self.maker = maker
+        self.people = people
         self.illustrations = illustrations
         self.illustrationsLoaded = illustrationsLoaded
         self.drawing = drawing
@@ -32,14 +26,17 @@ public struct PictureUiState: Sendable, Equatable {
     }
 }
 
-/// The day to draw and its checked scene.
+/// The day to draw, its checked scene, and the portraits of the people in it (in the scene's
+/// order; none: a picture without people).
 public struct DrawRequest: Sendable, Equatable {
     public let day: LocalDay
     public let scene: LetterScene
+    public let portraits: [Portrait]
 
-    public init(day: LocalDay, scene: LetterScene) {
+    public init(day: LocalDay, scene: LetterScene, portraits: [Portrait] = []) {
         self.day = day
         self.scene = scene
+        self.portraits = portraits
     }
 }
 
@@ -51,14 +48,24 @@ public enum LetterPicture: Sendable, Equatable {
 }
 
 /// The newest letter's picture, when this phone should draw it now: the letter has a checked
-/// scene, its day has no picture yet, the character exists, and nothing is being drawn or was
-/// tried already. Without a character there is no picture (no stand-in figure: a day drawn
-/// without her could never be redrawn, as the rules keep the first picture).
+/// scene, its day has no picture yet, the people and portraits are read, no portrait of
+/// someone in the scene is being drawn on this phone, and nothing is being drawn or was tried
+/// already. The people the scene names are drawn from their portraits; anyone without one is
+/// left out, and a scene naming nobody is drawn without people.
 public func pictureToDraw(_ letters: [DailyLetter], state: PictureUiState) -> DrawRequest? {
-    let ready = state.illustrationsLoaded && state.characterLoaded && state.character != nil && state.drawing == nil
+    let ready = state.illustrationsLoaded && state.people.isLoaded && state.drawing == nil
     guard ready, let newest = letterPages(letters).first, let scene = newest.scene else { return nil }
     let pending = state.illustrations[newest.day] == nil && !state.tried.contains(newest.day)
-    return pending ? DrawRequest(day: newest.day, scene: scene) : nil
+    guard pending, !portraitPending(scene, people: state.people) else { return nil }
+    let portraits = scenePortraits(scene, people: state.people.list, portraits: state.people.portraits)
+    return DrawRequest(day: newest.day, scene: scene, portraits: portraits)
+}
+
+/// Someone the scene names has their portrait drawn on this phone right now: wait for it.
+private func portraitPending(_ scene: LetterScene, people: PeopleState) -> Bool {
+    scene.people.contains { name in
+        people.list.contains { isSamePersonName($0.name, name) && people.drawing.contains($0.id) }
+    }
 }
 
 public extension PictureUiState {
@@ -67,10 +74,9 @@ public extension PictureUiState {
         return drawing == day ? .drawing : nil
     }
 
-    func withCharacter(_ character: CharacterImage?) -> PictureUiState {
+    func withPeople(_ transform: (PeopleState) -> PeopleState) -> PictureUiState {
         var next = self
-        next.character = character
-        next.characterLoaded = true
+        next.people = transform(people)
         return next
     }
 
@@ -78,12 +84,6 @@ public extension PictureUiState {
         var next = self
         next.illustrations = Dictionary(list.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
         next.illustrationsLoaded = true
-        return next
-    }
-
-    func withMaker(_ maker: CharacterMaker) -> PictureUiState {
-        var next = self
-        next.maker = maker
         return next
     }
 

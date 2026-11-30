@@ -12,8 +12,9 @@
     /// - `-demoPairing`: the first run's pairing screen, filled in as in the mockup.
     /// - `-demoScreen <name>` opens a screen over them: `detail` (the first home's day),
     ///   `photos` (every photo sent to the first home), `sheet` (its settings), `call` (Call without a number: the second home's settings at
-    ///   the number field), `send` (a photo and words ready for every home), `character`
-    ///   (a home just paired, consent ticked), `add` (pairing another home).
+    ///   the number field), `send` (a photo and words ready for every home), `addPerson`
+    ///   (its settings with Add a person over them), `person` (its settings with Teruko's
+    ///   card over them), `add` (pairing another home).
     /// Nothing is written anywhere: "Send" only pretends, pairing does nothing, numbers stay
     /// in memory, photos taken off disappear from memory only.
     enum DemoHomes: String, CaseIterable {
@@ -25,6 +26,17 @@
 
         static var requested: DemoHomes? {
             ProcessInfo.processInfo.arguments.lazy.compactMap(DemoHomes.init(rawValue:)).first
+        }
+
+        /// `-demoScreen addPerson` / `person`: the people sheet that opens over the settings.
+        @MainActor
+        static var peoplePage: PeopleSheetPage? {
+            guard requested != nil else { return nil }
+            switch screen {
+            case "addPerson": return .adding
+            case "person": return .person("demo-teruko")
+            default: return nil
+            }
         }
 
         private static var screen: String? {
@@ -77,13 +89,23 @@
             }
         }
 
-        /// A home just paired has no character yet.
-        private var freshCharacter: Bool { screen == "character" }
-
         var extras: DemoExtras {
             let pictureOfMom = Illustration(day: yesterday, jpeg: sketchJPEG(DemoSketches.momWatering, pixelWidth: 900), model: "demo")
             let pictureOfDad = Illustration(day: yesterday, jpeg: sketchJPEG(DemoSketches.dadReading, pixelWidth: 900), model: "demo")
-            let momCharacter = freshCharacter ? nil : sketchJPEG(DemoSketches.momCharacter, pixelWidth: 512)
+            let teruko = Person(
+                id: "demo-teruko", name: "Teruko",
+                face: sketchJPEG(DemoSketches.facePhoto(shirt: "#8D8189", hair: "#A3A3AE"), pixelWidth: 480),
+                addedBy: demoKioskUid, addedAtMillis: at(today.adding(days: -9), 10, 0)
+            )
+            let haruto = Person(
+                id: "demo-haruto", name: "Haruto",
+                face: sketchJPEG(DemoSketches.facePhoto(shirt: "#3E6FB0", hair: "#3E3C52"), pixelWidth: 480),
+                addedBy: demoMyUid, addedAtMillis: at(today.adding(days: -3), 19, 0)
+            )
+            let momPortraits = [
+                Portrait(personId: teruko.id, jpeg: sketchJPEG(DemoSketches.momCharacter, pixelWidth: 512), model: "demo"),
+                Portrait(personId: haruto.id, jpeg: sketchJPEG(DemoSketches.kenCharacter, pixelWidth: 512), model: "demo")
+            ]
             let digest = WeeklyDigest(
                 weekStartMillis: currentWeek(nowMillis: now, timeZone: zone).startMillis,
                 summaryText: "A quiet week with a rhythm: the field on most mornings, tea by the window in the afternoon. Thursday was tea with friends. The cat came by three times.",
@@ -91,13 +113,9 @@
             )
             return DemoExtras(
                 pictures: [
-                    mom.householdId: DemoPictureModel(
-                        character: momCharacter,
-                        illustrations: freshCharacter ? [] : [pictureOfMom],
-                        maker: freshCharacter ? .asking(agreed: true) : .idle()
-                    ),
-                    dad.householdId: DemoPictureModel(character: nil, illustrations: mode == .two || mode == .waiting ? [pictureOfDad] : []),
-                    grandma.householdId: DemoPictureModel(character: nil, illustrations: [])
+                    mom.householdId: DemoPictureModel(people: [teruko, haruto], portraits: momPortraits, illustrations: [pictureOfMom]),
+                    dad.householdId: DemoPictureModel(illustrations: mode == .two || mode == .waiting ? [pictureOfDad] : []),
+                    grandma.householdId: DemoPictureModel(illustrations: [])
                 ],
                 digests: [
                     mom.householdId: DemoDigestModel(card: .ready(digest)),
@@ -125,7 +143,7 @@
             case "sheet": return Screens().openingDetail(first).openingSettings(first.map { SettingsRequest(householdId: $0) })
             case "call": return Screens().openingSettings(homes.dropFirst().first.map { SettingsRequest(householdId: $0.householdId, focusPhone: true) })
             case "send": return Screens().sending(true)
-            case "character": return Screens().openingCharacter(first)
+            case "addPerson", "person": return Screens().openingSettings(first.map { SettingsRequest(householdId: $0) })
             case "add": return Screens().addingHome(true)
             default: return Screens()
             }

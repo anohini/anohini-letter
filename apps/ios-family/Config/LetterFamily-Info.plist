@@ -5,6 +5,10 @@
 	<!-- The felt face, Zen Maru Gothic (SIL OFL 1.1), bundled from shared/designsystem by
 	     scripts/sync-android-assets.sh into LetterFamily/Resources/Android/. The other keys
 	     are generated from the target's INFOPLIST_KEY_* build settings and merged with these. -->
+	<!-- "Take a photo" on Add a person: one photo of the person, with their OK, held in
+	     memory and sent only with "Send and draw". -->
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a person, with their OK, so the home terminal knows them and Ano can draw them.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>zen_maru_gothic_medium.ttf</string>

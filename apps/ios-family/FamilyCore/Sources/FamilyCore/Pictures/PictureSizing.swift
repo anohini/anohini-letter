@@ -3,7 +3,7 @@ import Foundation
 /*
  * Fitting a drawn picture into one Firestore field: a base64 JPEG of at most
  * `maxPictureBase64Chars` characters (the `image.size()` limit in the rules for
- * `character/main` and `illustrations/{day}`). Android: `pictures/PictureSizing.kt`.
+ * `portraits/{personId}` and `illustrations/{day}`). Android: `pictures/PictureSizing.kt`.
  */
 
 /// Must match the rules: the stored base64 text is at most this long.
@@ -12,8 +12,8 @@ public let maxPictureBase64Chars = 900_000
 /// The largest JPEG whose base64 still fits: 675,000 bytes.
 public let maxPictureJpegBytes = maxPictureBase64Chars / 4 * 3
 
-/// The character is shown small and sent with every daily picture: kept modest.
-public let characterEdgePx = 768
+/// A portrait is shown small and sent with every daily picture it is in: kept modest.
+public let portraitEdgePx = 768
 
 /// A day's picture is shown across the letter and full screen.
 public let sceneEdgePx = 1024
@@ -60,9 +60,10 @@ public func encodePictureBase64(_ jpeg: Data) -> String {
     jpeg.base64EncodedString()
 }
 
-/// The JPEG in a stored field; nil when it is not text, too long, not base64, or not a JPEG.
-public func decodePictureBase64(_ raw: Any?) -> Data? {
-    guard let text = raw as? String, !text.isEmpty, text.utf8.count <= maxPictureBase64Chars,
+/// The JPEG in a stored field; nil when it is not text, longer than `maxChars`, not base64,
+/// or not a JPEG.
+public func decodePictureBase64(_ raw: Any?, maxChars: Int = maxPictureBase64Chars) -> Data? {
+    guard let text = raw as? String, !text.isEmpty, text.utf8.count <= maxChars,
           let bytes = Data(base64Encoded: text), isJpeg(bytes)
     else { return nil }
     return bytes

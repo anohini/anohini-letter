@@ -1,10 +1,11 @@
 /*
  * The fixed templates for the image model (docs/experience.md section 7): the house style
  * and the calm-expression rule are the same every day, so the pictures keep one look and
- * the promises; only the checked scene fields change. English, like every prompt.
- * Word for word the same as Android's: the house style, the calm rule and the character
- * prompt in `shared/core` (`core/pictures/PictureTemplates.kt`, also used by the Android
- * home terminal), the scene prompt in the family app's `pictures/PicturePrompt.kt`.
+ * the promises; only the checked scene fields and the number of people change. English,
+ * like every prompt. Word for word the same as Android's: the house style, the calm rule
+ * and the character (portrait) prompt in `shared/core` (`core/pictures/PictureTemplates.kt`,
+ * also used by the Android home terminal), the scene prompt in the family app's
+ * `pictures/PicturePrompt.kt` (owner, 2026-11-30: the people in the scene, from their portraits).
  */
 
 /// Anohini's picture-diary style, original to Anohini.
@@ -29,13 +30,16 @@ private let characterRules =
 
 private let sceneTask = "Draw one small picture for a family's picture diary."
 
-private let sceneCharacter =
-    "The attached image is the illustrated character of the person in this picture. "
-    + "Draw the person as this same character: the same face, hair and colours, in the same style."
+private let scenePortraits =
+    "The attached images are the illustrated characters of the people in this picture, one image per person. "
+    + "Draw each person as their character: the same face, hair and colours, in the same style."
+
+private let sceneWithPeople = "Draw only what the scene says, with only these people and no one else."
+
+private let sceneWithoutPeople = "Draw only what the scene says, with no people at all."
 
 private let sceneRules =
-    "Draw only what the scene says, with only this one person and no other people. "
-    + "No text, letters, numbers or speech bubbles. "
+    "No text, letters, numbers or speech bubbles. "
     + "Never a bathroom, bath, toilet, bedroom, bed, or anyone dressing. Keep it simple and gentle."
 
 /// The light each time of day is drawn in.
@@ -48,20 +52,26 @@ private func light(_ timeOfDay: TimeOfDay) -> String {
     }
 }
 
-/// The prompt sent with the one photo, once, to make the character.
+/// The prompt sent with a person's face photo to draw their portrait (their character).
 public func characterPrompt() -> String {
     [characterTask, houseStyle, characterRules, calmRule].joined(separator: "\n")
 }
 
-/// The prompt sent with the character for a day's picture: the templates and the checked `scene` only.
-public func scenePrompt(_ scene: LetterScene) -> String {
+/// The prompt for a day's picture: the templates and the checked `scene` only, for
+/// `portraitCount` attached portraits (the people in it, one image each). With none, the
+/// picture has no people at all. Never a name: only the count.
+public func scenePrompt(_ scene: LetterScene, portraitCount: Int) -> String {
     let objects = scene.objects.isEmpty ? "none" : scene.objects.joined(separator: ", ")
+    let withPeople = portraitCount > 0
     let lines = [
         "Scene (draw only this):",
         "- Place: \(scene.place)",
         "- Doing: \(scene.activity)",
         "- Objects: \(objects)",
+        withPeople ? "- People: \(portraitCount), as in the attached characters" : "- People: none",
         "- Time of day: \(light(scene.timeOfDay))"
     ]
-    return ([sceneTask, houseStyle, sceneCharacter, calmRule] + lines + [sceneRules]).joined(separator: "\n")
+    let intro = withPeople ? [sceneTask, houseStyle, scenePortraits, calmRule] : [sceneTask, houseStyle, calmRule]
+    let rules = (withPeople ? sceneWithPeople : sceneWithoutPeople) + " " + sceneRules
+    return (intro + lines + [rules]).joined(separator: "\n")
 }

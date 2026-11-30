@@ -10,11 +10,14 @@ public enum FirestorePaths {
     public static let digests = "digests"
     public static let letters = "letters"
     public static let pairingCodes = "pairingCodes"
-    /// `households/{id}/character/main`: the person's illustrated character, made once.
-    public static let character = "character"
-    public static let characterMain = "main"
+    /// `households/{id}/people/{personId}`: a registered person of the home (name, face photo).
+    public static let people = "people"
+    /// `households/{id}/portraits/{personId}`: Ano's portrait of that person, the same ID.
+    public static let portraits = "portraits"
     /// `households/{id}/illustrations/{yyyy-MM-dd}`: Ano's picture of a letter's day.
     public static let illustrations = "illustrations"
+    /// `households/{id}.kioskUid`: the household's kiosk (the members may read it).
+    public static let kioskUid = "kioskUid"
 
     public static let role = "role"
     public static let joinedAt = "joinedAt"
@@ -62,6 +65,6 @@ public enum LetterFields {
     /// Her first movement the morning the letter went out.
     public static let upAt = "upAt"
     public static let source = "source"
-    /// Optional: null or {place, activity, objects (0-3), timeOfDay}.
+    /// Optional: null or {place, activity, objects (0-3), timeOfDay, people (0-3, optional)}.
     public static let scene = "scene"
 }

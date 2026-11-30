@@ -3,8 +3,8 @@ import Foundation
 import Observation
 
 /// Startup -> pairing -> Home (owner, 2026-11-29: every home at a glance): one card per home,
-/// a tap opens its detail, "..." its settings, "Send" the sending screen, "+" pairing (then
-/// the character screen). Holds the homes on this phone, one live `HomeFeed` per home, each
+/// a tap opens its detail, "..." its settings (with its people), "Send" the sending screen,
+/// "+" pairing (then Home). Holds the homes on this phone, one live `HomeFeed` per home, each
 /// home's phone number (kept on this phone only) and what is open over Home; every change
 /// replaces an immutable value.
 @MainActor
@@ -187,14 +187,6 @@ final class FamilyModel {
         if let confirmation { showToast(confirmation) }
     }
 
-    func openCharacter(_ householdId: String) {
-        screens = screens.openingCharacter(householdId)
-    }
-
-    func closeCharacter() {
-        screens = screens.openingCharacter(nil)
-    }
-
     private func showToast(_ text: String) {
         toastTask?.cancel()
         toast = text
@@ -273,8 +265,7 @@ extension FamilyModel {
         pairingForm = pairingForm.withPhone(raw)
     }
 
-    /// Paired: the new home joins Home with the number typed for it (on this phone only) and
-    /// its character screen opens (Later skips it).
+    /// Paired: the new home joins Home with the number typed for it (on this phone only).
     func pair() {
         guard let services, pairingForm.canSubmit else { return }
         let form = pairingForm
@@ -284,11 +275,8 @@ extension FamilyModel {
             case let .paired(householdId):
                 if uid == nil { uid = try? await services.auth.currentOrAnonymousUid() }
                 keepPairedNumber(form, householdId: householdId, store: phones)
-                let list = homes.adding(householdId: householdId, label: form.labelInput)
-                setHomes(list)
-                // Next, her picture character (when the app offers pictures).
-                let offersPictures = list.home(householdId).flatMap(pictures(for:)) != nil
-                screens = screens.addingHome(false).openingCharacter(offersPictures ? householdId : nil)
+                setHomes(homes.adding(householdId: householdId, label: form.labelInput))
+                screens = screens.addingHome(false)
                 pairingForm = PairingForm()
             case let .failed(reason):
                 pairingForm = pairingForm.failed(reason)

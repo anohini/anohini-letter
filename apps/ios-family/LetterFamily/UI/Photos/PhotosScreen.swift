@@ -2,6 +2,7 @@ import FamilyCore
 import SwiftUI
 
 let chooseLabel = "Choose"
+let cancelLabel = "Cancel"
 
 /// Every photo sent to a home (the "12 >" beside the photo on her frame now), on the felt:
 /// back, the name patch, the photo count and "Choose"; the photos newest first, three to a

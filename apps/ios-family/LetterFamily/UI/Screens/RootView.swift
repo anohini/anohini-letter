@@ -2,8 +2,8 @@ import FamilyCore
 import SwiftUI
 
 /// The one screen the family app shows at a time: starting, a failed start, or Home with
-/// what is open over it (a home's detail and its photos, Send, pairing, the character screen; a home's
-/// settings as a sheet). Sets the felt face's scale from the user's text size.
+/// what is open over it (a home's detail and its photos, Send, pairing; a home's settings as
+/// a sheet, with its people). Sets the felt face's scale from the user's text size.
 struct RootView: View {
     let model: FamilyModel
 
@@ -25,8 +25,8 @@ struct RootView: View {
     }
 }
 
-/// Home at the bottom; a detail (and a home's photos over it) slides in from the side, Send,
-/// pairing and the character screen rise from the bottom. Only the top one is heard by VoiceOver.
+/// Home at the bottom; a detail (and a home's photos over it) slides in from the side, Send
+/// and pairing rise from the bottom. Only the top one is heard by VoiceOver.
 private struct ReadyScreens: View {
     let model: FamilyModel
 
@@ -36,9 +36,7 @@ private struct ReadyScreens: View {
         let screens = model.screens
         let detail = screens.detail.flatMap(model.homes.home)
         let photos = screens.photos.flatMap(model.homes.home)
-        let character = screens.character.flatMap(model.homes.home)
-        let characterPictures = character.flatMap(model.pictures(for:))
-        let covered = model.showsPairing || screens.isSending || characterPictures != nil
+        let covered = model.showsPairing || screens.isSending
         ZStack {
             HomeScreen(model: model)
                 .accessibilityHidden(detail != nil || covered)
@@ -65,12 +63,6 @@ private struct ReadyScreens: View {
                 PairingScreen(model: model, canCancel: !model.homes.isEmpty)
                     .transition(.move(edge: .bottom))
                     .zIndex(3)
-            }
-            if let character, let characterPictures {
-                CharacterScreen(home: character, pictures: characterPictures, onDone: model.closeCharacter)
-                    .id(character.householdId)
-                    .transition(.move(edge: .bottom))
-                    .zIndex(4)
             }
         }
         .animation(.easeInOut(duration: 0.28), value: screens)

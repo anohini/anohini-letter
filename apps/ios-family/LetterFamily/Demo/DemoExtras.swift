@@ -3,9 +3,9 @@
     import Observation
     import SwiftUI
 
-    /// Debug builds only: fixed pictures, characters and digests per demo home, without
-    /// Firebase. The character steps only pretend (a moment's "drawing", then the demo's
-    /// character); nothing is sent or written anywhere.
+    /// Debug builds only: fixed pictures, people and digests per demo home, without Firebase.
+    /// Adding a person, drawing a portrait and removing a person only pretend (a moment's
+    /// wait, then a demo drawing); nothing is sent or written anywhere.
     @MainActor
     final class DemoExtras: HomeExtrasSlot, HomesLifecycle {
         private let pictures: [String: DemoPictureModel]
@@ -27,53 +27,57 @@
         func homesChanged(_ homes: [HomeContext]) {}
     }
 
-    /// One demo home's pictures: its character (if any) and Ano's pictures by day.
+    /// The uids of the demo: this phone and the home terminal.
+    let demoMyUid = "demo-me"
+    let demoKioskUid = "demo-kiosk"
+
+    /// One demo home's pictures: its people with their portraits, and Ano's pictures by day.
     @MainActor
     @Observable
     final class DemoPictureModel: PictureSource {
         private(set) var state: PictureUiState
+        @ObservationIgnored private var added = 0
 
-        init(character: Data?, illustrations: [Illustration], maker: CharacterMaker = .idle()) {
+        init(people: [Person] = [], portraits: [Portrait] = [], illustrations: [Illustration]) {
             state = PictureUiState(
-                character: character.map(CharacterImage.init(jpeg:)), characterLoaded: true, maker: maker,
+                people: PeopleState().withList(people).withPortraits(portraits).withUids(my: demoMyUid, kiosk: demoKioskUid),
                 illustrations: Dictionary(illustrations.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last }),
                 illustrationsLoaded: true
             )
         }
 
-        func openMaker() {
-            state = state.withMaker(state.maker.opened())
-        }
-
-        func changeConsent(_ agreed: Bool) {
-            state = state.withMaker(state.maker.agreed(agreed))
+        /// Pretends to write the person, then to draw them.
+        func addPerson(name: String, face: EncodedPhoto) async -> PersonAddOutcome {
+            let checkedName: String
+            switch checkNewPerson(rawName: name, people: state.people.list) {
+            case let .ok(checked): checkedName = checked
+            case .invalidName: return .invalidName
+            case .nameTaken: return .nameTaken
+            case .full: return .full
+            }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            added += 1
+            let person = Person(id: "demo-added-\(added)", name: checkedName, face: face.jpeg, addedBy: demoMyUid, addedAtMillis: currentTimeMillis())
+            state = state.withPeople { $0.withList($0.list + [person]) }
+            drawPortraitAgain(person.id)
+            return .added(person)
         }
 
         /// Pretends to draw: the demo's character after a moment.
-        func pickPhoto(_ photo: PickedPhoto) {
-            guard state.maker.canPick else { return }
-            state = state.withMaker(state.maker.photoPicked())
+        func drawPortraitAgain(_ personId: String) {
+            guard !state.people.drawing.contains(personId) else { return }
+            state = state.withPeople { $0.drawingStarted(personId) }
             Task {
-                try? await Task.sleep(nanoseconds: 1_200_000_000)
-                state = state.withMaker(state.maker.drawn(.drawn(sketchJPEG(DemoSketches.momCharacter, pixelWidth: 512))))
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                let drawn = Portrait(personId: personId, jpeg: sketchJPEG(DemoSketches.kenCharacter, pixelWidth: 512), model: "demo")
+                state = state.withPeople { $0.drawingFinished(personId, outcome: .drawn(drawn)) }
             }
         }
 
-        func useCharacter() {
-            guard case let .proposed(jpeg, _) = state.maker else { return }
-            state = state.withMaker(state.maker.using())
-            Task {
-                try? await Task.sleep(nanoseconds: 600_000_000)
-                state = state.withCharacter(CharacterImage(jpeg: jpeg)).withMaker(state.maker.saved(.saved))
-            }
-        }
-
-        func cancelMaker() {
-            state = state.withMaker(state.maker.cancelled())
-        }
-
-        func removeCharacter() {
-            state = state.withCharacter(nil).withMaker(.idle())
+        func removePerson(_ personId: String) async -> Bool {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            state = state.withPeople { $0.removing(personId).withList($0.list.filter { $0.id != personId }) }
+            return true
         }
     }
 
