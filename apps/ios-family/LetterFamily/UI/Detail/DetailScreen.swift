@@ -3,8 +3,8 @@ import SwiftUI
 
 let backLabel = "Back"
 
-/// A home's day (tap its card on Home), one scroll on the felt: back, the home's name patch,
-/// the sun tag and "..." (its settings); a notice if there is one; Ano's letter on paper
+/// A home's day (tap its card on Home) on the felt. A fixed header: back, the home's name
+/// patch, the sun tag and "..." (its settings). Under it, one scroll: a notice if there is one; Ano's letter on paper
 /// with earlier days behind it; "Call Mom"; today's newest moments ("N more notes" for the
 /// rest); the photo on her frame now (a tap shows it large; "12 >" every photo sent to her);
 /// and the weekly digest.
@@ -30,42 +30,47 @@ struct DetailScreen: View {
         let listing = PhotoListing(state.photos)
         ZStack {
             FeltFill(felt: .ivory).ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    DetailHeader(
-                        home: home, upAt: upAt, thread: thread,
-                        onBack: model.closeDetail,
-                        onSettings: { model.openSettings(home.householdId) }
-                    )
-                    if let notice = recentNotices(state.notices, nowMillis: now).first {
-                        NoticeStrip(homeLabel: home.label, notice: notice, nowMillis: now) { model.call(home.householdId) }
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .shade(.patch)
-                    }
-                    LetterPager(
-                        pages: pages, homeLabel: home.label,
-                        picture: { letter in pictures?.state.pictureFor(day: letter.day) },
-                        onLongPress: sampleToggle(hasLetters: !state.letters.isEmpty)
-                    )
-                    .id(home.householdId)
-                    CallPill(label: callLabel(home.label)) { model.call(home.householdId) }
-                    if !notes.moments.isEmpty || state.errorMessage != nil {
-                        TodayMoments(notes: notes, errorMessage: state.errorMessage)
-                    }
-                    if let photo = listing.framePhoto {
-                        FrameNow(
-                            photo: photo, count: listing.count, homeLabel: home.label,
-                            onOpen: { viewingPhoto = photo },
-                            onOpenAll: { model.openPhotos(home.householdId) }
-                        )
-                    }
-                    if let digest = model.digest(for: home) {
-                        DigestCard(source: digest)
-                    }
-                }
+            VStack(spacing: 0) {
+                // The header stays put; only what is under it scrolls.
+                DetailHeader(
+                    home: home, upAt: upAt, thread: thread,
+                    onBack: model.closeDetail,
+                    onSettings: { model.openSettings(home.householdId) }
+                )
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 40)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let notice = recentNotices(state.notices, nowMillis: now).first {
+                            NoticeStrip(homeLabel: home.label, notice: notice, nowMillis: now) { model.call(home.householdId) }
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .shade(.patch)
+                        }
+                        LetterPager(
+                            pages: pages, homeLabel: home.label,
+                            picture: { letter in pictures?.state.pictureFor(day: letter.day) },
+                            onLongPress: sampleToggle(hasLetters: !state.letters.isEmpty)
+                        )
+                        .id(home.householdId)
+                        CallPill(label: callLabel(home.label)) { model.call(home.householdId) }
+                        if !notes.moments.isEmpty || state.errorMessage != nil {
+                            TodayMoments(notes: notes, errorMessage: state.errorMessage)
+                        }
+                        if let photo = listing.framePhoto {
+                            FrameNow(
+                                photo: photo, count: listing.count, homeLabel: home.label,
+                                onOpen: { viewingPhoto = photo },
+                                onOpenAll: { model.openPhotos(home.householdId) }
+                            )
+                        }
+                        if let digest = model.digest(for: home) {
+                            DigestCard(source: digest)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+                    .padding(.bottom, 40)
+                }
             }
         }
         .onAppear { feed?.startPhotos() }

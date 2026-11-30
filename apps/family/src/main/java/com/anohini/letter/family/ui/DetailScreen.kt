@@ -56,8 +56,8 @@ class DetailCallbacks(
 )
 
 /**
- * A home's day (tap its card on Home), one scroll on the felt: back, the home's name patch,
- * the sun tag and "..." (its settings); a notice if there is one; Ano's letter on paper with
+ * A home's day (tap its card on Home) on the felt. A fixed header: back, the home's name patch,
+ * the sun tag and "..." (its settings). Under it, one scroll: a notice if there is one; Ano's letter on paper with
  * earlier days behind it; "Call Mom"; today's newest moments ("N more notes" for the rest);
  * the photo on her frame now (a tap shows it large; "12 >" every photo sent to her); and the
  * weekly digest. iOS: `DetailScreen.swift`.
@@ -84,28 +84,32 @@ fun DetailScreen(
     // Debug builds only (no sample in release): a long-press shows the sample letter while Firestore has none.
     val sampleToggle = sample?.takeIf { state.letters.isEmpty() }?.let { { sampleShown = !sampleShown } }
     Box(modifier = Modifier.fillMaxSize().feltFill(FamilyFelt.IVORY)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            DetailHeader(home, upAt, thread, callbacks)
-            recentNotices(state.notices, now).firstOrNull()?.let { notice ->
-                val shape = RoundedCornerShape(16.dp)
-                NoticeStrip(home.label, notice, now, zone, callbacks.onCall, Modifier.shade(Shade.PATCH, shape).clip(shape))
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // The header stays put; only what is under it scrolls.
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
+                DetailHeader(home, upAt, thread, callbacks)
             }
-            LetterPager(pages, home.label, picture = { state.pictures.pictureFor(it.day) }, onLongPress = sampleToggle)
-            CallPill(callLabel(home.label), callbacks.onCall)
-            if (notes.moments.isNotEmpty() || state.errorMessage != null) {
-                TodayMoments(notes, state.errorMessage, zone)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                recentNotices(state.notices, now).firstOrNull()?.let { notice ->
+                    val shape = RoundedCornerShape(16.dp)
+                    NoticeStrip(home.label, notice, now, zone, callbacks.onCall, Modifier.shade(Shade.PATCH, shape).clip(shape))
+                }
+                LetterPager(pages, home.label, picture = { state.pictures.pictureFor(it.day) }, onLongPress = sampleToggle)
+                CallPill(callLabel(home.label), callbacks.onCall)
+                if (notes.moments.isNotEmpty() || state.errorMessage != null) {
+                    TodayMoments(notes, state.errorMessage, zone)
+                }
+                listing.framePhoto?.let { photo ->
+                    FrameNow(photo, listing.count, home.label, onOpen = { callbacks.onOpenPhoto(photo.id) }, onOpenAll = callbacks.onOpenAllPhotos)
+                }
+                DigestCard(state.digest, callbacks.onWriteDigest, callbacks.onRetryDigest)
             }
-            listing.framePhoto?.let { photo ->
-                FrameNow(photo, listing.count, home.label, onOpen = { callbacks.onOpenPhoto(photo.id) }, onOpenAll = callbacks.onOpenAllPhotos)
-            }
-            DigestCard(state.digest, callbacks.onWriteDigest, callbacks.onRetryDigest)
         }
     }
 }
