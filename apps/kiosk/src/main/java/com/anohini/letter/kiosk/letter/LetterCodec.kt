@@ -23,6 +23,7 @@ private const val SCENE_PLACE = "pendingScenePlace"
 private const val SCENE_ACTIVITY = "pendingSceneActivity"
 private const val SCENE_OBJECTS = "pendingSceneObjects"
 private const val SCENE_TIME_OF_DAY = "pendingSceneTimeOfDay"
+private const val SCENE_PEOPLE = "pendingScenePeople"
 private const val OBJECT_SEPARATOR = '|'
 
 /** Tabs and line breaks would break the formats: all whitespace becomes single spaces. */
@@ -55,13 +56,20 @@ internal fun encodeState(state: LetterState): String {
     return fields.joinToString("") { (key, value) -> "$key=$value\n" }
 }
 
-/** The scene's lines; an object never holds the separator (a scene's words are letters only). */
-private fun sceneFields(scene: LetterScene): List<Pair<String, String>> = listOf(
+/** The scene's lines; an object or a name never holds the separator (a scene's words and names are letters only). */
+private fun sceneFields(scene: LetterScene): List<Pair<String, String>> = listOfNotNull(
     SCENE_PLACE to oneLine(scene.place),
     SCENE_ACTIVITY to oneLine(scene.activity),
-    SCENE_OBJECTS to scene.objects.joinToString(OBJECT_SEPARATOR.toString()) { oneLine(it).replace(OBJECT_SEPARATOR, ' ') },
-    SCENE_TIME_OF_DAY to scene.timeOfDay.wire
+    SCENE_OBJECTS to joinedItems(scene.objects),
+    SCENE_TIME_OF_DAY to scene.timeOfDay.wire,
+    scene.people.takeIf { it.isNotEmpty() }?.let { SCENE_PEOPLE to joinedItems(it) }
 )
+
+private fun joinedItems(items: List<String>): String =
+    items.joinToString(OBJECT_SEPARATOR.toString()) { oneLine(it).replace(OBJECT_SEPARATOR, ' ') }
+
+private fun splitItems(text: String?): List<String> =
+    text.orEmpty().split(OBJECT_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
 
 internal fun decodeState(text: String): LetterState {
     val fields = text.lineSequence()
@@ -87,8 +95,11 @@ private fun decodeScene(fields: Map<String, String>): LetterScene? {
     val place = fields[SCENE_PLACE] ?: return null
     val activity = fields[SCENE_ACTIVITY] ?: return null
     val timeOfDay = TimeOfDay.of(fields[SCENE_TIME_OF_DAY]) ?: return null
-    val objects = fields[SCENE_OBJECTS].orEmpty().split(OBJECT_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
-    return LetterScene(place, activity, objects, timeOfDay).takeIf { it.isWellFormed() }
+    val scene = LetterScene(place, activity, splitItems(fields[SCENE_OBJECTS]), timeOfDay)
+    // A broken people line costs only the people, never the scene.
+    val people = splitItems(fields[SCENE_PEOPLE])
+    val withPeople = scene.copy(people = people)
+    return if (withPeople.isWellFormed()) withPeople else scene.takeIf { it.isWellFormed() }
 }
 
 private fun dayOf(text: String): LocalDate? =

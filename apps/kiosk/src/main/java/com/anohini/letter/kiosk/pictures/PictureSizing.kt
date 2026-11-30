@@ -5,32 +5,35 @@ import com.anohini.letter.kiosk.caption.scaledFrameSize
 import java.util.Base64
 
 /*
- * Sizes for the person's picture character, the same as the family app's: the shot sent
- * once to draw it (as a photo the family app sends: long edge at most 1024 px, at most
- * 700 KB) and the drawing stored in `character/main` (a base64 JPEG of at most
- * [MAX_PICTURE_BASE64_CHARS] characters, the `image.size()` limit in the rules).
+ * Sizes for the home's people, as the rules have them: a person's face photo
+ * (`people/{id}.face`, a base64 JPEG of at most [MAX_FACE_BASE64_CHARS] characters, long edge
+ * at most [FACE_PHOTO_EDGE_PX]) and their portrait (`portraits/{id}.image`, a base64 JPEG of
+ * at most [MAX_PICTURE_BASE64_CHARS] characters), the same as the family app's.
  */
 
-/** The shot's long edge, at most. */
-const val CHARACTER_PHOTO_EDGE_PX = 1024
+/** The face photo's long edge, at most (head and shoulders, as stored in `people/{id}`). */
+const val FACE_PHOTO_EDGE_PX = 768
 
-/** The shot's JPEG, at most (700 KB, as the family app's photos). */
-const val MAX_CHARACTER_PHOTO_BYTES = 700 * 1024
+/** Must match the rules: the stored face text is at most this long. */
+const val MAX_FACE_BASE64_CHARS = 300_000
 
-/** Must match the rules: the stored base64 text is at most this long. */
+/** The largest face JPEG whose base64 still fits: 225,000 bytes. */
+const val MAX_FACE_JPEG_BYTES = MAX_FACE_BASE64_CHARS / 4 * 3
+
+/** Must match the rules: the stored portrait text is at most this long. */
 const val MAX_PICTURE_BASE64_CHARS = 900_000
 
-/** The largest JPEG whose base64 still fits: 675,000 bytes. */
+/** The largest portrait JPEG whose base64 still fits: 675,000 bytes. */
 const val MAX_PICTURE_JPEG_BYTES = MAX_PICTURE_BASE64_CHARS / 4 * 3
 
-/** The character is shown small and sent with every daily picture: kept modest (as the family app). */
-const val CHARACTER_EDGE_PX = 768
+/** The portrait is shown small and sent with every daily picture: kept modest (as the family app). */
+const val PORTRAIT_EDGE_PX = 768
 
 private const val START_JPEG_QUALITY = 85
 private const val MIN_JPEG_QUALITY = 45
 private const val JPEG_QUALITY_STEP = 10
 
-/** Each smaller try of the drawing shrinks the long edge to these shares of the first. */
+/** Each smaller try shrinks the long edge to these shares of the first. */
 private const val SMALLER_EDGE_NUMERATOR = 3
 private const val SMALLER_EDGE_DENOMINATOR = 4
 private const val SMALLEST_EDGE_DIVISOR = 2
@@ -42,10 +45,7 @@ fun jpegQualities(): List<Int> =
 /** Base64 characters for [byteCount] bytes: four per three, padded. */
 fun base64Length(byteCount: Int): Int = 4 * ((byteCount + 2) / 3)
 
-/** The shot's size: the whole frame, long edge at most [CHARACTER_PHOTO_EDGE_PX]; never scaled up. */
-fun characterPhotoSize(width: Int, height: Int): FrameSize = scaledFrameSize(width, height, CHARACTER_PHOTO_EDGE_PX)
-
-/** Drawing sizes to try, largest first: the long edge at [maxEdge], three quarters, then half; never larger than the image. */
+/** Sizes to try, largest first: the long edge at [maxEdge], three quarters, then half; never larger than the image. */
 fun pictureSizes(width: Int, height: Int, maxEdge: Int): List<FrameSize> =
     listOf(maxEdge, maxEdge * SMALLER_EDGE_NUMERATOR / SMALLER_EDGE_DENOMINATOR, maxEdge / SMALLEST_EDGE_DIVISOR)
         .filter { it > 0 }
@@ -63,11 +63,7 @@ fun firstJpegWithinLimit(
         .map { (size, quality) -> encode(size, quality) }
         .firstOrNull { it.size <= limitBytes }
 
-/** The shot as sent: at [characterPhotoSize], within [MAX_CHARACTER_PHOTO_BYTES]; null when it does not fit. */
-fun characterPhotoJpeg(width: Int, height: Int, encode: (size: FrameSize, quality: Int) -> ByteArray): ByteArray? =
-    firstJpegWithinLimit(listOf(characterPhotoSize(width, height)), MAX_CHARACTER_PHOTO_BYTES, encode)
-
-/** The drawing as stored: the first of [pictureSizes] and qualities within [limitBytes]; null when none fits. */
+/** The image as stored: the first of [pictureSizes] and qualities within [limitBytes]; null when none fits. */
 fun fitPictureJpeg(
     width: Int,
     height: Int,
@@ -76,5 +72,20 @@ fun fitPictureJpeg(
     encode: (size: FrameSize, quality: Int) -> ByteArray
 ): ByteArray? = firstJpegWithinLimit(pictureSizes(width, height, maxEdge), limitBytes, encode)
 
+/** The face photo as stored: long edge at most [FACE_PHOTO_EDGE_PX], within [MAX_FACE_JPEG_BYTES]; null when none fits. */
+fun fitFacePhotoJpeg(width: Int, height: Int, encode: (size: FrameSize, quality: Int) -> ByteArray): ByteArray? =
+    fitPictureJpeg(width, height, FACE_PHOTO_EDGE_PX, MAX_FACE_JPEG_BYTES, encode)
+
+/** True when [jpeg] fits `people/{id}.face` as it is. */
+fun fitsFaceField(jpeg: ByteArray): Boolean = jpeg.isNotEmpty() && base64Length(jpeg.size) <= MAX_FACE_BASE64_CHARS
+
 /** The stored text: standard base64, one line. */
 fun encodePictureBase64(jpeg: ByteArray): String = Base64.getEncoder().encodeToString(jpeg)
+
+/** The bytes of a stored base64 text; null when it is not base64, or empty. */
+fun decodePictureBase64(text: String): ByteArray? =
+    try {
+        Base64.getDecoder().decode(text).takeIf { it.isNotEmpty() }
+    } catch (e: IllegalArgumentException) {
+        null
+    }

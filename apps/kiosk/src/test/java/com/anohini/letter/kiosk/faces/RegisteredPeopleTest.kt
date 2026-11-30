@@ -3,7 +3,6 @@ package com.anohini.letter.kiosk.faces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -73,30 +72,5 @@ class RegisteredPeopleTest {
         store.save("Hide", jpeg)
         assertEquals("Hide", people().find("HIDE")?.name)
         assertEquals(null, people().find("Mom"))
-    }
-
-    @Test
-    fun `nobody is in Ano's pictures at first`() {
-        store.save("Hide", jpeg)
-        assertNull(people().inPictures)
-        assertFalse(people().isInPictures("Hide"))
-    }
-
-    @Test
-    fun `the person in Ano's pictures is shown by their registered name`() {
-        store.save("Hide", jpeg)
-        store.save("Mom", jpeg)
-        val shown = people().withInPictures("HIDE")
-        assertEquals("Hide", shown.inPictures)
-        assertTrue(shown.isInPictures("hide"))
-        assertFalse(shown.isInPictures("Mom"))
-        assertEquals(people().people, shown.people)
-    }
-
-    @Test
-    fun `someone not registered is never shown in Ano's pictures`() {
-        store.save("Hide", jpeg)
-        assertNull(people().withInPictures("Mom").inPictures)
-        assertNull(people().withInPictures(null).inPictures)
     }
 }

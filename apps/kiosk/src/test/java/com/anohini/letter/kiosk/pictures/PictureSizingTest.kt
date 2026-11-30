@@ -3,6 +3,7 @@ package com.anohini.letter.kiosk.pictures
 import com.anohini.letter.kiosk.caption.FrameSize
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,67 +12,86 @@ import java.util.Base64
 class PictureSizingTest {
 
     @Test
-    fun `the shot is sent with its long edge at most 1024 px, keeping its shape`() {
-        assertEquals(FrameSize(1024, 576), characterPhotoSize(1920, 1080))
-        assertEquals(FrameSize(768, 1024), characterPhotoSize(1080, 1440))
-        assertEquals(FrameSize(1024, 1024), characterPhotoSize(2000, 2000))
+    fun `the face photo fits the rules' 300000 base64 characters`() {
+        assertEquals(300_000, MAX_FACE_BASE64_CHARS)
+        assertEquals(225_000, MAX_FACE_JPEG_BYTES)
+        assertTrue(base64Length(MAX_FACE_JPEG_BYTES) <= MAX_FACE_BASE64_CHARS)
+        assertTrue(base64Length(MAX_FACE_JPEG_BYTES + 1) > MAX_FACE_BASE64_CHARS)
     }
 
     @Test
-    fun `a small shot is never scaled up`() {
-        assertEquals(FrameSize(640, 480), characterPhotoSize(640, 480))
-        assertEquals(FrameSize(1024, 768), characterPhotoSize(1024, 768))
-    }
-
-    @Test
-    fun `the shot's limits match the family app's photo limits`() {
-        assertEquals(1024, CHARACTER_PHOTO_EDGE_PX)
-        assertEquals(700 * 1024, MAX_CHARACTER_PHOTO_BYTES)
-        assertEquals(listOf(85, 75, 65, 55, 45), jpegQualities())
-    }
-
-    @Test
-    fun `the shot is encoded once at its size, from the best quality down`() {
-        val tried = mutableListOf<Pair<FrameSize, Int>>()
-        val jpeg = characterPhotoJpeg(1920, 1080) { size, quality ->
-            tried += size to quality
-            ByteArray(if (quality > 65) MAX_CHARACTER_PHOTO_BYTES + 1 else 10)
+    fun `the face photo is at most 768 px on its long edge, keeping its shape`() {
+        val tried = mutableListOf<FrameSize>()
+        fitFacePhotoJpeg(1200, 1500) { size, _ ->
+            tried += size
+            ByteArray(10)
         }
-        assertEquals(10, jpeg?.size)
-        assertEquals(listOf(FrameSize(1024, 576) to 85, FrameSize(1024, 576) to 75, FrameSize(1024, 576) to 65), tried)
+        assertEquals(listOf(FrameSize(614, 768)), tried)
+        assertEquals(768, FACE_PHOTO_EDGE_PX)
     }
 
     @Test
-    fun `a shot that never fits gives no photo`() {
-        assertNull(characterPhotoJpeg(1920, 1080) { _, _ -> ByteArray(MAX_CHARACTER_PHOTO_BYTES + 1) })
+    fun `a small face photo is never scaled up`() {
+        val tried = mutableListOf<FrameSize>()
+        fitFacePhotoJpeg(300, 400) { size, _ ->
+            tried += size
+            ByteArray(10)
+        }
+        assertEquals(listOf(FrameSize(300, 400)), tried)
     }
 
     @Test
-    fun `the stored drawing fits the rules' 900000 base64 characters`() {
+    fun `a face photo over the limit is tried smaller and at lower quality`() {
+        val tried = mutableListOf<Pair<FrameSize, Int>>()
+        val jpeg = fitFacePhotoJpeg(768, 768) { size, quality ->
+            tried += size to quality
+            ByteArray(if (size.width == 576 && quality == 75) 1 else MAX_FACE_JPEG_BYTES + 1)
+        }
+        assertEquals(1, jpeg?.size)
+        assertEquals(FrameSize(576, 576) to 75, tried.last())
+        assertEquals(7, tried.size)
+    }
+
+    @Test
+    fun `a face photo that never fits gives none`() {
+        assertNull(fitFacePhotoJpeg(768, 768) { _, _ -> ByteArray(MAX_FACE_JPEG_BYTES + 1) })
+    }
+
+    @Test
+    fun `a stored crop fits the face field as it is, an empty or huge one does not`() {
+        assertTrue(fitsFaceField(ByteArray(20_000)))
+        assertTrue(fitsFaceField(ByteArray(MAX_FACE_JPEG_BYTES)))
+        assertFalse(fitsFaceField(ByteArray(MAX_FACE_JPEG_BYTES + 1)))
+        assertFalse(fitsFaceField(ByteArray(0)))
+    }
+
+    @Test
+    fun `the stored portrait fits the rules' 900000 base64 characters`() {
         assertEquals(900_000, MAX_PICTURE_BASE64_CHARS)
         assertEquals(675_000, MAX_PICTURE_JPEG_BYTES)
         assertTrue(base64Length(MAX_PICTURE_JPEG_BYTES) <= MAX_PICTURE_BASE64_CHARS)
         assertTrue(base64Length(MAX_PICTURE_JPEG_BYTES + 1) > MAX_PICTURE_BASE64_CHARS)
+        assertEquals(listOf(85, 75, 65, 55, 45), jpegQualities())
     }
 
     @Test
-    fun `the drawing is tried at 768 px, then three quarters, then half`() {
-        assertEquals(768, CHARACTER_EDGE_PX)
+    fun `the portrait is tried at 768 px, then three quarters, then half`() {
+        assertEquals(768, PORTRAIT_EDGE_PX)
         assertEquals(
             listOf(FrameSize(768, 768), FrameSize(576, 576), FrameSize(384, 384)),
-            pictureSizes(1024, 1024, CHARACTER_EDGE_PX)
+            pictureSizes(1024, 1024, PORTRAIT_EDGE_PX)
         )
     }
 
     @Test
-    fun `a small drawing is never scaled up`() {
-        assertEquals(listOf(FrameSize(500, 500), FrameSize(384, 384)), pictureSizes(500, 500, CHARACTER_EDGE_PX))
+    fun `a small portrait is never scaled up`() {
+        assertEquals(listOf(FrameSize(500, 500), FrameSize(384, 384)), pictureSizes(500, 500, PORTRAIT_EDGE_PX))
     }
 
     @Test
-    fun `the drawing takes the first size and quality that fits`() {
+    fun `the portrait takes the first size and quality that fits`() {
         val tried = mutableListOf<Pair<FrameSize, Int>>()
-        val jpeg = fitPictureJpeg(1024, 1024, CHARACTER_EDGE_PX) { size, quality ->
+        val jpeg = fitPictureJpeg(1024, 1024, PORTRAIT_EDGE_PX) { size, quality ->
             tried += size to quality
             ByteArray(if (size.width == 576 && quality == 85) 1 else MAX_PICTURE_JPEG_BYTES + 1)
         }
@@ -81,16 +101,23 @@ class PictureSizingTest {
     }
 
     @Test
-    fun `a drawing that never fits gives nothing`() {
-        assertNull(fitPictureJpeg(1024, 1024, CHARACTER_EDGE_PX) { _, _ -> ByteArray(MAX_PICTURE_JPEG_BYTES + 1) })
+    fun `a portrait that never fits gives nothing`() {
+        assertNull(fitPictureJpeg(1024, 1024, PORTRAIT_EDGE_PX) { _, _ -> ByteArray(MAX_PICTURE_JPEG_BYTES + 1) })
     }
 
     @Test
-    fun `the stored text is standard one-line base64`() {
+    fun `the stored text is standard one-line base64, and reads back`() {
         val jpeg = byteArrayOf(-1, -40, 1, 2, 3)
         val text = encodePictureBase64(jpeg)
         assertEquals(base64Length(jpeg.size), text.length)
         assertTrue(!text.contains('\n'))
         assertArrayEquals(jpeg, Base64.getDecoder().decode(text))
+        assertArrayEquals(jpeg, decodePictureBase64(text))
+    }
+
+    @Test
+    fun `text that is not base64, or empty, reads as nothing`() {
+        assertNull(decodePictureBase64("not base64!"))
+        assertNull(decodePictureBase64(""))
     }
 }

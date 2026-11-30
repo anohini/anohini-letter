@@ -25,22 +25,22 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /** The image model the family app draws with too: Gemini 2.5 Flash Image, image in and image out. */
-const val CHARACTER_MODEL = "gemini-2.5-flash-image"
+const val PORTRAIT_MODEL = "gemini-2.5-flash-image"
 
-private const val TAG = "GeminiCharacterPainter"
+private const val TAG = "GeminiPortraitPainter"
 private const val JPEG_MIME = "image/jpeg"
 
 /**
- * Draws the picture character with Gemini through Firebase AI Logic, cloud only (on-device
+ * Draws a person's portrait with Gemini through Firebase AI Logic, cloud only (on-device
  * models produce text only), square (1:1), as the family app's `GeminiPicturePainter`
- * draws it: the one shot first, then the prompt, in one call (no retry), the first drawn
+ * draws it: the face photo first, then the prompt, in one call (no retry), the first drawn
  * image out, fitted as a JPEG for Firestore. A refusal (blocked prompt or image) is
  * "no image", not an error; any other failure is a [PictureFailure].
  */
 @OptIn(PublicPreviewAPI::class)
-class GeminiCharacterPainter(
-    private val modelName: String = CHARACTER_MODEL
-) : CharacterPainter {
+class GeminiPortraitPainter(
+    override val modelName: String = PORTRAIT_MODEL
+) : PortraitPainter {
 
     private val model: GenerativeModel by lazy { buildModel() }
 
@@ -60,7 +60,7 @@ class GeminiCharacterPainter(
             } else {
                 withContext(Dispatchers.Default) {
                     try {
-                        fitDrawing(bitmap, CHARACTER_EDGE_PX)
+                        fitDrawing(bitmap, PORTRAIT_EDGE_PX)
                     } finally {
                         bitmap.recycle()
                     }
@@ -69,16 +69,16 @@ class GeminiCharacterPainter(
         } catch (e: CancellationException) {
             throw e
         } catch (e: PromptBlockedException) {
-            Log.w(TAG, "Character prompt was blocked", e)
+            Log.w(TAG, "Portrait prompt was blocked", e)
             null
         } catch (e: ResponseStoppedException) {
-            Log.w(TAG, "Character reply was stopped", e)
+            Log.w(TAG, "Portrait reply was stopped", e)
             null
         } catch (e: ContentBlockedException) {
-            Log.w(TAG, "Character content was blocked", e)
+            Log.w(TAG, "Portrait content was blocked", e)
             null
         } catch (e: Exception) {
-            Log.w(TAG, "Character generation failed", e)
+            Log.w(TAG, "Portrait generation failed", e)
             throw PictureFailure(kindOf(e), e)
         }
 

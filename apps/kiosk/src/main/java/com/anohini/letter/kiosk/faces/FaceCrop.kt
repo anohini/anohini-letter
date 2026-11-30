@@ -35,6 +35,40 @@ fun faceSquareCrop(face: FaceBox, imageWidth: Int, imageHeight: Int, margin: Dou
     )
 }
 
+/** A rectangle inside an image, in image pixels. */
+data class CropRect(val left: Int, val top: Int, val width: Int, val height: Int)
+
+/** Head and shoulders around a face box: this many face widths across... */
+const val HEAD_AND_SHOULDERS_WIDTH = 2.4
+
+/** ...from this many face heights above the box (the hair)... */
+const val HEAD_AND_SHOULDERS_ABOVE = 0.5
+
+/** ...to this many face heights below it (the shoulders). */
+const val HEAD_AND_SHOULDERS_BELOW = 1.0
+
+/**
+ * The person's head and shoulders around [face] for their face photo: [HEAD_AND_SHOULDERS_WIDTH]
+ * face widths across, centred on the face, from [HEAD_AND_SHOULDERS_ABOVE] face heights above
+ * it to [HEAD_AND_SHOULDERS_BELOW] below; shifted (and if needed shrunk) to lie fully inside
+ * the image. Null for an empty box or image.
+ */
+fun headAndShouldersCrop(face: FaceBox, imageWidth: Int, imageHeight: Int): CropRect? {
+    val faceWidth = face.right - face.left
+    val faceHeight = face.bottom - face.top
+    if (faceWidth <= 0 || faceHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return null
+    val width = min((faceWidth * HEAD_AND_SHOULDERS_WIDTH).roundToInt(), imageWidth)
+    val height = min((faceHeight * (1 + HEAD_AND_SHOULDERS_ABOVE + HEAD_AND_SHOULDERS_BELOW)).roundToInt(), imageHeight)
+    val centreX = (face.left + face.right) / 2
+    val top = face.top - (faceHeight * HEAD_AND_SHOULDERS_ABOVE).roundToInt()
+    return CropRect(
+        left = (centreX - width / 2).coerceIn(0, imageWidth - width),
+        top = top.coerceIn(0, imageHeight - height),
+        width = width,
+        height = height
+    )
+}
+
 /** The largest centred square; used for sample images that are already face crops. */
 fun centreSquareCrop(width: Int, height: Int): SquareCrop {
     val size = min(width, height)

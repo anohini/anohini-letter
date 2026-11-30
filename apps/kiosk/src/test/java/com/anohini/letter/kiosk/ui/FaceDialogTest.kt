@@ -1,5 +1,6 @@
 package com.anohini.letter.kiosk.ui
 
+import com.anohini.letter.kiosk.faces.FaceUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -7,9 +8,14 @@ import org.junit.Test
 class FaceDialogTest {
 
     @Test
-    fun `adding a person and the forget question go back to People when closed`() {
+    fun `adding a person and a person's card go back to People when closed`() {
         assertEquals(FaceDialog.People, FaceDialog.AddPerson.afterClose())
-        assertEquals(FaceDialog.People, FaceDialog.ConfirmForget("Hide").afterClose())
+        assertEquals(FaceDialog.People, FaceDialog.Person("Hide").afterClose())
+    }
+
+    @Test
+    fun `cancelling the forget question goes back to the person's card`() {
+        assertEquals(FaceDialog.Person("Hide"), FaceDialog.ConfirmForget("Hide").afterClose())
     }
 
     @Test
@@ -19,13 +25,9 @@ class FaceDialogTest {
     }
 
     @Test
-    fun `the forget question names the person`() {
-        assertEquals("Forget Hide?", forgetQuestion("Hide"))
-    }
-
-    @Test
-    fun `the People panel says few words`() {
-        assertEquals("Add a person", ADD_PERSON_LABEL)
-        assertEquals("Only with the person's OK. Faces stay on this terminal.", PEOPLE_NOTE)
+    fun `Add a person goes on to the card of the person just remembered`() {
+        assertEquals(FaceDialog.Person("Hide"), addedPersonCard(FaceUiState(saved = true, addedName = "Hide")))
+        assertNull(addedPersonCard(FaceUiState(saved = false, addedName = "Hide")))
+        assertNull(addedPersonCard(FaceUiState(saved = true, addedName = null)))
     }
 }

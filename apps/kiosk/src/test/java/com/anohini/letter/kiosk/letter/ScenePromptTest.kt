@@ -46,8 +46,36 @@ class ScenePromptTest {
     }
 
     @Test
-    fun `the scene's on-device prompt is the letter as written`() {
-        assertEquals(scenePrompt(letter), scenePrompts(letter, listOf("Teruko")).onDevice)
+    fun `the scene's on-device prompt is the letter as written, with the registered names for the people`() {
+        val onDevice = scenePrompts(letter, listOf("Teruko", "Hana")).onDevice
+        assertEquals(scenePrompt(letter, listOf("Teruko", "Hana")), onDevice)
+        assertTrue(onDevice.contains("Letter:\n$letter\n"))
+        assertTrue(onDevice.contains("- \"people\": who from this list is in that moment, each name written exactly as here: Teruko, Hana."))
+        assertTrue(onDevice.contains("\"people\": []"))
+        assertTrue(onDevice.contains("no names except in \"people\""))
+    }
+
+    @Test
+    fun `without registered names the prompt asks for no people`() {
+        assertEquals(scenePrompt(letter), scenePrompt(letter, emptyList()))
+        assertFalse(scenePrompt(letter).contains("\"people\""))
+        assertEquals(scenePrompt(letter), scenePrompts(letter, emptyList()).onDevice)
+    }
+
+    @Test
+    fun `the on-device example with people is itself a valid scene that names nobody`() {
+        val example = scenePrompt(letter, listOf("Teruko")).lines().single { it.startsWith("{\"place\"") }
+        assertEquals(
+            LetterScene("sofa", "resting with tea", listOf("cup", "cushion"), TimeOfDay.AFTERNOON),
+            sceneFrom(example, "She rested on the sofa with a cup of tea and a cushion.", listOf("Teruko"), people = listOf("Teruko"))
+        )
+    }
+
+    @Test
+    fun `the cloud's prompt never has a name, nor asks for people`() {
+        val cloud = checkNotNull(scenePrompts(letter, listOf("Teruko")).cloud)
+        assertFalse(cloud.contains("Teruko"))
+        assertFalse(cloud.contains("\"people\""))
     }
 
     @Test

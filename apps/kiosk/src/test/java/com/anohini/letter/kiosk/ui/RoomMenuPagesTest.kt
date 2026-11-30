@@ -36,9 +36,11 @@ class RoomMenuPagesTest {
         state = FaceUiState(),
         onRemember = {},
         onForget = {},
+        onDrawAgain = {},
         onImportSamples = null,
         onDialogOpened = { calls += "opened" },
-        loadFace = { null }
+        loadFace = { null },
+        loadImage = { _, _ -> null }
     )
 
     private fun content(onPage: RoomMenuPage, actions: KioskActions = debugActions, faces: FaceMenu? = null) =

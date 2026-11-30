@@ -80,6 +80,28 @@ class LetterDocumentTest {
     }
 
     @Test
+    fun `the scene's people are sent as a list when it names someone`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON, people = listOf("Teruko", "Hana"))
+        val sent = letter.copy(scene = scene).toFirestoreMap()["scene"] as Map<*, *>
+        assertEquals(listOf("Teruko", "Hana"), sent["people"])
+        assertEquals(setOf("place", "activity", "objects", "timeOfDay", "people"), sent.keys)
+    }
+
+    @Test
+    fun `a scene naming nobody leaves the people key out`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON)
+        val sent = letter.copy(scene = scene).toFirestoreMap()["scene"] as Map<*, *>
+        assertEquals(setOf("place", "activity", "objects", "timeOfDay"), sent.keys)
+    }
+
+    @Test
+    fun `a scene with too many or too long names is sent as none`() {
+        val scene = LetterScene("sofa", "resting with tea", emptyList(), TimeOfDay.NIGHT, people = listOf("A", "B", "C", "D"))
+        assertNull(letter.copy(scene = scene).toFirestoreMap()["scene"])
+        assertNull(letter.copy(scene = scene.copy(people = listOf("x".repeat(21)))).toFirestoreMap()["scene"])
+    }
+
+    @Test
     fun `a scene over the rule limits is sent as none`() {
         val scene = LetterScene("sofa", "resting with tea", listOf("a", "b", "c", "d"), TimeOfDay.NIGHT)
         assertNull(letter.copy(scene = scene).toFirestoreMap()["scene"])

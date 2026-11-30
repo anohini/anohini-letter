@@ -4,15 +4,14 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.anohini.letter.kiosk.motion.FrameRequests
 import com.anohini.letter.kiosk.motion.awaitNext
-import com.anohini.letter.kiosk.pictures.CharacterPictures
-import com.anohini.letter.kiosk.pictures.DrawOutcome
-import com.anohini.letter.kiosk.pictures.PictureErrorKind
-import com.anohini.letter.kiosk.pictures.PictureState
-import com.anohini.letter.kiosk.pictures.cleared
-import com.anohini.letter.kiosk.pictures.encodeCharacterPhoto
-import com.anohini.letter.kiosk.pictures.finished
-import com.anohini.letter.kiosk.pictures.isDrawing
-import com.anohini.letter.kiosk.pictures.started
+import com.anohini.letter.kiosk.people.HomePerson
+import com.anohini.letter.kiosk.people.ImageRef
+import com.anohini.letter.kiosk.people.PeopleSync
+import com.anohini.letter.kiosk.people.PersonLinks
+import com.anohini.letter.kiosk.people.homePeople
+import com.anohini.letter.kiosk.photos.decodeSampled
+import com.anohini.letter.kiosk.pictures.decodePictureBase64
+import com.anohini.letter.kiosk.pictures.encodeFacePhoto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,35 +30,44 @@ private const val TAG = "FaceController"
 /** How long "Take photo" waits for the next camera frame. */
 private const val FRAME_TIMEOUT_MILLIS = 5_000L
 
-/** What the People panel and its dialogs show. [message] is the last outcome, shown until cleared. */
+/**
+ * What the People panel and its dialogs show. [people] is the home's people (registered here,
+ * then the ones only the home's list has), each with their face crop, stored photo and
+ * portrait. [message] is the last outcome, shown until cleared.
+ */
 data class FaceUiState(
-    val people: RegisteredPeople = RegisteredPeople(),
+    val people: List<HomePerson> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
-    /** True right after a face was saved, so the dialog can offer "Done". */
+    /** True right after a face was saved, so "Add a person" can go on to the person's card. */
     val saved: Boolean = false,
-    /**
-     * The drawing for Ano's pictures after a shot taken with drawing on ([FaceController.remember]):
-     * idle, drawing, drawn or failed. Cleared with [message]; a drawing in progress stays.
-     */
-    val picture: PictureState = PictureState.Idle
-)
+    /** The name just remembered by "Add a person", as stored; null otherwise. */
+    val addedName: String? = null,
+    /** A family phone is paired: Ano can draw ("Draw again" works). */
+    val canDraw: Boolean = false
+) {
+    fun find(name: String): HomePerson? = people.firstOrNull { isSameFaceName(it.name, name) }
 
-/** One "Add a person" shot: how registering it went, and the shot as sent for the drawing (in memory only). */
+    /** No new person fits ([MAX_FACES]): the home has its four people. */
+    fun isFullFor(name: String): Boolean = people.size >= MAX_FACES && find(name) == null
+}
+
+/** One "Add a person" shot: how registering it went, and the shot's face photo (in memory only). */
 private class Shot(val outcome: RegistrationOutcome, val photo: ByteArray?)
 
 /**
- * The People panel's work: adding a person ("Add a person": a name and one face),
- * forgetting one, their face crops, and the debug sample import. Work runs on its own
- * background scope; call [close] when the owner is cleared.
- * [sampleDirectory] is non-null only in debug builds. [pictures] draws the person's
- * picture character from the shot when asked ([remember] with drawInPictures); null: never.
+ * The People panel's work: adding a person ("Add a person": a name and one face; the shot's
+ * head-and-shoulders face photo goes to the home's list and Ano draws them, once a family
+ * phone is paired), forgetting one, drawing one again, their face crops and pictures, and the
+ * debug sample import. Work runs on its own background scope; call [close] when the owner is
+ * cleared. [sampleDirectory] is non-null only in debug builds. [people] keeps this terminal in
+ * step with the home's list; null: faces stay on this terminal only.
  */
 class FaceController(
     private val registry: FaceRegistry,
     private val frames: FrameRequests<Bitmap>,
     val sampleDirectory: File?,
-    private val pictures: CharacterPictures? = null
+    private val people: PeopleSync? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(FaceUiState())
@@ -67,30 +75,26 @@ class FaceController(
 
     init {
         launchWork { refreshPeople() }
+        people?.let { sync -> scope.launch { sync.state.collect { refreshPeopleQuietly() } } }
     }
 
     fun clearMessage() {
-        _state.update { it.copy(message = null, saved = false, picture = it.picture.cleared()) }
+        _state.update { it.copy(message = null, saved = false, addedName = null) }
     }
 
     /**
      * Validates the name, takes the next camera frame, and registers the one face in it.
-     * With [drawInPictures] (the person's OK to be in Ano's pictures), a registered shot is
-     * also sent once to the cloud to draw their picture character ([FaceUiState.picture]);
-     * the shot is held in memory only and dropped after that one call, and the drawing
-     * replaces anyone else's. A shot for the pictures is ignored while a drawing runs.
+     * Taking the photo is the person's OK: once paired, the shot's face photo (held in memory
+     * only) goes to the home's list and Ano draws their portrait from it.
      */
-    fun remember(rawName: String, drawInPictures: Boolean = false) {
-        val current = _state.value
-        if (current.busy) return
-        if (drawInPictures && current.picture.isDrawing) return
+    fun remember(rawName: String) {
+        if (_state.value.busy) return
         if (sanitizeFaceName(rawName) == null) {
             show(RegistrationOutcome.InvalidName)
             return
         }
-        val drawer = pictures?.takeIf { drawInPictures }
         launchWork {
-            if (registry.isFullFor(rawName)) {
+            if (registry.isFullFor(rawName) || _state.value.isFullFor(rawName)) {
                 show(RegistrationOutcome.Full)
                 return@launchWork
             }
@@ -100,54 +104,42 @@ class FaceController(
                 return@launchWork
             }
             val shot = try {
-                registerShot(rawName, frame, withPhoto = drawer != null)
+                registerShot(rawName, frame)
             } finally {
-                // Only the face crop is kept (and, for a drawing, the shot in memory); the frame is discarded here.
+                // Only the face crop is kept (and the face photo, in memory); the frame is discarded here.
                 frame.recycle()
             }
-            show(shot.outcome)
             val saved = shot.outcome as? RegistrationOutcome.Saved
-            if (drawer != null && saved != null) startDrawing(drawer, saved.name, shot.photo)
+            if (saved != null) people?.added(saved.name, shot.photo)
+            refreshPeopleQuietly()
+            show(shot.outcome)
         }
     }
 
-    /** Forgets [name]; if they are the one in Ano's pictures, their drawing is deleted (consent withdrawn). */
+    /** Forgets [name] here and, through the home's list, on the family's phones (photo and portrait). */
     fun forget(name: String) {
         launchWork {
-            registry.forget(name)
-            pictures?.forgotten(name, registry.people())
+            val sync = people
+            if (sync == null) registry.forget(name) else sync.forget(name)
         }
     }
 
-    /**
-     * Quietly brings "who is in Ano's pictures" up to date with `character/main` (a family
-     * phone may have removed it; a withdrawn drawing whose delete failed is deleted now).
-     * Reads nothing while nobody is in the pictures. Call when People opens.
-     */
-    fun checkPictures() {
-        val drawer = pictures ?: return
-        scope.launch {
-            try {
-                drawer.check(registry.people())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not check Ano's pictures", e)
-            }
-            refreshPeopleQuietly()
+    /** Ano draws [name] again from their stored photo (sent to the cloud once more). */
+    fun drawAgain(name: String) {
+        people?.drawAgain(name)
+    }
+
+    /** [person]'s face crop on this terminal, read off the main thread; null if there is none or it is unreadable. */
+    suspend fun loadFace(person: HomePerson): Bitmap? {
+        val key = person.faceKey ?: return null
+        return withContext(Dispatchers.IO) {
+            quietly("A face crop could not be read") { registry.loadFace(person.name, key) }
         }
     }
 
-    /** [person]'s face crop for the People panel, read off the main thread; null if unreadable. */
-    suspend fun loadFace(person: RegisteredPerson): Bitmap? = withContext(Dispatchers.IO) {
-        try {
-            registry.loadFace(person)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "A face crop could not be read", e)
-            null
-        }
+    /** A stored photo or portrait, decoded about [edgePx] on its short edge, off the main thread; null if unreadable. */
+    suspend fun loadImage(image: ImageRef, edgePx: Int): Bitmap? = withContext(Dispatchers.Default) {
+        quietly("A picture could not be decoded") { decodePictureBase64(image.base64)?.let { decodeSampled(it, edgePx, edgePx) } }
     }
 
     fun importSamples() {
@@ -161,51 +153,53 @@ class FaceController(
 
     fun close() {
         scope.cancel()
+        people?.close()
         registry.close()
     }
 
     private fun show(outcome: RegistrationOutcome) {
-        _state.update { it.copy(message = outcome.message, saved = outcome is RegistrationOutcome.Saved) }
+        val saved = outcome as? RegistrationOutcome.Saved
+        _state.update { it.copy(message = outcome.message, saved = saved != null, addedName = saved?.name) }
     }
 
-    /** Registers [frame]; with [withPhoto], a saved one also gives the shot as sent for the drawing. */
-    private suspend fun registerShot(rawName: String, frame: Bitmap, withPhoto: Boolean): Shot {
+    /** Registers [frame]; a saved one also gives the shot's head-and-shoulders face photo. */
+    private suspend fun registerShot(rawName: String, frame: Bitmap): Shot {
         val outcome = registry.register(rawName, frame)
-        val photo = if (withPhoto && outcome is RegistrationOutcome.Saved) characterPhotoOf(frame) else null
+        val saved = outcome as? RegistrationOutcome.Saved ?: return Shot(outcome, null)
+        val photo = quietly("The shot could not be made into a face photo") { encodeFacePhoto(frame, saved.face) }
         return Shot(outcome, photo)
     }
 
-    private fun characterPhotoOf(frame: Bitmap): ByteArray? =
-        try {
-            encodeCharacterPhoto(frame)
-        } catch (e: Exception) {
-            Log.w(TAG, "The shot could not be encoded for the drawing", e)
-            null
-        }
-
-    /** Draws [name]'s character in the background (not busy); [photo] is dropped once the one call returns. */
-    private fun startDrawing(drawer: CharacterPictures, name: String, photo: ByteArray?) {
-        _state.update { it.copy(picture = it.picture.started(name)) }
-        scope.launch {
-            val outcome = if (photo == null) DrawOutcome.Failed(PictureErrorKind.NO_PHOTO) else drawer.draw(name, photo)
-            _state.update { it.copy(picture = it.picture.finished(name, outcome)) }
-            refreshPeopleQuietly()
-        }
-    }
-
     private fun refreshPeople() {
-        val people = registry.people()
-        val shown = people.withInPictures(pictures?.shownInPictures(people))
-        _state.update { it.copy(people = shown) }
+        val sync = people?.state?.value
+        val home = homePeople(
+            local = registry.people(),
+            links = sync?.links ?: PersonLinks(),
+            remote = sync?.people,
+            portraits = sync?.portraits,
+            drawing = sync?.drawing.orEmpty(),
+            failed = sync?.failed.orEmpty()
+        )
+        _state.update { it.copy(people = home, canDraw = sync?.paired == true) }
     }
 
     private fun refreshPeopleQuietly() {
         runCatching { refreshPeople() }.onFailure { Log.w(TAG, "Could not list faces", it) }
     }
 
+    private inline fun <T> quietly(message: String, block: () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, message, e)
+            null
+        }
+
     /** Runs [block] marked busy, then refreshes the people; failures become a calm message. */
     private fun launchWork(block: suspend () -> Unit) {
-        _state.update { it.copy(busy = true, message = null, saved = false, picture = it.picture.cleared()) }
+        _state.update { it.copy(busy = true, message = null, saved = false, addedName = null) }
         scope.launch {
             try {
                 block()

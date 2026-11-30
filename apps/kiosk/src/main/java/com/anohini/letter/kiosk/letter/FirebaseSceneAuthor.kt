@@ -17,7 +17,8 @@ const val SCENE_TEMPERATURE = 0.2f
  * (on-device PREVIEW, then STABLE, then cloud unless privacy-first), sharing their
  * [cooldown]. Text only: the finished letter goes in, never an image. The cloud gets the
  * letter with every registered name replaced by "someone" ([scenePrompts]); if the names
- * cannot be read there is no scene, as the names check needs them.
+ * cannot be read there is no scene, as the names check needs them. Only an on-device answer
+ * may name the scene's people (registered names); a cloud answer never has any.
  *
  * Only a model that fails falls through to the next tier; an answer that is not a valid
  * scene ([sceneFrom]) is no scene, so a weak answer never puts an on-device tier on
@@ -38,7 +39,7 @@ class FirebaseSceneAuthor(
     override suspend fun describe(letterText: String): LetterScene? {
         val names = runCatching { registeredNames() }.getOrNull() ?: return null
         val prompts = scenePrompts(letterText, names)
-        val answer = models.generate { model, onDevice -> model.generateContent(prompts.forTier(onDevice)).text }
-        return sceneFrom(answer, letterText, names)
+        val (answer, onDevice) = models.generate { model, onDevice -> model.generateContent(prompts.forTier(onDevice)).text to onDevice }
+        return sceneFrom(answer, letterText, names, people = if (onDevice) names else emptyList())
     }
 }

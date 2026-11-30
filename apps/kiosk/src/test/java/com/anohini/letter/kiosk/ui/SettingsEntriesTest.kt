@@ -23,9 +23,11 @@ class SettingsEntriesTest {
         state = FaceUiState(),
         onRemember = {},
         onForget = {},
+        onDrawAgain = {},
         onImportSamples = { imported++ },
         onDialogOpened = {},
-        loadFace = { null }
+        loadFace = { null },
+        loadImage = { _, _ -> null }
     )
 
     private fun labels(entries: List<MenuEntry>) = entries.map { it.label }

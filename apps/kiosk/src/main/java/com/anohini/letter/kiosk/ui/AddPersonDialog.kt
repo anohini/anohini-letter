@@ -55,10 +55,12 @@ internal fun addPersonActions(
     }
 
 /**
- * "Add a person": the short line and the Name field across the top; under them the front
- * camera's live picture at the bottom left (drawn on this screen only) and the buttons
- * stacked at the bottom right, in place of the felt dialog's action row; then the outcome
- * line. The body scrolls where the screen is short (landscape), so the buttons stay reachable.
+ * "Add a person" (board TerminalAdd): the short line and the Name field across the top; under
+ * them the front camera's live picture at the bottom left (drawn on this screen only) and the
+ * buttons stacked at the bottom right, in place of the felt dialog's action row; then the
+ * small consent line ([ADD_PERSON_CONSENT]) and the outcome line. Once the face is saved, the
+ * host goes on to the person's card. The body scrolls where the screen is short (landscape),
+ * so the buttons stay reachable.
  */
 @Composable
 internal fun AddPersonDialog(menu: FaceMenu, onDismiss: () -> Unit) {
@@ -72,10 +74,7 @@ internal fun AddPersonDialog(menu: FaceMenu, onDismiss: () -> Unit) {
             modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(BODY_GAP)
         ) {
-            FeltBodyText(
-                "Type a name, then look at the camera and tap Take photo. " +
-                    "Only a small picture of the face is kept, on this device."
-            )
+            FeltBodyText("Type a name, then look at the camera and tap Take photo.")
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -101,6 +100,8 @@ internal fun AddPersonDialog(menu: FaceMenu, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(start = PICTURE_TO_ACTIONS_GAP)
                 )
             }
+            // Taking the photo is the person's OK: said in small words under the buttons.
+            SmallNote(ADD_PERSON_CONSENT)
             StatusText(state, busyText = "Looking at the camera...")
         }
     }

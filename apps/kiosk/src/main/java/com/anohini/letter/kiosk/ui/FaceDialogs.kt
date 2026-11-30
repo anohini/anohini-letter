@@ -2,54 +2,62 @@ package com.anohini.letter.kiosk.ui
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.anohini.letter.designsystem.FeltDialogAction
 import com.anohini.letter.kiosk.faces.FaceUiState
-import com.anohini.letter.kiosk.faces.RegisteredPerson
 import com.anohini.letter.kiosk.motion.LivePreview
+import com.anohini.letter.kiosk.people.HomePerson
+import com.anohini.letter.kiosk.people.ImageRef
 
 /**
  * The People panel's state and actions. [loadFace] reads a person's face crop on this
- * terminal only (shown in the panel, never sent). [onImportSamples] is debug only.
- * [livePreview] is the front camera's live picture in "Add a person" (drawn on this
- * screen only); null leaves its frame empty.
+ * terminal; [loadImage] decodes a stored photo or portrait at about the given pixel size
+ * (both off the main thread). [onDrawAgain] has Ano draw a person again. [onImportSamples]
+ * is debug only. [livePreview] is the front camera's live picture in "Add a person" (drawn
+ * on this screen only); null leaves its frame empty.
  */
 data class FaceMenu(
     val state: FaceUiState,
     val onRemember: (String) -> Unit,
     val onForget: (String) -> Unit,
+    val onDrawAgain: (String) -> Unit,
     val onImportSamples: (() -> Unit)?,
     val onDialogOpened: () -> Unit,
-    val loadFace: suspend (RegisteredPerson) -> Bitmap?,
+    val loadFace: suspend (HomePerson) -> Bitmap?,
+    val loadImage: suspend (ImageRef, Int) -> Bitmap?,
     val livePreview: LivePreview? = null
 )
 
 /** The face dialogs: the People panel (menu "People") and its steps, and the debug import. */
 sealed interface FaceDialog {
-    /** The registered people as felt name patches, the note and "Add a person". */
+    /** The home's people as felt name patches, the note and "Add a person". */
     data object People : FaceDialog
 
     /** "Add a person": a name, then one face in front of the camera, seen live ([AddPersonDialog]). */
     data object AddPerson : FaceDialog
 
-    /** "Forget <name>?", from a name patch's remove mark. */
+    /** The person card ([PersonCard]): after "Add a person", or a tapped name patch. */
+    data class Person(val name: String) : FaceDialog
+
+    /** "Forget <name>?", from the person card's "Forget <name>". */
     data class ConfirmForget(val name: String) : FaceDialog
 
     /** Debug only: the sample faces pushed with adb. */
     data object ImportSamples : FaceDialog
 }
 
-/** Where closing [this] goes: the People panel's own steps return to it; the rest close. */
+/**
+ * Where closing [this] goes: the People panel's own steps return to it, the forget question
+ * (Cancel) to the person's card; the rest close.
+ */
 fun FaceDialog.afterClose(): FaceDialog? = when (this) {
-    FaceDialog.AddPerson, is FaceDialog.ConfirmForget -> FaceDialog.People
+    FaceDialog.AddPerson, is FaceDialog.Person -> FaceDialog.People
+    is FaceDialog.ConfirmForget -> FaceDialog.Person(name)
     FaceDialog.People, FaceDialog.ImportSamples -> null
 }
 
-const val ADD_PERSON_LABEL = "Add a person"
-
-/** The People panel's one line, under the list. */
-const val PEOPLE_NOTE = "Only with the person's OK. Faces stay on this terminal."
-
-fun forgetQuestion(name: String): String = "Forget $name?"
+/** "Add a person" goes on to the card of the person it just remembered; null while it has not. */
+fun addedPersonCard(state: FaceUiState): FaceDialog.Person? = state.addedName?.takeIf { state.saved }?.let { FaceDialog.Person(it) }
 
 /**
  * The open face dialog, as felt (room and photo frame alike). [onShow] switches to another
@@ -65,15 +73,33 @@ fun FaceDialogHost(dialog: FaceDialog, menu: FaceMenu, onShow: (FaceDialog?) -> 
                 menu.onDialogOpened()
                 onShow(FaceDialog.AddPerson)
             },
-            onRemove = { name -> onShow(FaceDialog.ConfirmForget(name)) },
+            onOpen = { name ->
+                menu.onDialogOpened()
+                onShow(FaceDialog.Person(name))
+            },
             onDismiss = close
         )
-        FaceDialog.AddPerson -> AddPersonDialog(menu, close)
+        FaceDialog.AddPerson -> {
+            val card = addedPersonCard(menu.state)
+            LaunchedEffect(card) {
+                if (card != null) {
+                    menu.onDialogOpened()
+                    onShow(card)
+                }
+            }
+            AddPersonDialog(menu, close)
+        }
+        is FaceDialog.Person -> PersonCard(
+            name = dialog.name,
+            menu = menu,
+            onForget = { onShow(FaceDialog.ConfirmForget(dialog.name)) },
+            onDismiss = close
+        )
         is FaceDialog.ConfirmForget -> ConfirmForgetDialog(
             name = dialog.name,
             onForget = {
                 menu.onForget(dialog.name)
-                close()
+                onShow(FaceDialog.People)
             },
             onDismiss = close
         )
@@ -95,7 +121,7 @@ private fun ImportSamplesDialog(state: FaceUiState, onDismiss: () -> Unit) {
     FeltDialog(
         title = IMPORT_SAMPLE_FACES,
         onDismiss = onDismiss,
-        actions = listOf(FeltDialogAction("Done", onDismiss, enabled = !state.busy, main = true))
+        actions = listOf(FeltDialogAction(DONE_LABEL, onDismiss, enabled = !state.busy, main = true))
     ) {
         StatusText(state, busyText = "Importing sample faces...")
     }

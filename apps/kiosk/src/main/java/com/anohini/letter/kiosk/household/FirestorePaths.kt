@@ -9,8 +9,11 @@ object FirestorePaths {
     const val NOTICES = "notices"
     const val PHOTOS = "photos"
     const val LETTERS = "letters"
-    const val CHARACTER = "character"
-    const val CHARACTER_MAIN = "main"
+    /** The home's people: one shared list (`people/{personId}`). */
+    const val PEOPLE = "people"
+
+    /** One portrait per person, under the person's id. */
+    const val PORTRAITS = "portraits"
 
     const val KIOSK_UID = "kioskUid"
     const val CREATED_AT = "createdAt"

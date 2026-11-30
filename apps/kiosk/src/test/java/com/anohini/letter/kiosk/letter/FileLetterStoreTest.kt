@@ -121,6 +121,33 @@ class FileLetterStoreTest {
     }
 
     @Test
+    fun `the scene's people survive a restart`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON, people = listOf("Teruko", "Hana"))
+        store().saveState(LetterState(writtenDay = day, pending = letter.copy(scene = scene)))
+        assertEquals(scene, store().state().pending?.scene)
+    }
+
+    @Test
+    fun `a scene naming nobody writes no people line`() {
+        val scene = LetterScene("sofa", "resting with tea", listOf("cup"), TimeOfDay.AFTERNOON)
+        store().saveState(LetterState(writtenDay = day, pending = letter.copy(scene = scene)))
+        assertFalse(File(dir, "letter.txt").readText().contains("pendingScenePeople"))
+    }
+
+    @Test
+    fun `broken people cost only the people, never the scene`() {
+        dir.mkdirs()
+        File(dir, "letter.txt").writeText(
+            "pendingDay=2026-11-29\npendingWrittenAt=5\npendingSource=ON_DEVICE\npendingText=Hi.\n" +
+                "pendingScenePlace=sofa\npendingSceneActivity=resting\npendingSceneObjects=cup\npendingSceneTimeOfDay=night\n" +
+                "pendingScenePeople=A|B|C|D\n"
+        )
+        val scene = requireNotNull(store().state().pending?.scene)
+        assertEquals("sofa", scene.place)
+        assertEquals(emptyList<String>(), scene.people)
+    }
+
+    @Test
     fun `a broken scene reads as none, the letter stays`() {
         dir.mkdirs()
         File(dir, "letter.txt").writeText(

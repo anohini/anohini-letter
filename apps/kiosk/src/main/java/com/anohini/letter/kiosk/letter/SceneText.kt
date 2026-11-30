@@ -4,9 +4,11 @@ import java.util.Locale
 
 /*
  * Checks the scene the model wrote for Ano's illustration (docs/experience.md, "Ano's
- * illustration"). The answer must be exactly one JSON object with the four fields; then, in
- * pure code: lower-case short phrases, nothing off-limits for a picture, no name, and an
- * activity the letter mentions. Anything else is no scene, and the family sees no picture.
+ * illustration"). The answer must be exactly one JSON object with the four fields (and, from
+ * the on-device prompt, the optional people); then, in pure code: lower-case short phrases,
+ * nothing off-limits for a picture, no name, and an activity the letter mentions. Anything
+ * else is no scene, and the family sees no picture. The people are only ever kept as exact
+ * registered names the letter mentions.
  */
 
 /** The place of a scene whose place the letter does not mention: it adds nothing the letter does not imply. */
@@ -17,10 +19,14 @@ internal data class SceneAnswer(
     val place: String,
     val activity: String,
     val objects: List<String>,
-    val timeOfDay: String
+    val timeOfDay: String,
+    /** The optional people as written; anything but a list of strings is none. */
+    val people: List<String> = emptyList()
 )
 
+private const val PEOPLE_KEY = "people"
 private val SCENE_KEYS = setOf("place", "activity", "objects", "timeOfDay")
+private val SCENE_KEYS_WITH_PEOPLE = SCENE_KEYS + PEOPLE_KEY
 private val FENCED = Regex("^`{3,}[A-Za-z]*\\s*(.*?)\\s*`{3,}$", RegexOption.DOT_MATCHES_ALL)
 private val WHITESPACE = Regex("\\s+")
 
@@ -59,9 +65,12 @@ private val SMALL_WORDS = setOf(
  * plain lower-case words (fields are lower-cased and single-spaced first); an off-limits word
  * anywhere; one of [names] (registered people) or a word the letter only writes as a name;
  * or an activity the letter does not mention. A place the letter does not mention becomes
- * [SCENE_GENERIC_PLACE]; objects it does not mention are dropped.
+ * [SCENE_GENERIC_PLACE]; objects it does not mention are dropped. The scene's people are the
+ * answer's names that are exactly one of [people] (any case, shown as registered) and that
+ * the letter mentions, at most [SCENE_MAX_PEOPLE], in the answer's order; [people] is empty
+ * for an answer from the cloud, which never gets the names ([scenePeople]).
  */
-fun sceneFrom(raw: String?, letterText: String, names: List<String> = emptyList()): LetterScene? {
+fun sceneFrom(raw: String?, letterText: String, names: List<String> = emptyList(), people: List<String> = emptyList()): LetterScene? {
     val answer = parseSceneAnswer(raw) ?: return null
     if (answer.objects.size > SCENE_MAX_OBJECTS) return null
     val place = sceneField(answer.place) ?: return null
@@ -74,7 +83,21 @@ fun sceneFrom(raw: String?, letterText: String, names: List<String> = emptyList(
     if (fields.any(letter::hasName)) return null
     if (!letter.mentionsActivity(activity)) return null
     val shownPlace = if (letter.mentionsAll(place)) place else SCENE_GENERIC_PLACE
-    return LetterScene(shownPlace, activity, objects.filter(letter::mentionsAll).distinct(), timeOfDay)
+    val shownObjects = objects.filter(letter::mentionsAll).distinct()
+    return LetterScene(shownPlace, activity, shownObjects, timeOfDay, scenePeople(answer.people, letterText, people))
+}
+
+/**
+ * The answer's [named] people that are exactly one of [registered] (any case; shown as
+ * registered) and that [letterText] mentions as a whole word, each once, at most
+ * [SCENE_MAX_PEOPLE], in the answer's order.
+ */
+fun scenePeople(named: List<String>, letterText: String, registered: List<String>): List<String> {
+    val mentioned = namesIn(letterText, registered)
+    return named.mapNotNull { name -> registered.firstOrNull { it.trim().equals(name.trim(), ignoreCase = true) } }
+        .filter { it.trim().lowercase(Locale.ROOT) in mentioned }
+        .distinctBy { it.lowercase(Locale.ROOT) }
+        .take(SCENE_MAX_PEOPLE)
 }
 
 /** Exactly one JSON object with the four fields of their types (a code fence around it is allowed). */
@@ -82,14 +105,22 @@ internal fun parseSceneAnswer(raw: String?): SceneAnswer? {
     val trimmed = raw?.trim() ?: return null
     val text = FENCED.matchEntire(trimmed)?.groupValues?.get(1) ?: trimmed
     val fields = (parseSceneJson(text) as? SceneJson.Fields)?.values ?: return null
-    if (fields.keys != SCENE_KEYS) return null
+    if (fields.keys != SCENE_KEYS && fields.keys != SCENE_KEYS_WITH_PEOPLE) return null
     val objects = (fields["objects"] as? SceneJson.Items)?.values?.map { it.textOrNull() ?: return null } ?: return null
     return SceneAnswer(
         place = fields["place"]?.textOrNull() ?: return null,
         activity = fields["activity"]?.textOrNull() ?: return null,
         objects = objects,
-        timeOfDay = fields["timeOfDay"]?.textOrNull() ?: return null
+        timeOfDay = fields["timeOfDay"]?.textOrNull() ?: return null,
+        people = peopleOf(fields[PEOPLE_KEY])
     )
+}
+
+/** A list of strings; anything else (or a list with anything else in it) is nobody. */
+private fun peopleOf(value: SceneJson?): List<String> {
+    val items = (value as? SceneJson.Items)?.values ?: return emptyList()
+    val texts = items.mapNotNull { it.textOrNull() }
+    return if (texts.size == items.size) texts else emptyList()
 }
 
 private fun SceneJson.textOrNull(): String? = (this as? SceneJson.Text)?.value

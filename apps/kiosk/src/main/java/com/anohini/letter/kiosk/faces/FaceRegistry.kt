@@ -10,24 +10,25 @@ private const val TAG = "FaceRegistry"
 
 /**
  * Registered household faces on the kiosk. Detection and cropping happen here; only the
- * 256 px face crop is stored ([FaceStore], app-private, no backup), never the source frame.
+ * 256 px face crop is stored ([FaceStore], app-private, no backup), never the source frame
+ * (the home's face photos live in Firestore, `people/{id}`, not here).
  */
 class FaceRegistry(
     private val store: FaceStore,
     private val detector: MlKitFaceDetector
-) : ReferenceFaceSource {
+) : ReferenceFaceSource, LocalFaces {
 
     fun names(): List<String> = store.list().map { it.name }
 
     /** The registered people with their face keys, for the People panel. */
-    fun people(): RegisteredPeople = RegisteredPeople.of(store.list())
+    override fun people(): RegisteredPeople = RegisteredPeople.of(store.list())
 
     /**
-     * [person]'s face crop, decoded for the People panel on this terminal (it is never
-     * sent anywhere). Null when it cannot be read. The caller owns the bitmap.
+     * [name]'s face crop (key [faceKey]), decoded for the People panel on this terminal.
+     * Null when it cannot be read. The caller owns the bitmap.
      */
-    fun loadFace(person: RegisteredPerson): Bitmap? =
-        store.read(FaceEntry(person.name, person.faceKey))?.let(::decodeFaceJpeg)
+    fun loadFace(name: String, faceKey: String): Bitmap? =
+        store.read(FaceEntry(name, faceKey))?.let(::decodeFaceJpeg)
 
     /** True when [name] would be a new (fifth) face; checked before taking a photo. */
     fun isFullFor(name: String): Boolean {
@@ -43,12 +44,26 @@ class FaceRegistry(
             FaceCount.NONE -> RegistrationOutcome.NoFace
             FaceCount.MANY -> RegistrationOutcome.ManyFaces
             FaceCount.ONE -> {
-                val crop = faceSquareCrop(faces.single(), frame.width, frame.height)
-                    ?: return RegistrationOutcome.NoFace
-                saveCrop(rawName, frame, crop)
+                val face = faces.single()
+                val crop = faceSquareCrop(face, frame.width, frame.height) ?: return RegistrationOutcome.NoFace
+                saveCrop(rawName, frame, crop, face)
             }
         }
     }
+
+    /** A face photo from the home's list: decoded here, then registered as a shot is (exactly one face). */
+    override suspend fun registerPhoto(name: String, jpeg: ByteArray): RegistrationOutcome {
+        if (sanitizeFaceName(name) == null) return RegistrationOutcome.InvalidName
+        val photo = decodeSamplePhoto(jpeg) ?: return RegistrationOutcome.NoFace
+        return try {
+            register(name, photo)
+        } finally {
+            photo.recycle()
+        }
+    }
+
+    override fun faceJpeg(name: String): ByteArray? =
+        store.list().firstOrNull { isSameFaceName(it.name, name) }?.let(store::read)
 
     /**
      * Debug sample import: crop around exactly one detected face; if none is found and the
@@ -61,10 +76,10 @@ class FaceRegistry(
             FaceCount.NONE -> if (isRoughlySquare(photo.width, photo.height)) centreSquareCrop(photo.width, photo.height) else null
             FaceCount.MANY -> return RegistrationOutcome.ManyFaces
         } ?: return RegistrationOutcome.NoFace
-        return saveCrop(name, photo, crop)
+        return saveCrop(name, photo, crop, face = null)
     }
 
-    fun forget(name: String): Boolean = store.delete(name)
+    override fun forget(name: String): Boolean = store.delete(name)
 
     override fun loadReferenceFaces(): List<ReferenceFace> =
         store.list().mapNotNull { entry ->
@@ -77,15 +92,15 @@ class FaceRegistry(
         detector.close()
     }
 
-    private fun saveCrop(name: String, source: Bitmap, crop: SquareCrop): RegistrationOutcome {
-        val face = cropSquare(source, crop)
+    private fun saveCrop(name: String, source: Bitmap, crop: SquareCrop, face: FaceBox?): RegistrationOutcome {
+        val tile = cropSquare(source, crop)
         val jpeg = try {
-            encodeFaceJpeg(face)
+            encodeFaceJpeg(tile)
         } finally {
-            face.recycle()
+            tile.recycle()
         }
         return when (val result = store.save(name, jpeg)) {
-            is FaceSaveResult.Saved -> RegistrationOutcome.Saved(result.entry.name, result.replaced)
+            is FaceSaveResult.Saved -> RegistrationOutcome.Saved(result.entry.name, result.replaced, face)
             FaceSaveResult.InvalidName -> RegistrationOutcome.InvalidName
             FaceSaveResult.Full -> RegistrationOutcome.Full
         }

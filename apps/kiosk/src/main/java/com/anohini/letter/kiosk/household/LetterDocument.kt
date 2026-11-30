@@ -34,6 +34,9 @@ object SceneFields {
     const val OBJECTS = "objects"
     /** "morning", "afternoon", "evening" or "night". */
     const val TIME_OF_DAY = "timeOfDay"
+
+    /** Optional: a list of 1 to 3 registered names (1-20 characters each); left out when the scene names nobody. */
+    const val PEOPLE = "people"
 }
 
 /** One letter per day: the day (yyyy-MM-dd) is the document id. */
@@ -50,13 +53,16 @@ fun DailyLetter.toFirestoreMap(): Map<String, Any?> = mapOf(
     LetterFields.SCENE to scene?.takeIf { it.isWellFormed() }?.toFirestoreMap()
 )
 
-/** The scene as the `scene` map; one over the rules' limits is not sent (see [isWellFormed]). */
+/**
+ * The scene as the `scene` map; one over the rules' limits is not sent (see [isWellFormed]).
+ * The people key is there only when the scene names someone (a missing key is nobody).
+ */
 private fun LetterScene.toFirestoreMap(): Map<String, Any> = mapOf(
     SceneFields.PLACE to place,
     SceneFields.ACTIVITY to activity,
     SceneFields.OBJECTS to objects,
     SceneFields.TIME_OF_DAY to timeOfDay.wire
-)
+) + if (people.isEmpty()) emptyMap() else mapOf(SceneFields.PEOPLE to people)
 
 /** Cuts text to the rule limit without splitting a surrogate pair. */
 private fun letterTextForUpload(text: String): String {

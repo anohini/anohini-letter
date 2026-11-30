@@ -16,10 +16,10 @@ import com.anohini.letter.kiosk.faces.FaceStore
 import com.anohini.letter.kiosk.faces.MlKitFaceDetector
 import com.anohini.letter.kiosk.household.FirebaseKioskAuth
 import com.anohini.letter.kiosk.household.FirestoreCaptionUploader
-import com.anohini.letter.kiosk.household.FirestoreCharacterRepository
 import com.anohini.letter.kiosk.household.FirestoreHouseholdRepository
 import com.anohini.letter.kiosk.household.FirestoreLetterSender
 import com.anohini.letter.kiosk.household.FirestoreNoticeWriter
+import com.anohini.letter.kiosk.household.FirestorePeopleRepository
 import com.anohini.letter.kiosk.household.FirestorePhotoSource
 import com.anohini.letter.kiosk.household.HouseholdSession
 import com.anohini.letter.kiosk.household.PrefsHouseholdIdStore
@@ -41,20 +41,23 @@ import com.anohini.letter.kiosk.room.loadRoomScenes
 import com.anohini.letter.kiosk.notice.LateWakeUpConfig
 import com.anohini.letter.kiosk.notice.LateWakeUpMonitor
 import com.anohini.letter.kiosk.notice.LateWakeUpRule
-import com.anohini.letter.kiosk.pictures.CharacterPictures
-import com.anohini.letter.kiosk.pictures.FilePictureMarkStore
-import com.anohini.letter.kiosk.pictures.GeminiCharacterPainter
+import com.anohini.letter.kiosk.people.FilePersonLinkStore
+import com.anohini.letter.kiosk.people.PeopleSync
+import com.anohini.letter.kiosk.pictures.GeminiPortraitPainter
 import com.anohini.letter.kiosk.pipeline.CaptionChangeCheck
 import com.anohini.letter.kiosk.pipeline.CaptureGate
 import com.anohini.letter.kiosk.pipeline.InferenceThrottle
 import com.anohini.letter.kiosk.pipeline.SendPolicy
 import com.anohini.letter.kiosk.pipeline.TierCooldown
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 
 private const val TAG = "KioskGraph"
 private const val LETTER_TAG = "DailyLetter"
-private const val PICTURES_TAG = "CharacterPictures"
+private const val PEOPLE_TAG = "PeopleSync"
 
 /** Composition root: wires the production (Firebase) implementations into the view model. */
 fun createKioskViewModel(context: Context): KioskViewModel {
@@ -84,6 +87,8 @@ fun createKioskViewModel(context: Context): KioskViewModel {
         store = PrefsHouseholdIdStore(appContext),
         onFailure = { message, error -> Log.w(TAG, message, error) }
     )
+    // The home's people and their portraits, kept in step with Firestore (needs the face registry).
+    val people = faceRegistry?.let { createPeopleSync(appContext, it, auth) }
     return KioskViewModel(
         engine = FirebaseCaptionEngine(captionConfig, tierCooldown, referenceFaces = faceRegistry),
         gate = CaptureGate(
@@ -115,10 +120,10 @@ fun createKioskViewModel(context: Context): KioskViewModel {
                 frames = frameRequests,
                 // Debug only: the owner pushes sample photos here with adb.
                 sampleDirectory = if (BuildConfig.DEBUG) appContext.getExternalFilesDir(SAMPLE_FACES_DIR) else null,
-                // The picture character, drawn from an "Add a person" shot only when asked.
-                pictures = createCharacterPictures(appContext, auth, household)
+                people = people
             )
         },
+        people = people,
         frameRequests = frameRequests,
         tierCooldown = tierCooldown,
         // Night and morning in Ano's room, and the night theme, follow the room's light (the camera's mean luma).
@@ -178,17 +183,21 @@ private fun createDailyLetters(
 private const val SAMPLE_FACES_DIR = "faces"
 
 /**
- * The person's picture character, drawn in the cloud from the one "Add a person" shot (never
- * stored) into `character/main`. Who is in the pictures is noted beside the face index in
- * `noBackupFilesDir/faces` (never uploaded, synced, or backed up). Nothing is sent before pairing.
+ * The home's one list of people (`people`) and their portraits (`portraits`), shared with the
+ * family's phones: faces added elsewhere are registered here, and this terminal's people are
+ * uploaded and drawn (in the cloud, from their face photo; names never go to a model) once a
+ * family phone is paired. Which registered name is which person is noted beside the face
+ * index in `noBackupFilesDir/faces` (never synced or backed up). Its work runs on its own
+ * scope, closed with the face controller.
  */
-private fun createCharacterPictures(context: Context, auth: FirebaseKioskAuth, household: HouseholdSession) =
-    CharacterPictures(
-        painter = GeminiCharacterPainter(),
-        repository = FirestoreCharacterRepository(auth),
-        marks = FilePictureMarkStore(FaceRegistry.directory(context.noBackupFilesDir)),
-        householdId = { household.state.value.householdId },
-        log = { message, error -> Log.w(PICTURES_TAG, message, error) }
+private fun createPeopleSync(context: Context, registry: FaceRegistry, auth: FirebaseKioskAuth): PeopleSync =
+    PeopleSync(
+        faces = registry,
+        links = FilePersonLinkStore(FaceRegistry.directory(context.noBackupFilesDir)),
+        repository = FirestorePeopleRepository(auth),
+        painter = GeminiPortraitPainter(),
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        log = { message, error -> if (error == null) Log.i(PEOPLE_TAG, message) else Log.w(PEOPLE_TAG, message, error) }
     )
 
 /** Reference faces live in `noBackupFilesDir/faces`: never uploaded, synced, or backed up. */

@@ -15,6 +15,8 @@ import com.anohini.letter.kiosk.clock.DebugClockSwitch
 import com.anohini.letter.kiosk.faces.FaceController
 import com.anohini.letter.kiosk.household.CaptionUploader
 import com.anohini.letter.kiosk.household.HouseholdSession
+import com.anohini.letter.kiosk.people.PeopleHousehold
+import com.anohini.letter.kiosk.people.PeopleSync
 import com.anohini.letter.kiosk.letter.DailyLetters
 import com.anohini.letter.kiosk.letter.debugText
 import com.anohini.letter.kiosk.motion.FrameRequests
@@ -120,6 +122,8 @@ class KioskViewModel(
     private val letters: DailyLetters? = null,
     /** Registered faces (menu "People"); null when FACE_NAMES_ENABLED is off. */
     val faces: FaceController? = null,
+    /** The home's people and portraits, followed while there is a household ([household]); null: faces stay here only. */
+    private val people: PeopleSync? = null,
     /** One-shot frame requests served by the camera analyzer before the caption gate. */
     val frameRequests: FrameRequests<Bitmap> = FrameRequests(),
     /** Shared on-device tier cooldown; cleared when the kiosk returns to the foreground. */
@@ -312,6 +316,12 @@ class KioskViewModel(
             }
             launchPerHousehold(session) { householdId -> listenToPhotos(householdId) }
             lateWakeUp?.let { monitor -> launchPerHousehold(session) { monitor.run(it) } }
+            // Uploads and drawings only once a family phone is paired (people-spec).
+            people?.let { sync ->
+                viewModelScope.launch(Dispatchers.Default) {
+                    sync.run(session.state.map { PeopleHousehold(it.householdId, paired = it.hasFamilyMember) })
+                }
+            }
         }
         roomLight?.let { light -> followRoomLight(light) }
         letters?.let { runner -> runLetters(runner) }

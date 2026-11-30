@@ -208,18 +208,16 @@ private fun rememberFaceMenu(faces: FaceController, livePreview: LivePreview): F
     val faceState by faces.state.collectAsState()
     return FaceMenu(
         state = faceState,
-        // Drawing for Ano's pictures stays off until its switch is designed (owner OKs the mockups first).
-        onRemember = { name -> faces.remember(name, drawInPictures = false) },
+        // Taking the photo is the person's OK: once paired, Ano draws everyone added.
+        onRemember = faces::remember,
         onForget = faces::forget,
+        onDrawAgain = faces::drawAgain,
         // Debug builds only (the sample directory is null in release).
         onImportSamples = if (faces.sampleDirectory != null) faces::importSamples else null,
-        onDialogOpened = {
-            faces.clearMessage()
-            // Quiet: reads character/main only while someone is in Ano's pictures.
-            faces.checkPictures()
-        },
-        // Face crops for the People panel, read on this terminal only.
+        onDialogOpened = faces::clearMessage,
+        // Face crops (this terminal only), and the home's stored photos and portraits.
         loadFace = faces::loadFace,
+        loadImage = faces::loadImage,
         // "Add a person"'s live picture: drawn on this screen only, never kept or sent.
         livePreview = livePreview
     )
